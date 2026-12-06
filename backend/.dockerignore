@@ -1,0 +1,8 @@
+target/
+.mvn/
+mvnw
+mvnw.cmd
+.idea/
+*.iml
+docker-compose.yml
+src/main/resources/application-local.properties
