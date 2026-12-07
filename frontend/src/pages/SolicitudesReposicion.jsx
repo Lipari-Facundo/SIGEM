@@ -51,8 +51,12 @@ export default function SolicitudesReposicion() {
   const [catalogoEdicion, setCatalogoEdicion] = useState([]);
   const [nuevoInsumoId, setNuevoInsumoId] = useState('');
   const [formularioEdicion, setFormularioEdicion] = useState(null);
-  const puedeDespachar = ['JEF', 'ADM'].includes(user?.rol);
-  const puedeModificar = ['JEF', 'ADM'].includes(user?.rol);
+  const esJefe = user?.rol === 'JEF';
+  const esEnfermero = user?.rol === 'ENF';
+  // El administrador solo revisa (ver detalle); gestiona el coordinador; el enfermero ve sus pedidos.
+  const puedeDespachar = esJefe;
+  const puedeArchivar = esJefe || esEnfermero;
+  const [verArchivados, setVerArchivados] = useState(false);
 
   useEffect(() => {
     if (!solicitudId || loading) return;
@@ -62,7 +66,7 @@ export default function SolicitudesReposicion() {
       setError('');
       setCantidadesEntrega(actual => {
         if (String(solicitudSeleccionada?.id) === String(solicitud.id)) return actual;
-        return Object.fromEntries(solicitud.items.map(item => [item.id, 0]));
+        return Object.fromEntries((solicitud.items || []).map(item => [item.id, 0]));
       });
     } else {
       setError(`No se encontró la solicitud #${solicitudId} en el historial disponible.`);
@@ -88,13 +92,17 @@ export default function SolicitudesReposicion() {
   const cargarSolicitudes = useCallback(async () => {
     setLoading(true);
     try {
-      const solicitudesPromise = inventarioService.historialReposiciones();
+      const solicitudesPromise = esEnfermero
+        ? inventarioService.misReposiciones(verArchivados)
+        : (esJefe && verArchivados
+          ? inventarioService.reposicionesArchivadas()
+          : inventarioService.historialReposiciones());
       const [solicitudesResponse, stockResponse] = puedeDespachar
         ? await Promise.all([solicitudesPromise, depositoCentralService.stock()])
         : [await solicitudesPromise, { data: [] }];
-      const nuevasSolicitudes = solicitudesResponse.data || [];
+      const nuevasSolicitudes = Array.isArray(solicitudesResponse.data) ? solicitudesResponse.data : [];
       setSolicitudes(nuevasSolicitudes);
-      setStockCentral(stockResponse.data || []);
+      setStockCentral(Array.isArray(stockResponse.data) ? stockResponse.data : []);
       setSolicitudSeleccionada(actual => actual
         ? nuevasSolicitudes.find(item => item.id === actual.id) || actual
         : actual);
@@ -104,7 +112,7 @@ export default function SolicitudesReposicion() {
     } finally {
       setLoading(false);
     }
-  }, [puedeDespachar]);
+  }, [puedeDespachar, esEnfermero, esJefe, verArchivados]);
 
   useEffect(() => {
     cargarSolicitudes();
@@ -118,7 +126,7 @@ export default function SolicitudesReposicion() {
     setMotivoRechazo('');
     setObservacionesEntrega('');
     const iniciales = {};
-    solicitud.items.forEach(item => { iniciales[item.id] = 0; });
+    (solicitud.items || []).forEach(item => { iniciales[item.id] = 0; });
     setCantidadesEntrega(iniciales);
     navigate(`/solicitudes-reposicion/${solicitud.id}${enfocarEntrega ? '?accion=reponer' : ''}`);
   }
@@ -132,7 +140,7 @@ export default function SolicitudesReposicion() {
 
   async function archivarSolicitud(solicitud) {
     const confirmado = window.confirm(
-      `¿Archivar la solicitud #${solicitud.id}? Se ocultará del historial habitual, pero se conservarán la auditoría y los movimientos.`
+      `¿Archivar la solicitud #${solicitud.id}? Se moverá a "Archivados" y podrás desarchivarla cuando quieras.`
     );
     if (!confirmado) return;
 
@@ -140,14 +148,37 @@ export default function SolicitudesReposicion() {
     setError('');
     setMensaje('');
     try {
-      await inventarioService.archivarReposicion(solicitud.id);
+      if (esEnfermero) await inventarioService.archivarMiReposicion(solicitud.id);
+      else await inventarioService.archivarReposicion(solicitud.id);
       setSolicitudes(actuales => actuales.filter(item => item.id !== solicitud.id));
-      setMensaje(`La solicitud #${solicitud.id} se archivó. La auditoría y los movimientos se conservaron.`);
+      setMensaje(`La solicitud #${solicitud.id} se movió a Archivados.`);
     } catch (exception) {
       setError(exception.response?.data?.message || 'No se pudo archivar la solicitud.');
     } finally {
       setArchivandoId(null);
     }
+  }
+
+  async function desarchivarSolicitud(solicitud) {
+    setArchivandoId(solicitud.id);
+    setError('');
+    setMensaje('');
+    try {
+      if (esEnfermero) await inventarioService.desarchivarMiReposicion(solicitud.id);
+      else await inventarioService.desarchivarReposicion(solicitud.id);
+      setSolicitudes(actuales => actuales.filter(item => item.id !== solicitud.id));
+      setMensaje(`La solicitud #${solicitud.id} volvió al historial.`);
+    } catch (exception) {
+      setError(exception.response?.data?.message || 'No se pudo desarchivar la solicitud.');
+    } finally {
+      setArchivandoId(null);
+    }
+  }
+
+  function alternarVistaArchivados() {
+    setVerArchivados(actual => !actual);
+    setMensaje('');
+    setError('');
   }
 
   async function iniciarEdicion() {
@@ -295,11 +326,22 @@ export default function SolicitudesReposicion() {
         <main className="reposiciones-main">
           <header className="reposiciones-header">
             <div>
-              <p className="reposiciones-overline">Abastecimiento · Coordinación</p>
-              <h1>Reposiciones</h1>
-              <p>Historial completo de solicitudes de todos los móviles, incluidas las pendientes.</p>
+              <p className="reposiciones-overline">{esEnfermero ? 'Abastecimiento · Mi móvil' : 'Abastecimiento · Coordinación'}</p>
+              <h1>{verArchivados ? 'Reposiciones archivadas' : 'Reposiciones'}</h1>
+              <p>{esEnfermero
+                ? 'Tus solicitudes de reposición y su estado.'
+                : user?.rol === 'ADM'
+                  ? 'Vista de revisión: historial de solicitudes de todos los móviles.'
+                  : 'Historial completo de solicitudes de todos los móviles, incluidas las pendientes.'}</p>
             </div>
-            <div className="reposiciones-header-icon" aria-hidden="true">📋</div>
+            {puedeArchivar ? (
+              <button type="button" className="reposiciones-archived-toggle" onClick={alternarVistaArchivados}
+                aria-pressed={verArchivados}>
+                {verArchivados ? '← Volver al historial' : '🗄️ Archivados'}
+              </button>
+            ) : (
+              <div className="reposiciones-header-icon" aria-hidden="true">📋</div>
+            )}
           </header>
 
           {mensaje && <div className="reposiciones-feedback success" role="status">{mensaje}</div>}
@@ -308,7 +350,7 @@ export default function SolicitudesReposicion() {
           <section className="reposiciones-history" aria-label="Historial de reposición">
             <div className="reposiciones-history-heading">
               <div>
-                <h2>Historial de reposición</h2>
+                <h2>{verArchivados ? 'Solicitudes archivadas' : 'Historial de reposición'}</h2>
                 <p>{solicitudesFiltradas.length} de {solicitudes.length} solicitudes · {
                   solicitudes.filter(solicitud => ABIERTOS.includes(solicitud.estado)).length
                 } pendientes</p>
@@ -385,18 +427,26 @@ export default function SolicitudesReposicion() {
                                 onClick={() => abrirDetalle(solicitud)}>
                                 Ver detalle
                               </button>
-                              {puedeDespachar && ABIERTOS.includes(solicitud.estado) && (
+                              {puedeDespachar && !verArchivados && ABIERTOS.includes(solicitud.estado) && (
                                 <button type="button" className="reposiciones-restock"
                                   aria-label={`Realizar reposición de la solicitud #${solicitud.id}`}
                                   onClick={() => abrirDetalle(solicitud, true)}>
                                   Reponer
                                 </button>
                               )}
-                              {puedeDespachar && (
+                              {puedeArchivar && !verArchivados
+                                && (esJefe || !ABIERTOS.includes(solicitud.estado)) && (
                                 <button type="button" className="reposiciones-archive"
                                   disabled={archivandoId === solicitud.id}
                                   onClick={() => archivarSolicitud(solicitud)}>
                                   {archivandoId === solicitud.id ? 'Archivando…' : 'Archivar'}
+                                </button>
+                              )}
+                              {puedeArchivar && verArchivados && (
+                                <button type="button" className="reposiciones-archive"
+                                  disabled={archivandoId === solicitud.id}
+                                  onClick={() => desarchivarSolicitud(solicitud)}>
+                                  {archivandoId === solicitud.id ? 'Restaurando…' : 'Desarchivar'}
                                 </button>
                               )}
                             </div>

@@ -53,6 +53,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -108,8 +109,7 @@ class ReposicionInternaServiceTest {
 
     @Test
     void archivarSolicitudExternaConservaEstadoYRegistraAuditoria() {
-        Usuario admin = new Usuario();
-        admin.setRol(Rol.ADM);
+        Usuario admin = jefeConGuardiaCentral();
         SolicitudReposicion solicitud = new SolicitudReposicion();
         solicitud.setId(4L);
         solicitud.setEstado(EstadoReposicion.PARCIAL);
@@ -130,8 +130,7 @@ class ReposicionInternaServiceTest {
 
     @Test
     void archivarSolicitudYaArchivadaNoDuplicaAuditoria() {
-        Usuario admin = new Usuario();
-        admin.setRol(Rol.ADM);
+        Usuario admin = jefeConGuardiaCentral();
         SolicitudReposicion solicitud = new SolicitudReposicion();
         solicitud.setEsInterna(false);
         solicitud.setArchivado(true);
@@ -854,6 +853,70 @@ class ReposicionInternaServiceTest {
         usuario.setApellido("García");
         usuario.setRol(Rol.ENF);
         return usuario;
+    }
+
+    private Usuario jefeConGuardiaCentral() {
+        Usuario jefe = new Usuario();
+        jefe.setUsername("jefe");
+        jefe.setRol(Rol.JEF);
+        when(guardiaRepository.findByEnfermeroUsernameAndEstadoAndTipoGuardia(
+                "jefe", GuardiaEstado.ACTIVA, com.sigem.backend.model.TipoGuardia.CENTRAL))
+                .thenReturn(Optional.of(new Guardia()));
+        return jefe;
+    }
+
+    @Test
+    void elAdministradorNoPuedeArchivarNiDesarchivarReposiciones() {
+        Usuario admin = new Usuario();
+        admin.setRol(Rol.ADM);
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> service.archivarSolicitudReposicion(4L, admin));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> service.desarchivarSolicitudReposicion(4L, admin));
+        verifyNoInteractions(solicitudReposicionGestionRepository);
+    }
+
+    @Test
+    void desarchivarDevuelveLaSolicitudAlHistorialYRegistraAuditoria() {
+        Usuario jefe = jefeConGuardiaCentral();
+        SolicitudReposicion solicitud = new SolicitudReposicion();
+        solicitud.setEsInterna(false);
+        solicitud.setArchivado(true);
+        solicitud.setEstado(EstadoReposicion.COMPLETADA);
+        when(solicitudReposicionRepository.findByIdForUpdate(4L)).thenReturn(Optional.of(solicitud));
+
+        service.desarchivarSolicitudReposicion(4L, jefe);
+
+        assertFalse(solicitud.isArchivado());
+        ArgumentCaptor<SolicitudReposicionGestion> gestion = ArgumentCaptor.forClass(SolicitudReposicionGestion.class);
+        verify(solicitudReposicionGestionRepository).save(gestion.capture());
+        assertEquals("DESARCHIVAR", gestion.getValue().getAccion());
+    }
+
+    @Test
+    void elEnfermeroArchivaSoloSusSolicitudesResueltasSinTocarElArchivoDelCoordinador() {
+        Usuario enfermero = usuarioEnfermero();
+        SolicitudReposicion pendiente = new SolicitudReposicion();
+        pendiente.setEsInterna(false);
+        pendiente.setEstado(EstadoReposicion.PENDIENTE);
+        SolicitudReposicion completada = new SolicitudReposicion();
+        completada.setEsInterna(false);
+        completada.setEstado(EstadoReposicion.COMPLETADA);
+        completada.setEnfermero(enfermero);
+        completada.setFecha(java.time.LocalDateTime.of(2026, 12, 1, 10, 0));
+        when(solicitudReposicionRepository.findByIdAndEnfermeroUsername(1L, enfermero.getUsername()))
+                .thenReturn(Optional.of(pendiente));
+        when(solicitudReposicionRepository.findByIdAndEnfermeroUsername(2L, enfermero.getUsername()))
+                .thenReturn(Optional.of(completada));
+        when(solicitudReposicionRepository.save(any(SolicitudReposicion.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThrows(com.sigem.backend.exception.ResourceConflictException.class,
+                () -> service.cambiarArchivoMiSolicitud(1L, enfermero, true));
+        service.cambiarArchivoMiSolicitud(2L, enfermero, true);
+
+        assertTrue(completada.isArchivadoEnfermero());
+        assertFalse(completada.isArchivado());
     }
 
     private Usuario usuarioCoordinador() {

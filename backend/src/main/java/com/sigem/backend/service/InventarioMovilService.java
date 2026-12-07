@@ -1,5 +1,7 @@
 package com.sigem.backend.service;
 
+import com.sigem.backend.exception.ResourceConflictException;
+import com.sigem.backend.exception.ResourceNotFoundException;
 import com.sigem.backend.dto.ConsumoBatchDTO;
 import com.sigem.backend.dto.ConsumoInsumoDTO;
 import com.sigem.backend.dto.EstadoControlGuardiaDTO;
@@ -213,6 +215,12 @@ public class InventarioMovilService {
         exigirGuardiaCentralActivaSiCoordinador(solicitante);
         return mapearSolicitudes(
                 solicitudReposicionRepository.findByEsInternaTrueAndArchivadoFalseOrderByFechaDesc());
+    }
+
+    /** Vista de auditoría del administrador: todas las solicitudes internas, archivadas incluidas. */
+    @Transactional(readOnly = true)
+    public List<SolicitudReposicionDTO> listarSolicitudesInternasHistorialCompleto() {
+        return mapearSolicitudes(solicitudReposicionRepository.findByEsInternaTrueOrderByFechaDesc());
     }
 
     @Transactional(readOnly = true)
@@ -687,6 +695,30 @@ public class InventarioMovilService {
                 .findByEnfermeroUsernameAndEsInternaFalseOrderByFechaDesc(enfermero.getUsername()));
     }
 
+    /** Solicitudes del enfermero en su sección Reposiciones: activas o archivadas por él. */
+    @Transactional(readOnly = true)
+    public List<SolicitudReposicionDTO> listarMisSolicitudes(Usuario enfermero, boolean archivadas) {
+        return mapearSolicitudes(solicitudReposicionRepository
+                .findByEnfermeroUsernameAndEsInternaFalseAndArchivadoEnfermeroOrderByFechaDesc(
+                        enfermero.getUsername(), archivadas));
+    }
+
+    /** El enfermero archiva o desarchiva una solicitud propia ya resuelta. */
+    @Transactional
+    public SolicitudReposicionDTO cambiarArchivoMiSolicitud(Long solicitudId, Usuario enfermero, boolean archivar) {
+        SolicitudReposicion solicitud = solicitudReposicionRepository
+                .findByIdAndEnfermeroUsername(solicitudId, enfermero.getUsername())
+                .filter(row -> !row.isEsInterna())
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró una solicitud propia"));
+        if (archivar && (solicitud.getEstado() == EstadoReposicion.PENDIENTE
+                || solicitud.getEstado() == EstadoReposicion.PARCIAL)) {
+            throw new ResourceConflictException(
+                    "Solo podés archivar solicitudes resueltas (completadas, rechazadas o canceladas)");
+        }
+        solicitud.setArchivadoEnfermero(archivar);
+        return mapearSolicitud(solicitudReposicionRepository.save(solicitud));
+    }
+
     @Transactional(readOnly = true)
     public SolicitudReposicionDTO obtenerMiSolicitud(Long solicitudId, Usuario enfermero) {
         SolicitudReposicion solicitud = solicitudReposicionRepository
@@ -694,6 +726,30 @@ public class InventarioMovilService {
                 .filter(solicitudPropia -> !solicitudPropia.isEsInterna())
                 .orElseThrow(() -> new RuntimeException("No se encontró una solicitud propia"));
         return mapearSolicitud(solicitud);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SolicitudReposicionDTO> listarHistorialArchivado(Usuario coordinador) {
+        exigirGuardiaCentralActivaSiCoordinador(coordinador);
+        return mapearSolicitudes(solicitudReposicionRepository.findByEsInternaFalseAndArchivadoTrueOrderByFechaDesc());
+    }
+
+    @Transactional
+    public void desarchivarSolicitudReposicion(Long solicitudId, Usuario coordinador) {
+        if (coordinador == null || coordinador.getRol() != Rol.JEF) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "No tenés permiso para desarchivar solicitudes de reposición");
+        }
+        exigirGuardiaCentralActivaSiCoordinador(coordinador);
+        SolicitudReposicion solicitud = solicitudReposicionRepository.findByIdForUpdate(solicitudId)
+                .filter(row -> !row.isEsInterna())
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró la solicitud"));
+        if (!solicitud.isArchivado()) return;
+
+        solicitud.setArchivado(false);
+        solicitudReposicionRepository.save(solicitud);
+        guardarGestion(solicitud, coordinador, "DESARCHIVAR",
+                "Solicitud restaurada al historial habitual. Estado conservado: " + solicitud.getEstado(), null);
     }
 
     @Transactional(readOnly = true)
@@ -713,7 +769,7 @@ public class InventarioMovilService {
 
     @Transactional
     public void archivarSolicitudReposicion(Long solicitudId, Usuario coordinador) {
-        if (coordinador == null || (coordinador.getRol() != Rol.JEF && coordinador.getRol() != Rol.ADM)) {
+        if (coordinador == null || coordinador.getRol() != Rol.JEF) {
             throw new org.springframework.security.access.AccessDeniedException(
                     "No tenés permiso para archivar solicitudes de reposición");
         }
@@ -1174,6 +1230,7 @@ public class InventarioMovilService {
         dto.setPrioridad(solicitud.getPrioridad());
         dto.setInterna(solicitud.isEsInterna());
         dto.setArchivado(solicitud.isArchivado());
+        dto.setArchivadoEnfermero(solicitud.isArchivadoEnfermero());
         dto.setObservaciones(solicitud.getObservaciones());
         dto.setMotivoResolucion(solicitud.getMotivoResolucion());
         if (solicitud.getUsuarioUltimaGestion() != null) {

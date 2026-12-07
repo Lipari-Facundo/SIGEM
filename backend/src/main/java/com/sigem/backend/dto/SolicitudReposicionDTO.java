@@ -20,6 +20,7 @@ public class SolicitudReposicionDTO {
     private PrioridadReposicion prioridad;
     private boolean interna;
     private boolean archivado;
+    private boolean archivadoEnfermero;
     private Long solicitanteId;
     private String solicitanteNombre;
     private String observaciones;
@@ -62,6 +63,8 @@ public class SolicitudReposicionDTO {
     public void setInterna(boolean interna) { this.interna = interna; }
     public boolean isArchivado() { return archivado; }
     public void setArchivado(boolean archivado) { this.archivado = archivado; }
+    public boolean isArchivadoEnfermero() { return archivadoEnfermero; }
+    public void setArchivadoEnfermero(boolean archivadoEnfermero) { this.archivadoEnfermero = archivadoEnfermero; }
     public Long getSolicitanteId() { return solicitanteId; }
     public void setSolicitanteId(Long solicitanteId) { this.solicitanteId = solicitanteId; }
     public String getSolicitanteNombre() { return solicitanteNombre; }

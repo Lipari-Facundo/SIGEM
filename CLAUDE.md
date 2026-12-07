@@ -32,7 +32,7 @@ Línea base (2026-12-07): 71 tests backend, 66 pasan y 5 se saltean (`FlywayPost
 ## Arquitectura
 
 - Backend en capas clásicas bajo `com.sigem.backend`: `controller` → `service` → `repository` (Spring Data JPA) → `model` (entidades + enums). `dto/` para entrada/salida, `exception/ApiExceptionHandler` traduce excepciones a `{ "message": ... }`.
-- Seguridad: `SecurityConfig` (reglas por URL y método) **y** `@PreAuthorize` en cada endpoint. Roles en `model/Rol.java`: `ENF, JEF, COORD_ENF, DES, ADM, DIR`. JWT en `security/`.
+- Seguridad: `SecurityConfig` (reglas por URL y método) **y** `@PreAuthorize` en cada endpoint. Roles en `model/Rol.java`: `ENF, JEF, DES, ADM, DIR` (COORD_ENF se fusionó en JEF). ADM es revisor: solo lectura en depósito, reposiciones y solicitudes internas. JWT en `security/`.
 - Esquema: lo manda **Flyway** (`backend/src/main/resources/db/migration`, versión `VyyyyMMddHHmmss__descripcion.sql`). Hibernate solo valida (`ddl-auto=validate`). Tests usan H2 con `create-drop` y Flyway apagado.
 - Perfiles: default (prod/Render), `test` (H2), `migration`, `local`, `bootstrap` (crea datos demo; solo en base desechable).
 - Frontend: `src/pages/<Pantalla>.jsx` (+ `.css`), todas las llamadas HTTP en `src/services/api.js` (un objeto `xxxService` por módulo), rutas y roles en `src/App.jsx` (`PrivateRoute roles=[...]`), menú en `src/components/Sidebar.jsx`, UI compartida en `src/components/ui`, tokens en `src/styles/tokens.css`.

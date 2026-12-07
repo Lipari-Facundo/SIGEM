@@ -64,7 +64,7 @@ public class EquiposMedicosService {
             "ELECTROCARDIOGRAFO", "Electrocardiógrafo",
             "CARDIODESFIBRILADOR", "Cardiodesfibrilador",
             "RESPIRADOR", "Respirador");
-    private static final Set<Rol> ROLES_AUTORIZADOS = Set.of(Rol.ADM, Rol.JEF, Rol.COORD_ENF);
+    private static final Set<Rol> ROLES_AUTORIZADOS = Set.of(Rol.ADM, Rol.JEF);
 
     private final EquipoMedicoRepository equipoRepository;
     private final TipoEquipoMedicoRepository tipoRepository;

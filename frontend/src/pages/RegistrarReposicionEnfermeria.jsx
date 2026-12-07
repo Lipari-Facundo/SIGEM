@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Sidebar from '../components/Sidebar';
 import Button from '../components/ui/Button';
 import { reposicionInternaService } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import './RegistrarReposicionEnfermeria.css';
 
 const PRIORIDADES = [
@@ -44,7 +45,35 @@ const getRequestTimestamp = (request) => {
   return parseRequestDate(request.fechaEmision || request.fecha)?.getTime() ?? null;
 };
 
+const ESTADOS_FILTRO = ['PENDIENTE', 'EN_PROCESO', 'PARCIAL', 'COMPLETADA', 'RECHAZADA', 'CANCELADA'];
+const FILTROS_VACIOS = { desde: '', hasta: '', solicitante: '', estado: '', prioridad: '' };
+
+const fechaLocalIso = (timestamp) => {
+  const fecha = new Date(timestamp);
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+  const dia = String(fecha.getDate()).padStart(2, '0');
+  return `${fecha.getFullYear()}-${mes}-${dia}`;
+};
+
+function filtrarHistorial(solicitudes, filtros) {
+  const texto = filtros.solicitante.trim().toLocaleLowerCase('es-AR');
+  return solicitudes.filter((request) => {
+    const timestamp = getRequestTimestamp(request);
+    const dia = timestamp !== null ? fechaLocalIso(timestamp) : '';
+    const solicitante = (request.solicitanteNombre || request.enfermeroNombre || '').toLocaleLowerCase('es-AR');
+    return (!filtros.desde || (dia && dia >= filtros.desde))
+      && (!filtros.hasta || (dia && dia <= filtros.hasta))
+      && (!texto || solicitante.includes(texto))
+      && (!filtros.estado || request.estado === filtros.estado)
+      && (!filtros.prioridad || request.prioridad === filtros.prioridad);
+  });
+}
+
 export default function RegistrarReposicionEnfermeria() {
+  const { user } = useAuth();
+  // El administrador audita: ve activas y archivadas, sin crear, editar ni archivar.
+  const esAdmin = user?.rol === 'ADM';
+  const [filtros, setFiltros] = useState(FILTROS_VACIOS);
   const [catalogo, setCatalogo] = useState([]);
   const [busqueda, setBusqueda] = useState('');
   const [insumoSeleccionado, setInsumoSeleccionado] = useState('');
@@ -73,6 +102,10 @@ export default function RegistrarReposicionEnfermeria() {
 
   useEffect(() => {
     let vigente = true;
+    if (esAdmin) {
+      setCargando(false);
+      return () => { vigente = false; };
+    }
     reposicionInternaService.catalogo()
       .then(({ data }) => {
         if (vigente) setCatalogo(Array.isArray(data) ? data : []);
@@ -85,12 +118,14 @@ export default function RegistrarReposicionEnfermeria() {
       });
 
     return () => { vigente = false; };
-  }, []);
+  }, [esAdmin]);
 
   const cargarHistorial = useCallback(async () => {
     setCargandoHistorial(true);
     try {
-      const { data } = await reposicionInternaService.historial();
+      const { data } = esAdmin
+        ? await reposicionInternaService.historialCompleto()
+        : await reposicionInternaService.historial();
       setHistorial(Array.isArray(data) ? data : []);
       setError('');
     } catch (exception) {
@@ -98,7 +133,7 @@ export default function RegistrarReposicionEnfermeria() {
     } finally {
       setCargandoHistorial(false);
     }
-  }, []);
+  }, [esAdmin]);
 
   const cargarArchivadas = useCallback(async () => {
     setCargandoArchivadas(true);
@@ -314,6 +349,8 @@ export default function RegistrarReposicionEnfermeria() {
     await cargarArchivadas();
   };
 
+  const historialVisible = esAdmin ? filtrarHistorial(historial, filtros) : historial;
+
   return (
     <div className="internal-requisition-page">
       <Sidebar />
@@ -321,8 +358,10 @@ export default function RegistrarReposicionEnfermeria() {
         <header className="internal-requisition-header">
           <div>
             <p className="internal-requisition-eyebrow">Depósito central · Enfermería</p>
-            <h1>Solicitud interna de reposición</h1>
-            <p>Seleccioná los insumos autorizados para solicitar reposición del área.</p>
+            <h1>{esAdmin ? 'Solicitudes internas' : 'Solicitud interna de reposición'}</h1>
+            <p>{esAdmin
+              ? 'Registro de auditoría de todas las solicitudes internas, incluidas las archivadas.'
+              : 'Seleccioná los insumos autorizados para solicitar reposición del área.'}</p>
           </div>
         </header>
 
@@ -344,6 +383,7 @@ export default function RegistrarReposicionEnfermeria() {
           </div>
         )}
 
+        {!esAdmin && (
         <form className="internal-requisition-card" onSubmit={crearSolicitud}>
           <section className="internal-requisition-catalog" aria-labelledby="internal-catalog-title">
             <div className="internal-requisition-section-heading">
@@ -463,22 +503,62 @@ export default function RegistrarReposicionEnfermeria() {
             </Button>
           </footer>
         </form>
+        )}
 
         <section className="internal-requisition-history" aria-labelledby="internal-history-title">
           <div className="internal-requisition-section-heading">
             <div>
               <h2 id="internal-history-title">Historial de solicitudes internas</h2>
-              <p>Las solicitudes pendientes pueden editarse durante los primeros 10 minutos.</p>
+              <p>{esAdmin
+                ? `${historialVisible.length} de ${historial.length} solicitudes (activas y archivadas).`
+                : 'Las solicitudes pendientes pueden editarse durante los primeros 10 minutos.'}</p>
             </div>
-            <Button type="button" onClick={abrirArchivadas}>
-              Ver Archivados
-            </Button>
+            {!esAdmin && (
+              <Button type="button" onClick={abrirArchivadas}>
+                Ver Archivados
+              </Button>
+            )}
           </div>
+
+          {esAdmin && (
+            <div className="internal-requisition-filters" role="search" aria-label="Filtros del historial">
+              <label>Desde
+                <input type="date" value={filtros.desde} max={filtros.hasta || undefined}
+                  onChange={(e) => setFiltros({ ...filtros, desde: e.target.value })} />
+              </label>
+              <label>Hasta
+                <input type="date" value={filtros.hasta} min={filtros.desde || undefined}
+                  onChange={(e) => setFiltros({ ...filtros, hasta: e.target.value })} />
+              </label>
+              <label>Solicitante
+                <input type="search" placeholder="Nombre" value={filtros.solicitante}
+                  onChange={(e) => setFiltros({ ...filtros, solicitante: e.target.value })} />
+              </label>
+              <label>Estado
+                <select value={filtros.estado} onChange={(e) => setFiltros({ ...filtros, estado: e.target.value })}>
+                  <option value="">Todos</option>
+                  {ESTADOS_FILTRO.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
+                </select>
+              </label>
+              <label>Prioridad
+                <select value={filtros.prioridad} onChange={(e) => setFiltros({ ...filtros, prioridad: e.target.value })}>
+                  <option value="">Todas</option>
+                  {PRIORIDADES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+                </select>
+              </label>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setFiltros(FILTROS_VACIOS)}
+                disabled={Object.values(filtros).every((valor) => !valor)}>
+                Limpiar filtros
+              </Button>
+            </div>
+          )}
 
           {cargandoHistorial ? (
             <p className="internal-requisition-muted">Cargando historial…</p>
-          ) : historial.length === 0 ? (
-            <div className="internal-requisition-empty">Todavía no hay solicitudes internas registradas.</div>
+          ) : historialVisible.length === 0 ? (
+            <div className="internal-requisition-empty">{historial.length === 0
+              ? 'Todavía no hay solicitudes internas registradas.'
+              : 'Ninguna solicitud coincide con los filtros.'}</div>
           ) : (
             <div className="internal-requisition-table-wrap internal-requisition-history-wrap">
               <table className="internal-requisition-table internal-requisition-history-table">
@@ -503,7 +583,7 @@ export default function RegistrarReposicionEnfermeria() {
                   </tr>
                 </thead>
                 <tbody>
-                  {historial.map((request) => (
+                  {historialVisible.map((request) => (
                     <tr key={request.id}>
                       <td className="history-cell-date">{getRequestTimestamp(request) !== null
                         ? new Intl.DateTimeFormat('es-AR', {
@@ -518,6 +598,11 @@ export default function RegistrarReposicionEnfermeria() {
                         }`}>
                           {request.estado || '—'}
                         </span>
+                        {esAdmin && request.archivado && (
+                          <span className="internal-requisition-badge is-neutral internal-requisition-archived-tag">
+                            Archivado
+                          </span>
+                        )}
                       </td>
                       <td>
                         <span className={`internal-requisition-badge ${
@@ -562,7 +647,7 @@ export default function RegistrarReposicionEnfermeria() {
                           >
                             {descargandoId === request.id ? 'Preparando…' : 'Descargar PDF'}
                           </Button>
-                          {estaEnVentanaDeEdicion(request) && (
+                          {!esAdmin && estaEnVentanaDeEdicion(request) && (
                             <Button
                               size="sm"
                               style={{ padding: '0.35rem 0.3rem', fontSize: '0.66rem', minWidth: 0, flexShrink: 0 }}
@@ -572,6 +657,7 @@ export default function RegistrarReposicionEnfermeria() {
                               Editar
                             </Button>
                           )}
+                          {!esAdmin && (
                           <Button
                             size="sm"
                             variant="danger"
@@ -582,6 +668,7 @@ export default function RegistrarReposicionEnfermeria() {
                           >
                             {actualizandoArchivoId === request.id ? 'Archivando…' : 'Archivar'}
                           </Button>
+                          )}
                         </div>
                       </td>
                     </tr>

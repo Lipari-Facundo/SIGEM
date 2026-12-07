@@ -515,3 +515,34 @@
     width: 100%;
   }
 }
+
+/* Filtros del historial (vista de auditoría del administrador) */
+.internal-requisition-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.internal-requisition-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.internal-requisition-filters input,
+.internal-requisition-filters select {
+  min-width: 9rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--color-border, #d6e4e3);
+  border-radius: 0.5rem;
+  font: inherit;
+  font-weight: 400;
+}
+
+.internal-requisition-archived-tag {
+  margin-left: 0.35rem;
+}

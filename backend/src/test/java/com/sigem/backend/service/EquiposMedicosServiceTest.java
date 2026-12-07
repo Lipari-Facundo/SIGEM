@@ -327,7 +327,7 @@ class EquiposMedicosServiceTest {
     @Test
     void coordinadorEnfermeriaTieneAccesoSoloAlModuloPorReglaDeServicio() {
         Usuario coordinador = new Usuario();
-        coordinador.setRol(Rol.COORD_ENF);
+        coordinador.setRol(Rol.JEF);
         assertNotNull(service.listarInventario(coordinador, null, null, null, null));
     }
 

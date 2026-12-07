@@ -35,10 +35,10 @@ export default function App() {
           <Route path="/control-movil" element={<PrivateRoute roles={['ENF']}><ControlMovil /></PrivateRoute>} />
           <Route path="/informes-control" element={<PrivateRoute roles={['JEF', 'ADM', 'DIR']}><InformesControl /></PrivateRoute>} />
           <Route path="/existencias-movil" element={<PrivateRoute roles={['JEF']}><ExistenciasMovil /></PrivateRoute>} />
-          <Route path="/solicitudes-reposicion/:solicitudId?" element={<PrivateRoute roles={['JEF', 'ADM', 'DES']}><SolicitudesReposicion /></PrivateRoute>} />
+          <Route path="/solicitudes-reposicion/:solicitudId?" element={<PrivateRoute roles={['JEF', 'ADM', 'ENF']}><SolicitudesReposicion /></PrivateRoute>} />
           <Route path="/reposicion-interna-enfermeria" element={<PrivateRoute roles={['JEF', 'ADM']}><RegistrarReposicionEnfermeria /></PrivateRoute>} />
           <Route path="/deposito-central" element={<PrivateRoute roles={['JEF', 'ADM']}><DepositoCentral /></PrivateRoute>} />
-          <Route path="/equipos-medicos" element={<PrivateRoute roles={['ADM', 'JEF', 'COORD_ENF']}><EquiposMedicos /></PrivateRoute>} />
+          <Route path="/equipos-medicos" element={<PrivateRoute roles={['ADM', 'JEF']}><EquiposMedicos /></PrivateRoute>} />
           <Route path="/asignacion-equipos" element={<PrivateRoute roles={['JEF','ADM']}><Navigate to="/equipos-medicos" replace /></PrivateRoute>} />
           <Route path="/incidentes" element={<PrivateRoute roles={['ENF', 'DES']}><Incidentes /></PrivateRoute>} />
           <Route path="/perfil"     element={<PrivateRoute><Perfil /></PrivateRoute>} />

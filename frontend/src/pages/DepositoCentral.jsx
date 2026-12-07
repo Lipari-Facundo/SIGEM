@@ -53,7 +53,9 @@ export default function DepositoCentral() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [expandedCategories, setExpandedCategories] = useState({});
-  const puedeGestionarArchivo = ['ADM', 'JEF'].includes(user?.rol);
+  // El administrador revisa el depósito en modo lectura; altas, ingresos y ediciones son del coordinador.
+  const puedeGestionar = user?.rol === 'JEF';
+  const puedeGestionarArchivo = puedeGestionar;
 
   useEffect(() => {
     cargarDatos();
@@ -282,7 +284,7 @@ export default function DepositoCentral() {
             <h1 style={S.h1}>Depósito central</h1>
             <p style={S.sub}>Existencias generales, mínimos y movimientos de farmacia.</p>
           </div>
-          {vista === 'stock' && (
+          {vista === 'stock' && puedeGestionar && (
             <div className="central-stock-header-actions">
               <Button
                 type="button"
@@ -312,7 +314,7 @@ export default function DepositoCentral() {
 
         <nav style={S.tabs} aria-label="Secciones del depósito">
           <button type="button" style={{ ...S.tab, ...(vista === 'stock' ? S.tabActive : {}) }} onClick={() => setVista('stock')}>Existencias</button>
-          {puedeGestionarArchivo && <button type="button" style={{ ...S.tab, ...(vista === 'archivados' ? S.tabActive : {}) }} onClick={() => setVista('archivados')}>Archivados ({archivados.length})</button>}
+          <button type="button" style={{ ...S.tab, ...(vista === 'archivados' ? S.tabActive : {}) }} onClick={() => setVista('archivados')}>Archivados ({archivados.length})</button>
           <button type="button" style={{ ...S.tab, ...(vista === 'movimientos' ? S.tabActive : {}) }} onClick={() => setVista('movimientos')}>Movimientos</button>
         </nav>
 
@@ -346,7 +348,7 @@ export default function DepositoCentral() {
             </div>
             {insumosEnVista.length === 0 ? (
               vista === 'stock'
-                ? <EmptyState icon="🏥" title="Depósito aún sin insumos" description="Agregá insumos desde el catálogo para comenzar a administrar existencias." action={<Button onClick={abrirAltaInsumo}>Agregar insumo</Button>} />
+                ? <EmptyState icon="🏥" title="Depósito aún sin insumos" description="Agregá insumos desde el catálogo para comenzar a administrar existencias." action={puedeGestionar ? <Button onClick={abrirAltaInsumo}>Agregar insumo</Button> : undefined} />
                 : <EmptyState icon="📦" title="Sin insumos archivados" description="Los insumos archivados aparecerán aquí." />
             ) : (
               categoriasConInsumos.length === 0 ? (
@@ -428,7 +430,12 @@ export default function DepositoCentral() {
                                       : alerta && <span style={S.lowBadge}>Reponer</span>}
                                   </div>
                                   <span className="central-stock-presentation">{presentacion || 'Sin detalle de presentación'}</span>
-                                  {vista === 'stock' && (
+                                  {vista === 'stock' && !puedeGestionar && (
+                                    <div className="central-stock-minimum">
+                                      <span>Mínimo: <strong>{item.cantidadMinima ?? 0}</strong></span>
+                                    </div>
+                                  )}
+                                  {vista === 'stock' && puedeGestionar && (
                                     <div className="central-stock-minimum">
                                       <label htmlFor={`minimum-${item.id}`}>Mínimo</label>
                                       <input

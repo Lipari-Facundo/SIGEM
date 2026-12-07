@@ -38,9 +38,9 @@ class EquipoMedicoPersistenceTest {
         EquipoMedico equipo = crearEquipo("SIGEM-ECG-001", tipo);
         entityManager.persistAndFlush(equipo);
 
-        Usuario coordinador = entityManager.persistAndFlush(crearUsuario("coord", Rol.COORD_ENF));
+        Usuario coordinador = entityManager.persistAndFlush(crearUsuario("coord", Rol.JEF));
         assertTrue(coordinador.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals("ROLE_COORD_ENF")));
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_JEF")));
         Movil movil = entityManager.persistAndFlush(crearMovil());
         AsignacionEquipo asignacion = new AsignacionEquipo();
         asignacion.setEquipo(equipo);

@@ -58,6 +58,23 @@
   font-size: 1.8rem;
 }
 
+.reposiciones-archived-toggle {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  padding: var(--spacing-2) var(--spacing-4);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.16);
+  color: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.reposiciones-archived-toggle:hover,
+.reposiciones-archived-toggle[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.28);
+}
+
 .reposiciones-feedback {
   margin-bottom: var(--spacing-3);
   padding: var(--spacing-3) var(--spacing-4);

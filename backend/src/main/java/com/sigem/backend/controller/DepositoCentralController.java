@@ -48,6 +48,7 @@ public class DepositoCentralController {
     }
 
     @PostMapping("/stock")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<StockDepositoDTO> agregarInsumo(
             @RequestBody StockDepositoCreateDTO dto,
             @AuthenticationPrincipal Usuario usuario) {
@@ -57,6 +58,7 @@ public class DepositoCentralController {
     }
 
     @PutMapping("/stock/{stockId}/minimo")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<StockDepositoDTO> actualizarMinimo(
             @PathVariable Long stockId,
             @RequestBody CantidadMinimaDepositoDTO dto,
@@ -66,6 +68,7 @@ public class DepositoCentralController {
     }
 
     @PostMapping("/stock/{insumoId}/ingreso")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<StockDepositoDTO> registrarIngresoStock(
             @PathVariable Long insumoId,
             @Valid @RequestBody IngresoStockDTO dto,
@@ -75,6 +78,7 @@ public class DepositoCentralController {
     }
 
     @PostMapping("/movimientos")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<StockDepositoDTO> registrarMovimiento(
             @RequestBody MovimientoDepositoCreateDTO dto,
             @AuthenticationPrincipal Usuario usuario) {

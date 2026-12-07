@@ -36,7 +36,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/equipos-medicos")
-@PreAuthorize("hasAnyRole('ADM', 'JEF', 'COORD_ENF')")
+@PreAuthorize("hasAnyRole('ADM', 'JEF')")
 public class EquiposMedicosController {
     private final EquiposMedicosService service;
 

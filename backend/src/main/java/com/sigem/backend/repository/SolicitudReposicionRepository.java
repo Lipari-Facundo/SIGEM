@@ -27,6 +27,16 @@ public interface SolicitudReposicionRepository extends JpaRepository<SolicitudRe
             List<EstadoReposicion> estados);
     @EntityGraph(attributePaths = {"movil", "guardia", "usuarioUltimaGestion", "usuarioExcepcionControl"})
     List<SolicitudReposicion> findByEsInternaFalseAndArchivadoFalseOrderByFechaDesc();
+    @EntityGraph(attributePaths = {"movil", "guardia", "usuarioUltimaGestion", "usuarioExcepcionControl"})
+    List<SolicitudReposicion> findByEnfermeroUsernameAndEsInternaFalseAndArchivadoEnfermeroOrderByFechaDesc(
+            String username, boolean archivadoEnfermero);
+
+    @EntityGraph(attributePaths = {"movil", "guardia", "usuarioUltimaGestion", "usuarioExcepcionControl"})
+    List<SolicitudReposicion> findByEsInternaFalseAndArchivadoTrueOrderByFechaDesc();
+
+    @EntityGraph(attributePaths = {"movil", "guardia", "usuarioUltimaGestion", "usuarioExcepcionControl"})
+    List<SolicitudReposicion> findByEsInternaTrueOrderByFechaDesc();
+
     Optional<SolicitudReposicion> findByIdAndEnfermeroUsername(Long id, String username);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -27,19 +27,19 @@ public class EquipoMedicoController {
     }
 
     @GetMapping("/disponibles")
-    @PreAuthorize("hasAnyRole('JEF', 'COORD_ENF', 'ADM')")
+    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
     public ResponseEntity<List<Insumo>> listarDisponibles() {
         return ResponseEntity.ok(asignacionService.listarDisponibles());
     }
 
     @GetMapping("/asignados")
-    @PreAuthorize("hasAnyRole('JEF', 'COORD_ENF', 'ADM')")
+    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
     public ResponseEntity<List<AsignacionEquipoResponseDTO>> listarAsignados() {
         return ResponseEntity.ok(asignacionService.listarAsignados());
     }
 
     @PostMapping("/asignar")
-    @PreAuthorize("hasAnyRole('JEF', 'COORD_ENF', 'ADM')")
+    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
     public ResponseEntity<AsignacionEquipoResponseDTO> asignar(
             @Valid @RequestBody AsignacionEquipoDTO dto,
             @AuthenticationPrincipal Usuario coordinador) {
@@ -47,7 +47,7 @@ public class EquipoMedicoController {
     }
 
     @PutMapping("/asignacion/{id}")
-    @PreAuthorize("hasAnyRole('JEF', 'COORD_ENF', 'ADM')")
+    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
     public ResponseEntity<AsignacionEquipoResponseDTO> modificarAsignacion(
             @PathVariable Long id,
             @Valid @RequestBody ModificarAsignacionDTO dto,
@@ -56,7 +56,7 @@ public class EquipoMedicoController {
     }
 
     @PutMapping("/{id}/estado")
-    @PreAuthorize("hasAnyRole('JEF', 'COORD_ENF', 'ADM')")
+    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
     public ResponseEntity<Void> modificarEstado(
             @PathVariable Long id,
             @Valid @RequestBody ModificarEstadoEquipoDTO dto) {
@@ -64,7 +64,7 @@ public class EquipoMedicoController {
     }
 
     @PutMapping("/{id}/desasignar")
-    @PreAuthorize("hasAnyRole('JEF', 'COORD_ENF', 'ADM')")
+    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
     public ResponseEntity<Void> desasignar(@PathVariable Long id) {
         throw new ResourceConflictException("Use el movimiento de retiro de /api/equipos-medicos/movimientos/retiro");
     }
