@@ -4,6 +4,7 @@ import Button from '../components/ui/Button';
 import { reposicionInternaService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import './RegistrarReposicionEnfermeria.css';
+import { fechaServidor } from '../utils/fechas';
 
 const PRIORIDADES = [
   { value: 'URGENTE', label: 'Urgente' },
@@ -355,7 +356,7 @@ export default function RegistrarReposicionEnfermeria() {
     <div className="internal-requisition-page">
       <Sidebar />
       <main className="internal-requisition-main">
-        <header className="internal-requisition-header">
+        <header className="internal-requisition-header sigem-sticky-top">
           <div>
             <p className="internal-requisition-eyebrow">Depósito central · Enfermería</p>
             <h1>{esAdmin ? 'Solicitudes internas' : 'Solicitud interna de reposición'}</h1>
@@ -373,7 +374,7 @@ export default function RegistrarReposicionEnfermeria() {
               <span>
                 {solicitud.solicitanteNombre || 'Solicitante autenticado'}
                 {solicitud.fechaEmision
-                  ? ` · ${new Date(solicitud.fechaEmision).toLocaleString('es-AR')}`
+                  ? ` · ${fechaServidor(solicitud.fechaEmision).toLocaleString('es-AR')}`
                   : ' · Fecha registrada automáticamente'}
               </span>
             </div>

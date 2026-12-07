@@ -122,7 +122,7 @@ export default function Empleados() {
               <input type="checkbox" checked={form.disponible} onChange={e => setForm({ ...form, disponible: e.target.checked })} />
               Disponible para guardia
             </label>
-            <div style={S.actions}>
+            <div style={S.modalActions}>
               <button onClick={() => setModal(null)} style={S.btnCancel}>Cancelar</button>
               <button onClick={guardar} style={S.btnSave} disabled={loading}>{loading ? 'Guardando...' : 'Guardar'}</button>
             </div>
@@ -160,7 +160,7 @@ const S = {
   label: { fontSize: 'var(--font-size-xs)', fontWeight: 700, color: 'var(--color-text-secondary)' },
   input: { padding: '0.7rem 0.8rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', fontSize: 'var(--font-size-sm)', outline: 'none', background: 'var(--color-surface)', color: 'var(--color-text-primary)', boxSizing: 'border-box' },
   checkboxRow: { display: 'flex', gap: '0.5rem', alignItems: 'center', fontSize: 'var(--font-size-sm)', cursor: 'pointer', marginBottom: 'var(--spacing-5)' },
-  actions: { display: 'flex', gap: 'var(--spacing-3)', justifyContent: 'flex-end' },
+  modalActions: { display: 'flex', gap: 'var(--spacing-3)', justifyContent: 'flex-end' },
   btnCancel: { background: 'var(--color-surface-muted)', color: 'var(--color-text-primary)', border: 'none', borderRadius: 'var(--radius-md)', padding: '0.7rem 1rem', cursor: 'pointer', fontSize: 'var(--font-size-sm)', fontWeight: 700 },
   btnSave: { background: 'linear-gradient(135deg, var(--color-primary), var(--color-success))', color: 'var(--color-on-primary)', border: 'none', borderRadius: 'var(--radius-md)', padding: '0.7rem 1rem', cursor: 'pointer', fontSize: 'var(--font-size-sm)', fontWeight: 700 },
 };

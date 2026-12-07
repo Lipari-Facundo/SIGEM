@@ -27,7 +27,7 @@ Monorepo con dos apps independientes. Todo el dominio (código, mensajes, commit
 
 Línea base (2026-12-07): 71 tests backend, 66 pasan y 5 se saltean (`FlywayPostgresIntegrationTest`, necesita `SIGEM_FLYWAY_TEST_URL`). Lint y build del frontend en verde.
 
-**Ojo con ESLint**: `eslint.config.js` solo aplica a `**/*.{ts,tsx}`, así que los `.jsx` **no se lintean**. `npm run lint` en verde no valida las pantallas; el build sí detecta errores de sintaxis/imports.
+**ESLint** cubre `.ts/.tsx` y también `.js/.jsx` (desde 2026-12-07). Las reglas del React Compiler (`immutability`, `set-state-in-effect`, `purity`) quedan como aviso; los errores (variables sin definir o sin usar, claves duplicadas) cortan el lint.
 
 ## Arquitectura
 
@@ -35,6 +35,7 @@ Línea base (2026-12-07): 71 tests backend, 66 pasan y 5 se saltean (`FlywayPost
 - Seguridad: `SecurityConfig` (reglas por URL y método) **y** `@PreAuthorize` en cada endpoint. Roles en `model/Rol.java`: `ENF, JEF, DES, ADM, DIR` (COORD_ENF se fusionó en JEF). ADM es revisor: solo lectura en depósito, reposiciones y solicitudes internas. JWT en `security/`.
 - Esquema: lo manda **Flyway** (`backend/src/main/resources/db/migration`, versión `VyyyyMMddHHmmss__descripcion.sql`). Hibernate solo valida (`ddl-auto=validate`). Tests usan H2 con `create-drop` y Flyway apagado.
 - Perfiles: default (prod/Render), `test` (H2), `migration`, `local`, `bootstrap` (crea datos demo; solo en base desechable).
+- Frontend UI común: pestañas con `components/ui/Tabs` (nunca estilos inline mezclando `border` y `borderColor`), mensajes de éxito con `hooks/useMensajeTemporal`, fechas del servidor con `utils/fechas` (vienen en UTC sin zona), listas con `utils/listas.comoLista`, encabezado fijo con la clase `sigem-sticky-top`.
 - Frontend: `src/pages/<Pantalla>.jsx` (+ `.css`), todas las llamadas HTTP en `src/services/api.js` (un objeto `xxxService` por módulo), rutas y roles en `src/App.jsx` (`PrivateRoute roles=[...]`), menú en `src/components/Sidebar.jsx`, UI compartida en `src/components/ui`, tokens en `src/styles/tokens.css`.
 - Docs de dominio y migraciones: `docs/MIGRACIONES_AUTOMATICAS.md`, `docs/EQUIPOS_MEDICOS_MIGRACION_SEGURA.md`.
 

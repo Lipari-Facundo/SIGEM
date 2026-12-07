@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Sidebar from '../components/Sidebar';
 import { equipoMedicoService } from '../services/api';
 import './EquiposMedicos.css';
+import useMensajeTemporal from '../hooks/useMensajeTemporal';
+import { comoLista } from '../utils/listas';
+import { fechaServidor } from '../utils/fechas';
 
 const TABS = [
   { id: 'inventario', label: 'Inventario' },
@@ -67,7 +70,7 @@ export default function EquiposMedicos() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useMensajeTemporal();
 
   const loadReferences = useCallback(async () => {
     const [typesResponse, mobilesResponse, responsibleResponse, insumosResponse] = await Promise.all([
@@ -76,10 +79,10 @@ export default function EquiposMedicos() {
       equipoMedicoService.responsables(),
       equipoMedicoService.insumosReutilizables(),
     ]);
-    setTipos(typesResponse.data.filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.codigo)));
-    setMoviles(mobilesResponse.data);
-    setResponsables(responsibleResponse.data);
-    setInsumosReutilizables(insumosResponse.data);
+    setTipos(comoLista(typesResponse.data).filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.codigo)));
+    setMoviles(comoLista(mobilesResponse.data));
+    setResponsables(comoLista(responsibleResponse.data));
+    setInsumosReutilizables(comoLista(insumosResponse.data));
   }, []);
 
   const loadInventory = useCallback(async () => {
@@ -88,8 +91,8 @@ export default function EquiposMedicos() {
       equipoMedicoService.inventario(params),
       equipoMedicoService.inventario(),
     ]);
-    setEquipos(filteredResponse.data.filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipo)));
-    setTodosEquipos(allResponse.data.filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipo)));
+    setEquipos(comoLista(filteredResponse.data).filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipo)));
+    setTodosEquipos(comoLista(allResponse.data).filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipo)));
   }, [filtros]);
 
   const loadSecondary = useCallback(async () => {
@@ -97,10 +100,10 @@ export default function EquiposMedicos() {
       equipoMedicoService.historial(),
       equipoMedicoService.operativos(),
     ]);
-    setHistorial(historyResponse.data.filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipoEquipo)));
-    setOperativos(operatingResponse.data.map((movil) => ({
+    setHistorial(comoLista(historyResponse.data).filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipoEquipo)));
+    setOperativos(comoLista(operatingResponse.data).map((movil) => ({
       ...movil,
-      equipos: movil.equipos.filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipo)),
+      equipos: comoLista(movil.equipos).filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipo)),
     })));
   }, []);
 
@@ -242,7 +245,7 @@ export default function EquiposMedicos() {
     <div className="medical-layout">
       <Sidebar />
       <main className="medical-page">
-        <header className="medical-header">
+        <header className="medical-header sigem-sticky-top">
           <div>
             <p className="medical-eyebrow">Gestión de activos clínicos</p>
             <h1>Equipos médicos</h1>
@@ -374,7 +377,7 @@ export default function EquiposMedicos() {
                 <tbody>
                   {historial.map((item) => (
                     <tr key={`${item.tipoEvento}-${item.id}`}>
-                      <td>{item.fechaHora ? new Date(item.fechaHora).toLocaleString() : item.fechaRealizacion}</td>
+                      <td>{item.fechaHora ? fechaServidor(item.fechaHora).toLocaleString() : item.fechaRealizacion}</td>
                       <td><StatusBadge value={item.tipoEvento} /></td>
                       <td>
                         <strong>{item.tipoEquipo || 'Equipo'}</strong>

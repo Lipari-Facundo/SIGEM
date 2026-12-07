@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Sidebar from '../components/Sidebar';
 import { incidenteService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { fechaServidor } from '../utils/fechas';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -250,7 +251,7 @@ export default function Incidentes() {
       <Sidebar />
       <main style={S.main}>
 
-        <header style={S.header}>
+        <header className="sigem-sticky-top" style={S.header}>
           <div>
             <h1 style={S.h1}>
               {user?.rol === 'DES' ? 'Gestión de Incidentes' : 'Mis Incidentes'}
@@ -463,7 +464,7 @@ export default function Incidentes() {
                               </span>
                             </td>
                             <td style={S.td}>
-                              {new Date(inc.fechaAsignacion).toLocaleTimeString('es-AR', {
+                              {fechaServidor(inc.fechaAsignacion).toLocaleTimeString('es-AR', {
                                 hour: '2-digit', minute: '2-digit'
                               })}
                             </td>
@@ -766,7 +767,7 @@ function TableSeguimiento({ incidentes, onReasignar, onCancelar }) {
                 </td>
                 <td className="text-center align-middle px-4 py-3" style={S.td}>{inc.pacienteNombre || '-'}</td>
                 <td className="text-center align-middle px-4 py-3" style={S.td}>
-                  {new Date(inc.fechaAsignacion).toLocaleString('es-AR')}
+                  {fechaServidor(inc.fechaAsignacion).toLocaleString('es-AR')}
                 </td>
                 <td className="text-center align-middle px-4 py-3" style={{ ...S.td, textAlign: 'center' }}>
                   <div className="flex flex-col items-center justify-center gap-2">

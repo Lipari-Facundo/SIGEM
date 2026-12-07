@@ -15,6 +15,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import Sidebar from '../components/Sidebar';
 import { usuarioService } from '../services/api';
+import Tabs from '../components/ui/Tabs';
 
 // ─── Constantes de dominio ────────────────────────────────────────────────────
 
@@ -126,12 +127,6 @@ export default function Usuarios() {
       return (a.apellido || '').localeCompare(b.apellido || '', 'es');
     });
 
-  // ─── Contador por tab (para badges en los tabs) ─────────────
-
-  const contarPorRol = (rol) =>
-    rol === 'TODOS'
-      ? lista.length
-      : lista.filter(u => u.rol === rol).length;
 
   // ─── Modales ─────────────────────────────────────────────────
 
@@ -456,7 +451,7 @@ export default function Usuarios() {
       <main style={S.main}>
 
         {/* Header */}
-        <header style={S.header}>
+        <header className="sigem-sticky-top" style={S.header}>
           <div>
             <h1 style={S.h1}>Gestión de Usuarios</h1>
           </div>
@@ -496,20 +491,13 @@ export default function Usuarios() {
         {error && <div style={S.errorBar}>{error}</div>}
 
         {/* ── Tabs de filtro por rol ── */}
-        <div style={S.tabsBar}>
-          {TABS.map(tab => {
-            const activo = tabActivo === tab.key;
-            return (
-              <button
-                key={tab.key}
-                onClick={() => setTabActivo(tab.key)}
-                style={{ ...S.tab, ...(activo ? S.tabActivo : {}) }}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+        <Tabs
+          variant="pill"
+          ariaLabel="Filtrar usuarios por rol"
+          value={tabActivo}
+          onChange={setTabActivo}
+          items={TABS.map((t) => ({ id: t.key, label: t.label }))}
+        />
 
         {/* ── Barra de búsqueda ── */}
         <div style={S.searchRow}>
@@ -757,9 +745,6 @@ const S = {
 
   // Tabs + PDF row
   tabsRow:        { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', gap: '12px', flexWrap: 'wrap' },
-  tabsBar:        { display: 'flex', gap: '6px', flexWrap: 'wrap', flex: 1, marginBottom: '20px' },
-  tab:            { padding: '8px 14px', borderRadius: '20px', border: '1.5px solid #E5E7EB', background: '#fff', color: '#4B5563', cursor: 'pointer', fontSize: '13px', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '6px', transition: 'all 0.15s' },
-  tabActivo:      { background: '#1B6B6B', borderColor: '#1B6B6B', color: '#fff' },
 
   // Búsqueda
   searchRow:   { display: 'flex', gap: '8px', marginBottom: '16px' },

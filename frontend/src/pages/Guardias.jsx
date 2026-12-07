@@ -97,7 +97,7 @@ export default function Guardias() {
       <Sidebar />
       <main style={S.main}>
 
-        <header style={S.header}>
+        <header className="sigem-sticky-top" style={S.header}>
           <h1 style={S.h1}>Guardia</h1>
           <p style={S.sub}>{esCoordinador ? 'Registrá tu turno de coordinación desde la central de operaciones.' : 'Iniciá y finalizá tu turno desde aquí.'}</p>
         </header>

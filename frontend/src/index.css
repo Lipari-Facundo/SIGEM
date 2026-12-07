@@ -87,3 +87,12 @@ h2 {
     font-size: 0.9375rem;
   }
 }
+
+/* Encabezado de pantalla (título + botones/filtros) que acompaña el scroll. */
+.sigem-sticky-top {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
+  background-color: var(--color-page-bg);
+  box-shadow: 0 6px 12px -10px rgba(15, 43, 48, 0.35);
+}

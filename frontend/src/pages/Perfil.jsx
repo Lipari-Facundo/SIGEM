@@ -236,8 +236,8 @@ function Field({ label, value, onChange, type = 'text', placeholder = '', span =
 }
 
 const S = {
-  page: { display: 'flex', minHeight: '100vh', background: '#F0F7F7', fontFamily: "'Inter', system-ui, sans-serif", overflowX: 'hidden' },
-  main: { flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflowX: 'hidden' },
+  page: { display: 'flex', minHeight: '100vh', background: '#F0F7F7', fontFamily: "'Inter', system-ui, sans-serif", overflowX: 'clip' },
+  main: { flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflowX: 'clip' },
   container: { padding: '12px 16px 18px', maxWidth: '1320px', margin: '0 auto', width: '100%', boxSizing: 'border-box' },
 
   // Hero Dinámico

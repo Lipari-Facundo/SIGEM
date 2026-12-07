@@ -175,7 +175,13 @@ export default function Sidebar() {
 const S = {
   sidebar: {
     width: '220px',
-    minHeight: '100vh',
+    // Fija en pantalla: acompaña el scroll y, si el menú es largo, scrollea por dentro.
+    position: 'sticky',
+    top: 0,
+    alignSelf: 'flex-start',
+    height: '100vh',
+    overflowY: 'auto',
+    boxSizing: 'border-box',
     background: 'var(--color-surface)',
     borderRight: '1px solid var(--color-border)',
     display: 'flex',

@@ -128,7 +128,7 @@ export default function IncidentCharts() {
           setFleetStatus(fleetRes.data || {});
           setIncidents(incidentsRes.data || []);
         }
-      } catch (e) {
+      } catch {
         if (mounted) setError('No se pudieron cargar los datos del dashboard.');
       } finally {
         if (mounted) setLoading(false);

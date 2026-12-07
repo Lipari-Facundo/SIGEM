@@ -2,9 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import Sidebar from '../components/Sidebar';
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
+import Tabs from '../components/ui/Tabs';
 import { useAuth } from '../context/AuthContext';
 import { depositoCentralService } from '../services/api';
 import './DepositoCentral.css';
+import useMensajeTemporal from '../hooks/useMensajeTemporal';
+import { fechaServidor } from '../utils/fechas';
 
 const CATEGORIAS_DEPOSITO = {
   MEDICACION: { label: 'Medicación', icon: '💊' },
@@ -36,7 +39,7 @@ export default function DepositoCentral() {
   const [loading, setLoading] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
-  const [mensaje, setMensaje] = useState('');
+  const [mensaje, setMensaje] = useMensajeTemporal();
   const [modalAlta, setModalAlta] = useState(false);
   const [isReposicionModalOpen, setIsReposicionModalOpen] = useState(false);
   const [reposicionForm, setReposicionForm] = useState({ insumoId: '', cantidad: '' });
@@ -278,7 +281,7 @@ export default function DepositoCentral() {
     <div style={S.page}>
       <Sidebar />
       <main style={S.main}>
-        <header style={S.header}>
+        <header className="sigem-sticky-top" style={S.header}>
           <div>
             <p style={S.headerOverline}>Abastecimiento · Central de operaciones</p>
             <h1 style={S.h1}>Depósito central</h1>
@@ -312,11 +315,16 @@ export default function DepositoCentral() {
         {mensaje && <div style={S.success} role="status">{mensaje}</div>}
         {error && !modalAlta && !isReposicionModalOpen && <div style={S.error} role="alert">{error}</div>}
 
-        <nav style={S.tabs} aria-label="Secciones del depósito">
-          <button type="button" style={{ ...S.tab, ...(vista === 'stock' ? S.tabActive : {}) }} onClick={() => setVista('stock')}>Existencias</button>
-          <button type="button" style={{ ...S.tab, ...(vista === 'archivados' ? S.tabActive : {}) }} onClick={() => setVista('archivados')}>Archivados ({archivados.length})</button>
-          <button type="button" style={{ ...S.tab, ...(vista === 'movimientos' ? S.tabActive : {}) }} onClick={() => setVista('movimientos')}>Movimientos</button>
-        </nav>
+        <Tabs
+          ariaLabel="Secciones del depósito"
+          value={vista}
+          onChange={setVista}
+          items={[
+            { id: 'stock', label: 'Existencias' },
+            { id: 'archivados', label: 'Archivados', badge: archivados.length },
+            { id: 'movimientos', label: 'Movimientos' },
+          ]}
+        />
 
         {loading ? <div style={S.status}>Cargando depósito...</div> : vista === 'stock' || (vista === 'archivados' && puedeGestionarArchivo) ? (
           <>
@@ -548,7 +556,7 @@ export default function DepositoCentral() {
               {movimientos.map(item => (
                 <article key={item.id} style={S.movementItem}>
                   <div style={S.movementHeader}>
-                    <div><strong>{item.insumoNombre}</strong><span style={S.muted}>{new Date(item.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</span></div>
+                    <div><strong>{item.insumoNombre}</strong><span style={S.muted}>{fechaServidor(item.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</span></div>
                     <span style={S.movementType}>{etiquetaMovimiento(item.tipo)}</span>
                   </div>
                   <div style={S.movementMeta}>
@@ -755,9 +763,6 @@ const S = {
   overline: { margin: '0 0 var(--spacing-1)', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-xs)', fontWeight: 700, textTransform: 'uppercase' },
   h1: { margin: 0, color: 'var(--color-on-primary)', fontSize: 'var(--font-size-2xl)' },
   sub: { margin: 'var(--spacing-1) 0 0', color: 'rgba(255,255,255,0.82)', fontSize: 'var(--font-size-sm)' },
-  tabs: { display: 'flex', gap: 'var(--spacing-2)', overflowX: 'auto', borderBottom: '1px solid var(--color-border)' },
-  tab: { flex: '0 0 auto', minHeight: '44px', padding: '0.75rem 1rem', color: 'var(--color-text-secondary)', background: 'transparent', border: 'none', borderBottom: '3px solid transparent', fontWeight: 700, whiteSpace: 'nowrap' },
-  tabActive: { color: 'var(--color-primary-strong)', borderBottomColor: 'var(--color-primary)' },
   summary: { display: 'flex', gap: 'var(--spacing-3)', flexWrap: 'wrap', padding: 'var(--spacing-3)', color: 'var(--color-text-secondary)', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)' },
   lowStockSummary: { color: 'var(--color-warning-strong)' },
   stockList: { display: 'grid', gap: 'var(--spacing-2)' },

@@ -6,6 +6,9 @@ import Button from '../components/ui/Button';
 import { depositoCentralService, inventarioService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import './SolicitudesReposicion.css';
+import useMensajeTemporal from '../hooks/useMensajeTemporal';
+import { comoLista } from '../utils/listas';
+import { fechaServidor } from '../utils/fechas';
 
 const ESTADOS = {
   PENDIENTE: 'Pendiente',
@@ -44,7 +47,7 @@ export default function SolicitudesReposicion() {
   const [procesandoId, setProcesandoId] = useState(null);
   const [archivandoId, setArchivandoId] = useState(null);
   const [error, setError] = useState('');
-  const [mensaje, setMensaje] = useState('');
+  const [mensaje, setMensaje] = useMensajeTemporal();
   const [motivoRechazo, setMotivoRechazo] = useState('');
   const [editando, setEditando] = useState(false);
   const [cargandoCatalogo, setCargandoCatalogo] = useState(false);
@@ -196,7 +199,7 @@ export default function SolicitudesReposicion() {
           tipo: item.tipo,
           cantidad: item.cantidadSolicitada,
           cantidadEntregada: item.cantidadEntregada || 0,
-          cantidadRecomendada: response.data.find(catalogItem =>
+          cantidadRecomendada: comoLista(response.data).find(catalogItem =>
             catalogItem.insumoId === item.insumoId)?.cantidadRecomendada || item.cantidadSolicitada,
           motivoCambio: item.motivoCambio || '',
           detalleCambio: item.detalleCambio || '',
@@ -324,7 +327,7 @@ export default function SolicitudesReposicion() {
       <Sidebar />
       {!mostrandoDetalle ? (
         <main className="reposiciones-main">
-          <header className="reposiciones-header">
+          <header className="reposiciones-header sigem-sticky-top">
             <div>
               <p className="reposiciones-overline">{esEnfermero ? 'Abastecimiento · Mi móvil' : 'Abastecimiento · Coordinación'}</p>
               <h1>{verArchivados ? 'Reposiciones archivadas' : 'Reposiciones'}</h1>
@@ -840,7 +843,7 @@ export default function SolicitudesReposicion() {
 
 function formatearFecha(fecha) {
   if (!fecha) return '—';
-  return new Date(fecha).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
+  return fechaServidor(fecha).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 function etiquetaAccion(accion) {

@@ -4,6 +4,7 @@ import autoTable from 'jspdf-autotable';
 import Sidebar from '../components/Sidebar';
 import Button from '../components/ui/Button';
 import { controlService } from '../services/api';
+import { fechaServidor } from '../utils/fechas';
 
 const RESULTADO_FILTROS = [
   { value: 'TODOS', label: 'Todos' },
@@ -152,7 +153,7 @@ export default function InformesControl() {
     <div style={S.page}>
       <Sidebar />
       <main style={S.main}>
-        <header style={S.header}>
+        <header className="sigem-sticky-top" style={S.header}>
           <div>
             <p style={S.overline}>Informes de control</p>
             <h1 style={S.h1}>Controles de móvil</h1>
@@ -217,11 +218,11 @@ export default function InformesControl() {
                     style={S.row}
                     tabIndex={0}
                     role="button"
-                    aria-label={`Ver control del ${new Date(control.fecha).toLocaleDateString('es-AR')} para el móvil ${control.movilNumeroInterno}`}
+                    aria-label={`Ver control del ${fechaServidor(control.fecha).toLocaleDateString('es-AR')} para el móvil ${control.movilNumeroInterno}`}
                     onClick={() => abrirDetalle(control.id)}
                     onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); abrirDetalle(control.id); } }}
                   >
-                    <td style={S.td}>{new Date(control.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                    <td style={S.td}>{fechaServidor(control.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</td>
                     <td style={S.td}>{control.movilNumeroInterno} / {control.movilPatente}</td>
                     <td style={S.td}>{control.enfermeroNombre}</td>
                     <td style={S.td}>
@@ -250,7 +251,7 @@ export default function InformesControl() {
 
               <div style={S.modalBody}>
                 <div style={S.metaGrid}>
-                  <div><strong>Fecha:</strong> {new Date(detalle.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</div>
+                  <div><strong>Fecha:</strong> {fechaServidor(detalle.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</div>
                   <div><strong>Enfermero:</strong> {detalle.enfermeroNombre}</div>
                   <div><strong>Resultado:</strong> <span style={{ ...S.badge, ...(detalle.resultado === 'CONFORME' ? S.badgeOk : S.badgeWarn) }}>{detalle.resultado}</span></div>
                   <div><strong>Observaciones:</strong> {detalle.observaciones || '—'}</div>
@@ -375,7 +376,7 @@ const S = {
     color: 'var(--color-text-primary)',
     fontWeight: 700,
   },
-  chipActive: { background: 'var(--color-primary-soft)', borderColor: 'var(--color-primary)', color: 'var(--color-primary-strong)' },
+  chipActive: { background: 'var(--color-primary-soft)', border: '1px solid var(--color-primary)', color: 'var(--color-primary-strong)' },
   select: {
     border: '1px solid var(--color-border)',
     borderRadius: 'var(--radius-md)',

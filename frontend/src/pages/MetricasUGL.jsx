@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Sidebar from '../components/Sidebar';
 import { incidenteService } from '../services/api';
 import KpiCard from '../components/ui/KpiCard';
+import { fechaServidor } from '../utils/fechas';
 
 // ─── Mapeos y Constantes de Filtro ──────────────────────────────────────────
 
@@ -54,7 +55,7 @@ export default function MetricasUGL() {
         ]);
         setIncidents(incRes.data || []);
         setMetrics(metRes.data || {});
-      } catch (err) {
+      } catch {
         setError('No se pudieron cargar las métricas UGL.');
       } finally {
         setLoading(false);
@@ -114,7 +115,7 @@ export default function MetricasUGL() {
       <Sidebar />
       <main style={S.main}>
         <div style={S.content}>
-          <header style={S.header}>
+          <header className="sigem-sticky-top" style={S.header}>
             <div>
               <h1 style={S.title}>Métricas UGL</h1>
               <p style={S.subtitle}>
@@ -272,7 +273,7 @@ export default function MetricasUGL() {
                           </td>
                           <td style={S.td}>
                             {inc.fechaAsignacion
-                              ? new Date(inc.fechaAsignacion).toLocaleString('es-AR', {
+                              ? fechaServidor(inc.fechaAsignacion).toLocaleString('es-AR', {
                                   day: '2-digit',
                                   month: '2-digit',
                                   year: 'numeric',

@@ -185,7 +185,7 @@ export default function Moviles() {
 
       <main style={S.main}>
         {/* Header */}
-        <header style={S.header}>
+        <header className="sigem-sticky-top" style={S.header}>
           <div>
             <h1 style={S.h1}>Gestión de Móviles</h1>
             <p style={S.sub}>{lista.length} móvil{lista.length !== 1 ? 'es' : ''} registrado{lista.length !== 1 ? 's' : ''}</p>

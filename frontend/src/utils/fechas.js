@@ -2,12 +2,17 @@
 // Estas funciones las interpretan como UTC y las muestran en la hora local del navegador.
 
 const TIENE_ZONA = /([zZ]|[+-]\d{2}:?\d{2})$/;
+// Fecha sin hora (LocalDate): se arma en hora local para no correrse un día.
+const SOLO_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export function parseFechaServidor(valor) {
   if (!valor) return null;
   if (valor instanceof Date) return valor;
   const texto = String(valor);
-  const fecha = new Date(TIENE_ZONA.test(texto) || texto.length <= 10 ? texto : `${texto}Z`);
+  const soloFecha = SOLO_FECHA.exec(texto);
+  const fecha = soloFecha
+    ? new Date(Number(soloFecha[1]), Number(soloFecha[2]) - 1, Number(soloFecha[3]))
+    : new Date(TIENE_ZONA.test(texto) ? texto : `${texto}Z`);
   return Number.isNaN(fecha.getTime()) ? null : fecha;
 }
 
@@ -26,4 +31,22 @@ export function desfasajeMinutos(ahoraServidorIso) {
   const servidor = parseFechaServidor(ahoraServidorIso);
   if (!servidor) return 0;
   return Math.round((Date.now() - servidor.getTime()) / 60000);
+}
+
+/**
+ * Reemplazo de `new Date(valorDelServidor)` para fechas con hora: las interpreta como UTC.
+ * Si el valor falta o no es válido devuelve una fecha inválida (como `new Date(undefined)`).
+ */
+export function fechaServidor(valor) {
+  return parseFechaServidor(valor) ?? new Date(NaN);
+}
+
+/**
+ * Fechas sin hora ("1990-05-01", LocalDate en el backend). `new Date('1990-05-01')` las toma como
+ * medianoche UTC y en Argentina se ven como el día anterior: acá se arman en hora local.
+ */
+export function formatearSoloFecha(valor, opciones) {
+  if (!valor) return '—';
+  const fecha = parseFechaServidor(valor);
+  return fecha ? fecha.toLocaleDateString('es-AR', opciones) : '—';
 }

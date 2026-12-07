@@ -27,7 +27,7 @@ export default function useNotificaciones() {
 
       const [lista, contador] = resultados;
       if (lista.status === 'fulfilled') {
-        setNotificaciones(lista.value.data);
+        setNotificaciones(Array.isArray(lista.value.data) ? lista.value.data : []);
       } else {
         console.error('No se pudieron cargar las notificaciones:', lista.reason);
       }
@@ -51,16 +51,25 @@ export default function useNotificaciones() {
 
   const refrescar = async () => {
     if (!user) return;
-    const [lista, contador] = await Promise.all([
-      notificacionService.misNotificaciones(),
-      notificacionService.contarNoLeidas(),
-    ]);
-    setNotificaciones(lista.data);
-    setNoLeidas(Number(contador.data) || 0);
+    try {
+      const [lista, contador] = await Promise.all([
+        notificacionService.misNotificaciones(),
+        notificacionService.contarNoLeidas(),
+      ]);
+      setNotificaciones(Array.isArray(lista.data) ? lista.data : []);
+      setNoLeidas(Number(contador.data) || 0);
+    } catch (error) {
+      console.error('No se pudieron refrescar las notificaciones:', error);
+    }
   };
 
   const marcarLeida = async (id) => {
-    await notificacionService.marcarLeida(id);
+    try {
+      await notificacionService.marcarLeida(id);
+    } catch (error) {
+      console.error('No se pudo marcar la notificación como leída:', error);
+      return;
+    }
     setNotificaciones(actuales => actuales.map(notificacion => (
       notificacion.id === id ? { ...notificacion, leida: true } : notificacion
     )));
