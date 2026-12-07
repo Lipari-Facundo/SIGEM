@@ -45,7 +45,7 @@ Línea base (2026-12-07): 71 tests backend, 66 pasan y 5 se saltean (`FlywayPost
 - Errores: preferir `ResourceNotFoundException` (404) y `ResourceConflictException` (409); `IllegalArgumentException` → 400. Código viejo usa `RuntimeException` (→ 400): no copiar ese patrón en código nuevo.
 - Comentarios de endpoint con el ticket Jira: `// PP1-76 — Consultar Móviles`.
 - Tests: JUnit 5 + Mockito (`@ExtendWith(MockitoExtension.class)`, service construido a mano en `@BeforeEach`), nombre del método describe el comportamiento en español (`nuevaSolicitudCreaUnaUnicaNotificacion...`). Tests de persistencia con `@DataJpaTest` + `H2TestDataSourceGuard`.
-- Commits: `PP1-<n>: <descripción en español>` cuando hay ticket; si no, imperativo en español ("Limitar el pool de conexiones a la base").
+- Commits: `PP1-<n>: <descripción en español>` cuando hay ticket; si no, imperativo en español ("Limitar el pool de conexiones a la base"). **Sin** líneas `Co-Authored-By` ni "Generated with Claude Code".
 - Fechas/horas en UTC (`-Duser.timezone=UTC` en tests y Docker).
 
 ## Siempre
