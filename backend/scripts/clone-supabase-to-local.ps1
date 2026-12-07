@@ -16,8 +16,23 @@ param(
 $ErrorActionPreference = "Stop"
 $LocalDb = "sigem_dev"
 
-$container = docker ps --filter "publish=5433" --format "{{.Names}}" | Select-Object -First 1
-if (-not $container) { throw "No encuentro el PostgreSQL local en el puerto 5433. Corre antes .\scripts\run-local-docker.ps1 o 'docker compose up -d db'." }
+docker info *> $null
+if ($LASTEXITCODE -ne 0) { throw "Docker no responde. Abri Docker Desktop, espera a que diga 'Running' y volve a correr el script." }
+
+# Contenedor "db" del docker-compose.yml de backend (encendido o apagado).
+$container = docker ps -a --filter "label=com.docker.compose.project=backend" --filter "label=com.docker.compose.service=db" --format "{{.Names}}" | Select-Object -First 1
+if (-not $container) { throw "No existe el PostgreSQL local. Corre una vez .\scripts\run-local-docker.ps1 para crearlo y volve a intentar." }
+if ((docker inspect -f "{{.State.Running}}" $container) -ne "true") {
+    Write-Host "Encendiendo el PostgreSQL local ($container)..."
+    docker start $container | Out-Null
+}
+$ready = $false
+for ($i = 0; $i -lt 30; $i++) {
+    docker exec $container pg_isready -U sigem *> $null
+    if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+    Start-Sleep -Seconds 1
+}
+if (-not $ready) { throw "El PostgreSQL local no respondio en 30 s." }
 
 if (Get-NetTCPConnection -LocalPort 8081 -State Listen -ErrorAction SilentlyContinue) {
     throw "Hay un backend escuchando en el puerto 8081. Apagalo antes de clonar (usa conexiones a sigem_dev)."
