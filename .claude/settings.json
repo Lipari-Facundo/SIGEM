@@ -1,0 +1,87 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./mvnw.cmd test)",
+      "Bash(./mvnw.cmd test *)",
+      "Bash(./mvnw.cmd -B test)",
+      "Bash(./mvnw.cmd -B test *)",
+      "Bash(./mvnw.cmd -B -q test *)",
+      "Bash(./mvnw.cmd compile *)",
+      "Bash(./mvnw.cmd -B compile *)",
+      "Bash(./mvnw.cmd -B -q compile)",
+      "Bash(npm run lint)",
+      "Bash(npm run lint *)",
+      "Bash(npm run build)",
+      "Bash(npm ci)",
+      "Bash(npm ci *)",
+      "Bash(npx eslint *)",
+      "Bash(git status)",
+      "Bash(git status *)",
+      "Bash(git diff)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git branch)",
+      "Bash(git branch --show-current)",
+      "PowerShell(.\\mvnw.cmd test)",
+      "PowerShell(.\\mvnw.cmd test *)",
+      "PowerShell(.\\mvnw.cmd -B test *)",
+      "PowerShell(npm run lint)",
+      "PowerShell(npm run build)",
+      "PowerShell(git status)",
+      "PowerShell(git status *)",
+      "PowerShell(git diff *)",
+      "PowerShell(git log *)",
+      "Read(./backend/src/**)",
+      "Read(./frontend/src/**)",
+      "Read(./docs/**)",
+      "Edit(./.claude/skills/**)"
+    ],
+    "deny": [
+      "Read(./backend/src/main/resources/application-local.properties)",
+      "Read(./**/.env)",
+      "Read(./**/.env.*.local)",
+      "Read(./frontend/node_modules/**)",
+      "Read(./frontend/dist/**)",
+      "Read(./backend/target/**)",
+      "Read(./.git/**)",
+      "Read(./.idea/**)",
+      "Read(./backend/.mvn/**)",
+      "Read(**/package-lock.json)",
+      "Read(**/*.log)",
+      "Read(**/*.bak)",
+      "Read(**/*.jar)",
+      "Read(**/*.png)",
+      "Read(**/*.ico)",
+      "Read(./frontend/src/assets/**)",
+      "Read(./frontend/public/**)",
+      "Read(./local_test.java)",
+      "Read(./remoto_test.java)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean *)",
+      "Bash(*flyway:clean*)",
+      "Bash(*flyway:repair*)",
+      "Bash(*flyway:baseline*)",
+      "Bash(docker compose down -v*)",
+      "PowerShell(git push --force *)",
+      "PowerShell(git reset --hard *)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/eslint-frontend.mjs\"",
+            "timeout": 60,
+            "statusMessage": "ESLint sobre el archivo editado..."
+          }
+        ]
+      }
+    ]
+  }
+}
