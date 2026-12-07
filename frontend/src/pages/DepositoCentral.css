@@ -8,7 +8,7 @@
 
 .central-stock-filters {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(12rem, 1fr);
+  grid-template-columns: minmax(0, 2fr) auto minmax(12rem, 1fr);
   gap: var(--spacing-3);
 }
 
@@ -173,7 +173,129 @@
 }
 
 .central-stock-row.is-low {
-  border-inline-start: 3px solid var(--color-warning);
+  border-inline-start: 5px solid #d97706;
+  background: #fffbeb;
+}
+
+.central-stock-row.is-empty {
+  border-inline-start-color: var(--color-danger);
+  background: #fef2f2;
+}
+
+.central-stock-low-badge {
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-sm);
+  background: #fef3c7;
+  color: #92400e;
+  font-size: var(--font-size-xxs, 0.7rem);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.central-stock-low-badge.is-empty {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.central-stock-summary-low {
+  color: #b45309;
+}
+
+.central-stock-alert {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  flex-wrap: wrap;
+  padding: var(--spacing-3) var(--spacing-4);
+  border: 1px solid #f59e0b;
+  border-inline-start-width: 6px;
+  border-radius: var(--radius-md);
+  background: #fffbeb;
+  color: #78350f;
+}
+
+.central-stock-alert.is-critical {
+  border-color: var(--color-danger);
+  background: #fef2f2;
+  color: #7f1d1d;
+}
+
+.central-stock-alert-icon {
+  font-size: 1.5rem;
+}
+
+.central-stock-alert-text {
+  display: grid;
+  flex: 1;
+  min-width: 14rem;
+  gap: 2px;
+  font-size: var(--font-size-sm);
+}
+
+.central-stock-alert-actions {
+  display: flex;
+  gap: var(--spacing-2);
+  flex-wrap: wrap;
+}
+
+.central-stock-low-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  align-self: end;
+  min-height: 44px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.central-stock-button-badge {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.central-stock-quick-list p {
+  margin: 0 0 var(--spacing-2);
+  color: #92400e;
+  font-size: var(--font-size-sm);
+}
+
+.central-stock-quick-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--spacing-2);
+  max-height: 11rem;
+  overflow-y: auto;
+}
+
+.central-stock-quick-item {
+  display: grid;
+  gap: 2px;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid #fcd34d;
+  border-radius: var(--radius-md);
+  background: #fffbeb;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.central-stock-quick-item span {
+  color: #92400e;
+  font-size: 0.72rem;
+}
+
+.central-stock-quick-item.is-selected {
+  border: 2px solid var(--color-primary);
+  background: var(--color-primary-soft);
 }
 
 .central-stock-item-info {

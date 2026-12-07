@@ -96,3 +96,20 @@ h2 {
   background-color: var(--color-page-bg);
   box-shadow: 0 6px 12px -10px rgba(15, 43, 48, 0.35);
 }
+
+/* Error de validación debajo de un campo de formulario. */
+.campo-error {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-danger);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.campo-invalido,
+input.campo-invalido,
+select.campo-invalido,
+textarea.campo-invalido {
+  border-color: var(--color-danger) !important;
+  outline-color: var(--color-danger);
+}

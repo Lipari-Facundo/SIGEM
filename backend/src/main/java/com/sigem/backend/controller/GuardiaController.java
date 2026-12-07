@@ -1,5 +1,6 @@
 package com.sigem.backend.controller;
 
+import jakarta.validation.Valid;
 import com.sigem.backend.dto.GuardiaDTO;
 import com.sigem.backend.model.Guardia;
 import com.sigem.backend.model.Usuario;
@@ -39,7 +40,7 @@ public class GuardiaController {
     @PostMapping
     @PreAuthorize("hasAnyRole('ENF', 'JEF')")
     public ResponseEntity<Guardia> iniciarGuardia(@AuthenticationPrincipal Usuario usuario,
-                                                  @RequestBody GuardiaDTO dto) {
+                                                  @Valid @RequestBody GuardiaDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(guardiaService.iniciarGuardia(usuario, dto));
     }
 

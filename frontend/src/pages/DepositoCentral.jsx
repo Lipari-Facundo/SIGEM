@@ -30,6 +30,16 @@ const getCategoryInfo = (category) => CATEGORIAS_DEPOSITO[category] || {
   icon: '📦',
 };
 
+/** Un insumo está en alerta cuando su stock está en el mínimo o por debajo. */
+function esStockBajo(item) {
+  return (Number(item.cantidadActual) || 0) <= (Number(item.cantidadMinima) || 0);
+}
+
+/** Cantidad para volver al mínimo (al menos 1). */
+function cantidadSugerida(item) {
+  return Math.max((Number(item.cantidadMinima) || 0) - (Number(item.cantidadActual) || 0), 1);
+}
+
 export default function DepositoCentral() {
   const { user } = useAuth();
   const [stock, setStock] = useState([]);
@@ -54,6 +64,7 @@ export default function DepositoCentral() {
   const [savingName, setSavingName] = useState(false);
   const [minimosEditados, setMinimosEditados] = useState({});
   const [searchTerm, setSearchTerm] = useState('');
+  const [soloStockBajo, setSoloStockBajo] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('');
   const [expandedCategories, setExpandedCategories] = useState({});
   // El administrador revisa el depósito en modo lectura; altas, ingresos y ediciones son del coordinador.
@@ -256,7 +267,20 @@ export default function DepositoCentral() {
     }
   };
 
-  const bajoMinimo = stock.filter(item => item.cantidadActual <= item.cantidadMinima).length;
+  const insumosBajoMinimo = useMemo(() => stock
+    .filter(esStockBajo)
+    .sort((a, b) => (Number(a.cantidadActual) || 0) - (Number(b.cantidadActual) || 0)), [stock]);
+  const bajoMinimo = insumosBajoMinimo.length;
+  const sinStock = insumosBajoMinimo.filter(item => (Number(item.cantidadActual) || 0) === 0).length;
+
+  const abrirReposicion = (item) => {
+    setError('');
+    setMensaje('');
+    setReposicionForm(item
+      ? { insumoId: String(item.insumoId), cantidad: String(cantidadSugerida(item)) }
+      : { insumoId: '', cantidad: '' });
+    setIsReposicionModalOpen(true);
+  };
   const insumosEnVista = vista === 'archivados' ? archivados : stock;
   const categoriasDisponibles = useMemo(() => [...new Set(
     insumosEnVista.map(item => item.categoria || 'SIN_CATEGORIA')
@@ -266,9 +290,10 @@ export default function DepositoCentral() {
     return insumosEnVista.filter(item => {
       const coincideNombre = !texto || String(item.nombre || '').toLocaleLowerCase('es').includes(texto);
       const coincideCategoria = !selectedCategory || (item.categoria || 'SIN_CATEGORIA') === selectedCategory;
-      return coincideNombre && coincideCategoria;
+      const coincideStock = !soloStockBajo || vista !== 'stock' || esStockBajo(item);
+      return coincideNombre && coincideCategoria && coincideStock;
     });
-  }, [insumosEnVista, searchTerm, selectedCategory]);
+  }, [insumosEnVista, searchTerm, selectedCategory, soloStockBajo, vista]);
   const insumosPorCategoria = useMemo(() => insumosFiltrados.reduce((grupos, item) => {
     const categoria = item.categoria || 'SIN_CATEGORIA';
     if (!grupos[categoria]) grupos[categoria] = [];
@@ -292,14 +317,10 @@ export default function DepositoCentral() {
               <Button
                 type="button"
                 variant="primary"
-                onClick={() => {
-                  setError('');
-                  setMensaje('');
-                  setReposicionForm({ insumoId: '', cantidad: '' });
-                  setIsReposicionModalOpen(true);
-                }}
+                onClick={() => abrirReposicion(null)}
               >
                 + Registrar reposición
+                {bajoMinimo > 0 && <span className="central-stock-button-badge" aria-label={`${bajoMinimo} insumos bajo mínimo`}>{bajoMinimo}</span>}
               </Button>
               <Button
                 type="button"
@@ -331,7 +352,30 @@ export default function DepositoCentral() {
             {vista === 'stock' && (
               <div style={S.summary}>
                 <div><strong>{stock.length}</strong><span> insumos administrados</span></div>
-                <div style={bajoMinimo ? S.lowStockSummary : undefined}><strong>{bajoMinimo}</strong><span> bajo mínimo</span></div>
+                <div className={bajoMinimo ? 'central-stock-summary-low' : undefined}><strong>{bajoMinimo}</strong><span> bajo mínimo</span></div>
+              </div>
+            )}
+            {vista === 'stock' && bajoMinimo > 0 && (
+              <div className={`central-stock-alert${sinStock ? ' is-critical' : ''}`} role="alert">
+                <span className="central-stock-alert-icon" aria-hidden="true">⚠️</span>
+                <div className="central-stock-alert-text">
+                  <strong>
+                    {bajoMinimo === 1 ? '1 insumo está' : `${bajoMinimo} insumos están`} en o por debajo del stock mínimo
+                    {sinStock > 0 && ` (${sinStock} sin stock)`}
+                  </strong>
+                  <span>
+                    {insumosBajoMinimo.slice(0, 4).map(item => `${item.nombre} (${Number(item.cantidadActual) || 0}/${Number(item.cantidadMinima) || 0})`).join(' · ')}
+                    {bajoMinimo > 4 && ` y ${bajoMinimo - 4} más`}
+                  </span>
+                </div>
+                <div className="central-stock-alert-actions">
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setSoloStockBajo(actual => !actual)}>
+                    {soloStockBajo ? 'Ver todos' : 'Ver solo stock bajo'}
+                  </Button>
+                  {puedeGestionar && (
+                    <Button type="button" size="sm" onClick={() => abrirReposicion(insumosBajoMinimo[0])}>Reponer ahora</Button>
+                  )}
+                </div>
               </div>
             )}
             <div className="central-stock-filters">
@@ -344,6 +388,12 @@ export default function DepositoCentral() {
                   placeholder="Nombre del insumo"
                 />
               </label>
+              {vista === 'stock' && (
+                <label className="central-stock-low-filter">
+                  <input type="checkbox" checked={soloStockBajo} onChange={event => setSoloStockBajo(event.target.checked)} />
+                  <span>Solo stock bajo ({bajoMinimo})</span>
+                </label>
+              )}
               <label className="central-stock-category-filter">
                 <span>Categoría</span>
                 <select value={selectedCategory} onChange={event => setSelectedCategory(event.target.value)}>
@@ -380,10 +430,11 @@ export default function DepositoCentral() {
                         <div className="central-stock-items">
                           {visibleItems.map(item => {
                             const cantidad = Number(item.cantidadActual) || 0;
-                            const alerta = cantidad <= (Number(item.cantidadMinima) || 0);
+                            const alerta = esStockBajo(item);
+                            const agotado = alerta && cantidad === 0;
                             const presentacion = [item.tipo, item.unidadMedida].filter(Boolean).join(' · ');
                             return (
-                              <article className={`central-stock-row${alerta ? ' is-low' : ''}`} key={item.id}>
+                              <article className={`central-stock-row${alerta ? ' is-low' : ''}${agotado ? ' is-empty' : ''}`} key={item.id}>
                                 <div className="central-stock-item-info">
                                   <div className="central-stock-name-line">
                                     {editingItemId === item.insumoId ? (
@@ -435,7 +486,11 @@ export default function DepositoCentral() {
                                     )}
                                     {vista === 'archivados'
                                       ? <span style={S.lowBadge}>Archivado</span>
-                                      : alerta && <span style={S.lowBadge}>Reponer</span>}
+                                      : alerta && (
+                                        <span className={`central-stock-low-badge${agotado ? ' is-empty' : ''}`}>
+                                          {agotado ? '⛔ Sin stock' : `⚠️ Bajo mínimo · faltan ${Math.max((Number(item.cantidadMinima) || 0) - cantidad, 0)}`}
+                                        </span>
+                                      )}
                                   </div>
                                   <span className="central-stock-presentation">{presentacion || 'Sin detalle de presentación'}</span>
                                   {vista === 'stock' && !puedeGestionar && (
@@ -686,21 +741,56 @@ export default function DepositoCentral() {
               </>
             ) : (
               <form onSubmit={registrarIngresoStock} style={{ display: 'grid', gap: 'var(--spacing-4)' }}>
+                {insumosBajoMinimo.length > 0 && (
+                  <div className="central-stock-quick-list">
+                    <p><strong>⚠️ Bajo mínimo ({insumosBajoMinimo.length})</strong> · tocá uno para cargarlo con la cantidad sugerida</p>
+                    <div className="central-stock-quick-items">
+                      {insumosBajoMinimo.map(item => (
+                        <button
+                          type="button"
+                          key={item.insumoId}
+                          className={`central-stock-quick-item${String(item.insumoId) === reposicionForm.insumoId ? ' is-selected' : ''}`}
+                          onClick={() => setReposicionForm({ insumoId: String(item.insumoId), cantidad: String(cantidadSugerida(item)) })}
+                        >
+                          <strong>{item.nombre}</strong>
+                          <span>Stock {Number(item.cantidadActual) || 0} / mín. {Number(item.cantidadMinima) || 0} · sugerido +{cantidadSugerida(item)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <div style={S.formGrid}>
                   <label style={S.field}>
                     Seleccionar Insumo
                     <select
                       style={S.input}
                       value={reposicionForm.insumoId}
-                      onChange={event => setReposicionForm(current => ({ ...current, insumoId: event.target.value }))}
+                      onChange={event => {
+                        const elegido = stock.find(item => String(item.insumoId) === event.target.value);
+                        setReposicionForm(current => ({
+                          insumoId: event.target.value,
+                          cantidad: current.cantidad || (elegido && esStockBajo(elegido) ? String(cantidadSugerida(elegido)) : ''),
+                        }));
+                      }}
                       required
                     >
                       <option value="">Seleccionar insumo</option>
-                      {stock.map(item => (
-                        <option key={item.insumoId} value={item.insumoId}>
-                          {item.nombre} · Stock actual: {item.cantidadActual}
-                        </option>
-                      ))}
+                      {insumosBajoMinimo.length > 0 && (
+                        <optgroup label="⚠️ Bajo mínimo">
+                          {insumosBajoMinimo.map(item => (
+                            <option key={item.insumoId} value={item.insumoId}>
+                              {item.nombre} · Stock {item.cantidadActual} / mín. {item.cantidadMinima}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      <optgroup label="Resto del depósito">
+                        {stock.filter(item => !esStockBajo(item)).map(item => (
+                          <option key={item.insumoId} value={item.insumoId}>
+                            {item.nombre} · Stock actual: {item.cantidadActual}
+                          </option>
+                        ))}
+                      </optgroup>
                     </select>
                   </label>
                   <label style={S.field}>
@@ -764,10 +854,8 @@ const S = {
   h1: { margin: 0, color: 'var(--color-on-primary)', fontSize: 'var(--font-size-2xl)' },
   sub: { margin: 'var(--spacing-1) 0 0', color: 'rgba(255,255,255,0.82)', fontSize: 'var(--font-size-sm)' },
   summary: { display: 'flex', gap: 'var(--spacing-3)', flexWrap: 'wrap', padding: 'var(--spacing-3)', color: 'var(--color-text-secondary)', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)' },
-  lowStockSummary: { color: 'var(--color-warning-strong)' },
   stockList: { display: 'grid', gap: 'var(--spacing-2)' },
   stockItem: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: 'var(--spacing-3)', padding: 'var(--spacing-4)', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' },
-  stockItemLow: { borderInlineStart: '4px solid var(--color-warning)' },
   stockIdentity: { minWidth: 0, display: 'grid', gap: '0.25rem' },
   stockNameLine: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--spacing-2)' },
   lowBadge: { padding: '0.15rem 0.45rem', color: 'var(--color-warning-strong)', background: 'var(--color-warning-soft)', borderRadius: 'var(--radius-sm)', fontSize: 'var(--font-size-xxs)', fontWeight: 700 },

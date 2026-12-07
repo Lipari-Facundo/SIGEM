@@ -5,6 +5,8 @@ import { reposicionInternaService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import './RegistrarReposicionEnfermeria.css';
 import { fechaServidor } from '../utils/fechas';
+import useMensajeTemporal from '../hooks/useMensajeTemporal';
+import SolicitudInternaModal, { ESTADOS_REABASTECIBLES } from './SolicitudInternaModal';
 
 const PRIORIDADES = [
   { value: 'URGENTE', label: 'Urgente' },
@@ -100,6 +102,8 @@ export default function RegistrarReposicionEnfermeria() {
   const [cargandoArchivadas, setCargandoArchivadas] = useState(false);
   const [errorArchivadas, setErrorArchivadas] = useState('');
   const [actualizandoArchivoId, setActualizandoArchivoId] = useState(null);
+  const [modalSolicitud, setModalSolicitud] = useState(null); // { id, modo: 'detalle' | 'reabastecer' }
+  const [mensajeExito, setMensajeExito] = useMensajeTemporal(5000);
 
   useEffect(() => {
     let vigente = true;
@@ -367,6 +371,7 @@ export default function RegistrarReposicionEnfermeria() {
         </header>
 
         {error && <div className="internal-requisition-alert is-error" role="alert">{error}</div>}
+        {mensajeExito && <div className="internal-requisition-alert is-success" role="status">{mensajeExito}</div>}
         {solicitud && (
           <div className="internal-requisition-alert is-success" role="status" aria-live="polite">
             <div>
@@ -643,6 +648,24 @@ export default function RegistrarReposicionEnfermeria() {
                             size="sm"
                             style={{ padding: '0.35rem 0.3rem', fontSize: '0.66rem', minWidth: 0, flexShrink: 0 }}
                             type="button"
+                            onClick={() => setModalSolicitud({ id: request.id, modo: 'detalle' })}
+                          >
+                            Ver detalle
+                          </Button>
+                          {!esAdmin && ESTADOS_REABASTECIBLES.includes(request.estado) && (
+                            <Button
+                              size="sm"
+                              style={{ padding: '0.35rem 0.3rem', fontSize: '0.66rem', minWidth: 0, flexShrink: 0 }}
+                              type="button"
+                              onClick={() => setModalSolicitud({ id: request.id, modo: 'reabastecer' })}
+                            >
+                              Reabastecer
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            style={{ padding: '0.35rem 0.3rem', fontSize: '0.66rem', minWidth: 0, flexShrink: 0 }}
+                            type="button"
                             disabled={descargando}
                             onClick={() => descargarPdf(request.id)}
                           >
@@ -679,6 +702,21 @@ export default function RegistrarReposicionEnfermeria() {
             </div>
           )}
         </section>
+
+        {modalSolicitud && (
+          <SolicitudInternaModal
+            key={`${modalSolicitud.id}-${modalSolicitud.modo}`}
+            solicitudId={modalSolicitud.id}
+            modo={modalSolicitud.modo}
+            onClose={() => setModalSolicitud(null)}
+            onReabastecida={async (data) => {
+              setModalSolicitud(null);
+              setMensajeExito(`Solicitud #${data.id}: ingreso registrado en el depósito central (estado ${data.estado}).`);
+              setHistorial((anteriores) => anteriores.map((request) => (request.id === data.id ? data : request)));
+              await cargarHistorial();
+            }}
+          />
+        )}
 
         {solicitudEditando && (
           <div className="internal-requisition-modal-backdrop" role="presentation">

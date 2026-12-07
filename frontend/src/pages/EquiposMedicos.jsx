@@ -45,6 +45,9 @@ const initialForm = {
 
 const getError = (error) => error.response?.data?.message || error.message || 'No se pudo completar la operación.';
 
+/** EN_MANTENIMIENTO es el estado vigente; MANTENIMIENTO es el valor histórico equivalente. */
+const ESTADOS_EN_MANTENIMIENTO = ['EN_MANTENIMIENTO', 'MANTENIMIENTO'];
+
 function StatusBadge({ value }) {
   const slug = String(value || 'SIN_ESTADO').toLowerCase().replaceAll('_', '-');
   return <span className={`medical-status medical-status--${slug}`}>{String(value || '—').replaceAll('_', ' ')}</span>;
@@ -218,8 +221,8 @@ export default function EquiposMedicos() {
     }
   };
 
-  const openAction = (action) => {
-    setForm({ ...initialForm, action });
+  const openAction = (action, equipoId = '') => {
+    setForm({ ...initialForm, action, equipoId: equipoId ? String(equipoId) : '' });
     setError('');
     setModal('movimiento');
   };
@@ -234,11 +237,11 @@ export default function EquiposMedicos() {
   ));
   const needsEquipment = ['RETIRO', 'ENVIO', 'PREVENTIVO', 'RECEPCION'].includes(form.action);
   const equipmentOptions = form.action === 'RECEPCION'
-    ? todosEquipos.filter((item) => item.estado === 'EN_MANTENIMIENTO')
+    ? todosEquipos.filter((item) => ESTADOS_EN_MANTENIMIENTO.includes(item.estado))
     : form.action === 'PREVENTIVO'
     ? todosEquipos.filter((item) => item.estado !== 'BAJA')
     : form.action === 'ENVIO'
-      ? todosEquipos.filter((item) => !['BAJA', 'EN_MANTENIMIENTO'].includes(item.estado))
+      ? todosEquipos.filter((item) => item.estado !== 'BAJA' && !ESTADOS_EN_MANTENIMIENTO.includes(item.estado))
       : assignedEquipment;
 
   return (
@@ -347,9 +350,20 @@ export default function EquiposMedicos() {
                             setModal('clasificacion');
                             setError('');
                           }}>Clasificar</button>}
+                          {ESTADOS_EN_MANTENIMIENTO.includes(item.estado) && (
+                            <button
+                              type="button"
+                              className="medical-primary-link"
+                              title="Registrar que el equipo volvió de reparación y está funcionando"
+                              onClick={() => openAction('RECEPCION', item.id)}
+                            >Recibir de mantenimiento</button>
+                          )}
+                          {item.estado !== 'BAJA' && !ESTADOS_EN_MANTENIMIENTO.includes(item.estado) && (
+                            <button type="button" title="Enviar el equipo a reparación" onClick={() => openAction('ENVIO', item.id)}>Enviar a mant.</button>
+                          )}
                           {item.estado !== 'BAJA' && (
                             <>
-                              <button type="button" onClick={() => openAction('PREVENTIVO')}>Mant.</button>
+                              <button type="button" title="Registrar mantenimiento preventivo" onClick={() => openAction('PREVENTIVO', item.id)}>Preventivo</button>
                               <button
                                 type="button"
                                 className="medical-danger-link"

@@ -16,6 +16,7 @@ import autoTable from 'jspdf-autotable';
 import Sidebar from '../components/Sidebar';
 import { usuarioService } from '../services/api';
 import Tabs from '../components/ui/Tabs';
+import { reglas, validar, hayErrores, MENSAJE_REVISAR } from '../utils/validaciones';
 
 // ─── Constantes de dominio ────────────────────────────────────────────────────
 
@@ -56,6 +57,16 @@ const TABS = [
 
 const ROLES_FORMULARIO = ['ADM', 'DES', 'ENF', 'JEF', 'DIR'];
 
+const esquemaUsuario = (modo) => ({
+  nombre:   [reglas.requerido('El nombre es obligatorio.'), reglas.largoMaximo(100)],
+  apellido: [reglas.requerido('El apellido es obligatorio.'), reglas.largoMaximo(100)],
+  dni:      [reglas.requerido('El DNI es obligatorio.'), reglas.dni],
+  telefono: [reglas.telefono],
+  username: [reglas.requerido('El nombre de usuario es obligatorio.'), reglas.usuario],
+  email:    [reglas.requerido('El correo electrónico es obligatorio.'), reglas.email, reglas.largoMaximo(255)],
+  password: [modo === 'crear' && reglas.requerido('La contraseña es obligatoria al crear un usuario.'), reglas.passwordSegura],
+});
+
 const EMPTY_FORM = {
   username:  '',
   nombre:    '',
@@ -75,6 +86,7 @@ export default function Usuarios() {
   const [tabActivo, setTabActivo] = useState('TODOS');
   const [modal, setModal]         = useState(null); // null | 'crear' | 'editar'
   const [form, setForm]           = useState(EMPTY_FORM);
+  const [erroresCampo, setErroresCampo] = useState({});
   const [editId, setEditId]       = useState(null);
   const [loading, setLoading]     = useState(false);
   const [msg, setMsg]             = useState('');
@@ -132,12 +144,14 @@ export default function Usuarios() {
 
   const abrirCrear = () => {
     setError('');
+    setErroresCampo({});
     setForm(EMPTY_FORM);
     setModal('crear');
   };
 
   const abrirEditar = (u) => {
     setError('');
+    setErroresCampo({});
     setForm({
       username:  u.username  || '',
       nombre:    u.nombre    || '',
@@ -157,15 +171,9 @@ export default function Usuarios() {
   const guardar = async () => {
     setError('');
 
-    // Validaciones básicas en frontend
-    if (!form.username.trim()) { setError('El nombre de usuario es obligatorio'); return; }
-    if (!form.nombre.trim())   { setError('El nombre es obligatorio'); return; }
-    if (!form.apellido.trim()) { setError('El apellido es obligatorio'); return; }
-    if (!form.dni.trim())      { setError('El DNI es obligatorio'); return; }
-    if (!form.email.trim())    { setError('El correo electrónico es obligatorio'); return; }
-    if (modal === 'crear' && !form.password.trim()) {
-      setError('La contraseña es obligatoria al crear un usuario'); return;
-    }
+    const errores = validar(form, esquemaUsuario(modal));
+    setErroresCampo(errores);
+    if (hayErrores(errores)) { setError(MENSAJE_REVISAR); return; }
 
     setLoading(true);
     try {
@@ -634,23 +642,23 @@ export default function Usuarios() {
 
             <p style={S.sectionLabel}>Datos personales</p>
             <div style={S.grid2}>
-              <Field label="Nombre *">
-                <input style={S.input} value={form.nombre}
+              <Field label="Nombre *" error={erroresCampo.nombre}>
+                <input style={S.input} className={erroresCampo.nombre ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.nombre)} value={form.nombre}
                   onChange={e => setForm({ ...form, nombre: e.target.value })}
                   placeholder="Ej: Juan" />
               </Field>
-              <Field label="Apellido *">
-                <input style={S.input} value={form.apellido}
+              <Field label="Apellido *" error={erroresCampo.apellido}>
+                <input style={S.input} className={erroresCampo.apellido ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.apellido)} value={form.apellido}
                   onChange={e => setForm({ ...form, apellido: e.target.value })}
                   placeholder="Ej: Pérez" />
               </Field>
-              <Field label="DNI *">
-                <input style={S.input} value={form.dni}
+              <Field label="DNI *" error={erroresCampo.dni}>
+                <input style={S.input} className={erroresCampo.dni ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.dni)} value={form.dni}
                   onChange={e => setForm({ ...form, dni: e.target.value })}
                   placeholder="Ej: 30123456" maxLength={10} required />
               </Field>
-              <Field label="Teléfono">
-                <input style={S.input} value={form.telefono}
+              <Field label="Teléfono" error={erroresCampo.telefono}>
+                <input style={S.input} className={erroresCampo.telefono ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.telefono)} value={form.telefono}
                   onChange={e => setForm({ ...form, telefono: e.target.value })}
                   placeholder="Ej: 3512345678" />
               </Field>
@@ -658,14 +666,14 @@ export default function Usuarios() {
 
             <p style={S.sectionLabel}>Datos de acceso</p>
             <div style={S.grid2}>
-              <Field label="Nombre de usuario *">
-                <input style={S.input} value={form.username}
+              <Field label="Nombre de usuario *" error={erroresCampo.username}>
+                <input style={S.input} className={erroresCampo.username ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.username)} value={form.username}
                   onChange={e => setForm({ ...form, username: e.target.value })}
                   placeholder="Ej: juan.perez"
                   disabled={modal === 'editar'} />
               </Field>
-              <Field label="Correo electrónico *">
-                <input style={S.input} type="email" value={form.email}
+              <Field label="Correo electrónico *" error={erroresCampo.email}>
+                <input style={S.input} className={erroresCampo.email ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.email)} type="email" value={form.email}
                   onChange={e => setForm({ ...form, email: e.target.value })}
                   placeholder="Ej: juan@sigem.com" />
               </Field>
@@ -677,10 +685,10 @@ export default function Usuarios() {
                   ))}
                 </select>
               </Field>
-              <Field label={modal === 'crear' ? 'Contraseña *' : 'Nueva contraseña (opcional)'}>
-                <input style={S.input} type="password" value={form.password}
+              <Field label={modal === 'crear' ? 'Contraseña *' : 'Nueva contraseña (opcional)'} error={erroresCampo.password}>
+                <input style={S.input} className={erroresCampo.password ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.password)} type="password" value={form.password}
                   onChange={e => setForm({ ...form, password: e.target.value })}
-                  placeholder={modal === 'crear' ? 'Mínimo 8 caracteres' : 'Dejar vacío para no cambiar'} />
+                  placeholder={modal === 'crear' ? '8+ con mayúscula, minúscula y número' : 'Dejar vacío para no cambiar'} />
               </Field>
             </div>
 
@@ -725,11 +733,12 @@ export default function Usuarios() {
 
 // ─── Sub-componente Field ─────────────────────────────────────────────────────
 
-function Field({ label, children }) {
+function Field({ label, error, children }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
       <label style={{ fontSize: '13px', fontWeight: '600', color: '#333' }}>{label}</label>
       {children}
+      {error && <small className="campo-error" role="alert">{error}</small>}
     </div>
   );
 }

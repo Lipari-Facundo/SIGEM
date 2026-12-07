@@ -109,6 +109,8 @@ export const reposicionInternaService = {
   alternarArchivo: (id) => api.patch(`/inventario/reposicion-interna/${id}/toggle-archivo`),
   actualizar: (id, data) => api.put(`/inventario/reposicion-interna/${id}`, data),
   exportarPdf: (id) => api.get(`/inventario/reposicion-interna/${id}/export/pdf`, { responseType: 'blob' }),
+  detalle: (id) => api.get(`/inventario/reposicion-interna/${id}`),
+  reabastecer: (id, data) => api.post(`/inventario/reposicion-interna/${id}/reabastecer`, data),
 };
 
 export const depositoCentralService = {

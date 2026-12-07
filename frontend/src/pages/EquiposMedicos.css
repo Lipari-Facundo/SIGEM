@@ -227,6 +227,7 @@
 .medical-row-actions button,
 .medical-danger-link { padding: 3px 0; border: 0; background: none; color: #117d79; font: inherit; font-size: 0.73rem; font-weight: 700; cursor: pointer; }
 .medical-row-actions .medical-danger-link { color: #ab5149; }
+.medical-row-actions .medical-primary-link { padding: 3px 8px; border-radius: 6px; background: #e7f2f1; color: #075e5a; }
 .medical-empty { padding: 30px !important; color: #829396 !important; text-align: center; }
 .medical-loading { padding: 18px; color: #6a8083; text-align: center; font-size: 0.82rem; }
 

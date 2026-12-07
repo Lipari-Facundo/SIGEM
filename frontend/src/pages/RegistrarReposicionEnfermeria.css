@@ -546,3 +546,20 @@
 .internal-requisition-archived-tag {
   margin-left: 0.35rem;
 }
+
+.internal-requisition-field-error {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-danger);
+  font-size: 0.72rem;
+}
+
+.internal-requisition-table input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.internal-requisition-help {
+  margin: 0 0 0.75rem;
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+}

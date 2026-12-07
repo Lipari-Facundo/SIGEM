@@ -88,6 +88,7 @@ class PermisosPorRolTest {
         prohibido(post("/api/inventario/reposicion-interna"));
         prohibido(patch("/api/inventario/reposicion-interna/1/toggle-archivo"));
         prohibido(put("/api/inventario/reposicion-interna/1"));
+        prohibido(post("/api/inventario/reposicion-interna/1/reabastecer"));
     }
 
     @Test

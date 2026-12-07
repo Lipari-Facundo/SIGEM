@@ -1,5 +1,8 @@
 package com.sigem.backend.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+
 import com.sigem.backend.model.Rol;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.constraints.NotBlank;
@@ -8,16 +11,26 @@ import java.time.LocalDate;
 public class UsuarioDTO {
 
     private Long id;
+    @Size(max = 50, message = "El usuario no puede superar 50 caracteres")
+    @Pattern(regexp = "^$|^[A-Za-z0-9._-]{2,50}$", message = "El usuario debe tener entre 2 y 50 letras, números, punto, guion o guion bajo")
     private String username;
     private String password;
+    @Size(max = 100, message = "El nombre no puede superar 100 caracteres")
     private String nombre;
+    @Size(max = 100, message = "El apellido no puede superar 100 caracteres")
     private String apellido;
-    @NotBlank(message = "DNI is required")
+    @NotBlank(message = "El DNI es obligatorio")
+    @Pattern(regexp = "^\\d{7,8}$", message = "El DNI debe tener 7 u 8 números, sin puntos")
     private String dni;
+    @Email(message = "El email no tiene un formato válido")
+    @Size(max = 255, message = "El email no puede superar 255 caracteres")
     private String email;
+    @Pattern(regexp = "^$|^[0-9+()\\s-]{6,25}$", message = "El teléfono solo puede tener números, espacios, +, guiones y paréntesis")
     private String telefono;
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    @Past(message = "La fecha de nacimiento debe ser anterior a hoy")
     private LocalDate fechaNacimiento;
+    @Size(max = 500, message = "El domicilio no puede superar 500 caracteres")
     private String domicilio;
     private String fotoPerfil;
     @JsonFormat(shape = JsonFormat.Shape.STRING)

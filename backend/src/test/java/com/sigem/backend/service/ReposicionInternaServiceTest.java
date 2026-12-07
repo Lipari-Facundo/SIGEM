@@ -939,4 +939,151 @@ class ReposicionInternaServiceTest {
         insumo.setActivo(true);
         return insumo;
     }
+
+    // ── Reabastecer una solicitud interna (ingreso al depósito central) ──────────
+
+    private SolicitudReposicion solicitudInterna(EstadoReposicion estado) {
+        SolicitudReposicion solicitud = new SolicitudReposicion();
+        solicitud.setId(42L);
+        solicitud.setEsInterna(true);
+        solicitud.setEstado(estado);
+        solicitud.setPrioridad(PrioridadReposicion.NORMAL);
+        solicitud.setFecha(java.time.LocalDateTime.now().minusDays(1));
+        solicitud.setEnfermero(usuarioCoordinador());
+        return solicitud;
+    }
+
+    private SolicitudReposicionItem itemInterno(SolicitudReposicion solicitud, Insumo insumo,
+                                                int solicitada, int entregada) {
+        SolicitudReposicionItem item = new SolicitudReposicionItem();
+        item.setId(7L);
+        item.setSolicitud(solicitud);
+        item.setInsumo(insumo);
+        item.setCantidadSolicitada(solicitada);
+        item.setCantidadEntregada(entregada);
+        item.setCantidadActualAlMomento(6);
+        return item;
+    }
+
+    private StockDepositoCentral stockDeposito(Insumo insumo, int cantidad) {
+        StockDepositoCentral stock = new StockDepositoCentral();
+        stock.setInsumo(insumo);
+        stock.setCantidadActual(cantidad);
+        stock.setActivo(true);
+        return stock;
+    }
+
+    private com.sigem.backend.dto.ReposicionEntregaDTO recepcion(long itemId, int cantidad) {
+        com.sigem.backend.dto.ReposicionEntregaItemDTO item = new com.sigem.backend.dto.ReposicionEntregaItemDTO();
+        item.setItemId(itemId);
+        item.setCantidad(cantidad);
+        com.sigem.backend.dto.ReposicionEntregaDTO dto = new com.sigem.backend.dto.ReposicionEntregaDTO();
+        dto.setItems(List.of(item));
+        return dto;
+    }
+
+    @Test
+    void reabastecerSumaAlDepositoRegistraElIngresoYCompletaLaSolicitud() {
+        Usuario jefe = jefeConGuardiaCentral();
+        Insumo insumo = insumo();
+        SolicitudReposicion solicitud = solicitudInterna(EstadoReposicion.PENDIENTE);
+        SolicitudReposicionItem item = itemInterno(solicitud, insumo, 5, 0);
+        StockDepositoCentral stock = stockDeposito(insumo, 6);
+        when(solicitudReposicionRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(solicitud));
+        when(solicitudReposicionItemRepository.findBySolicitudId(42L)).thenReturn(List.of(item));
+        when(stockDepositoCentralRepository.findActiveByInsumoIdForUpdate(9L)).thenReturn(Optional.of(stock));
+        when(solicitudReposicionRepository.save(any(SolicitudReposicion.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        SolicitudReposicionDTO respuesta = service.reabastecerSolicitudInterna(42L, jefe, recepcion(7L, 5));
+
+        assertEquals(11, stock.getCantidadActual());
+        assertEquals(5, item.getCantidadEntregada());
+        assertEquals(EstadoReposicion.COMPLETADA, solicitud.getEstado());
+        assertEquals(EstadoReposicion.COMPLETADA.name(), String.valueOf(respuesta.getEstado()));
+        ArgumentCaptor<MovimientoDepositoCentral> movimiento = ArgumentCaptor.forClass(MovimientoDepositoCentral.class);
+        verify(movimientoDepositoCentralRepository).save(movimiento.capture());
+        assertEquals(com.sigem.backend.model.TipoMovimientoDeposito.INGRESO, movimiento.getValue().getTipo());
+        assertEquals(5, movimiento.getValue().getCantidad());
+        assertEquals(6, movimiento.getValue().getCantidadAnterior());
+        assertEquals(11, movimiento.getValue().getCantidadNueva());
+        assertEquals(solicitud, movimiento.getValue().getSolicitud());
+        verify(solicitudReposicionGestionRepository).save(any());
+    }
+
+    @Test
+    void unReabastecimientoParcialDejaLaSolicitudEnParcial() {
+        Usuario jefe = jefeConGuardiaCentral();
+        Insumo insumo = insumo();
+        SolicitudReposicion solicitud = solicitudInterna(EstadoReposicion.PENDIENTE);
+        SolicitudReposicionItem item = itemInterno(solicitud, insumo, 5, 0);
+        when(solicitudReposicionRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(solicitud));
+        when(solicitudReposicionItemRepository.findBySolicitudId(42L)).thenReturn(List.of(item));
+        when(stockDepositoCentralRepository.findActiveByInsumoIdForUpdate(9L))
+                .thenReturn(Optional.of(stockDeposito(insumo, 6)));
+        when(solicitudReposicionRepository.save(any(SolicitudReposicion.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.reabastecerSolicitudInterna(42L, jefe, recepcion(7L, 2));
+
+        assertEquals(2, item.getCantidadEntregada());
+        assertEquals(EstadoReposicion.PARCIAL, solicitud.getEstado());
+    }
+
+    @Test
+    void noSePuedeRecibirMasDeLoQueFaltaDeLaSolicitud() {
+        Usuario jefe = jefeConGuardiaCentral();
+        SolicitudReposicion solicitud = solicitudInterna(EstadoReposicion.PARCIAL);
+        SolicitudReposicionItem item = itemInterno(solicitud, insumo(), 5, 3);
+        when(solicitudReposicionRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(solicitud));
+        when(solicitudReposicionItemRepository.findBySolicitudId(42L)).thenReturn(List.of(item));
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> service.reabastecerSolicitudInterna(42L, jefe, recepcion(7L, 3)));
+
+        assertTrue(error.getMessage().contains("2"), error.getMessage());
+        verify(stockDepositoCentralRepository, never()).save(any());
+        verify(movimientoDepositoCentralRepository, never()).save(any());
+    }
+
+    @Test
+    void noSePuedeReabastecerUnaSolicitudYaCompletada() {
+        Usuario jefe = jefeConGuardiaCentral();
+        when(solicitudReposicionRepository.findByIdForUpdate(42L))
+                .thenReturn(Optional.of(solicitudInterna(EstadoReposicion.COMPLETADA)));
+
+        assertThrows(com.sigem.backend.exception.ResourceConflictException.class,
+                () -> service.reabastecerSolicitudInterna(42L, jefe, recepcion(7L, 1)));
+    }
+
+    @Test
+    void elAdministradorNoPuedeReabastecer() {
+        Usuario admin = new Usuario();
+        admin.setRol(Rol.ADM);
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> service.reabastecerSolicitudInterna(42L, admin, recepcion(7L, 1)));
+        verifyNoInteractions(stockDepositoCentralRepository);
+    }
+
+    @Test
+    void elDetalleDeUnaSolicitudInternaIncluyeSusInsumos() {
+        Usuario jefe = jefeConGuardiaCentral();
+        SolicitudReposicion solicitud = solicitudInterna(EstadoReposicion.PENDIENTE);
+        when(solicitudReposicionRepository.findById(42L)).thenReturn(Optional.of(solicitud));
+        when(solicitudReposicionItemRepository.findBySolicitudId(42L))
+                .thenReturn(List.of(itemInterno(solicitud, insumo(), 5, 0)));
+
+        SolicitudReposicionDTO detalle = service.obtenerSolicitudInterna(42L, jefe);
+
+        assertEquals(1, detalle.getItems().size());
+        assertEquals(5, detalle.getItems().get(0).getCantidadSolicitada());
+    }
+
+    @Test
+    void elDetalleDeUnaSolicitudInexistenteDevuelveNoEncontrado() {
+        Usuario jefe = jefeConGuardiaCentral();
+        when(solicitudReposicionRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(com.sigem.backend.exception.ResourceNotFoundException.class,
+                () -> service.obtenerSolicitudInterna(99L, jefe));
+    }
 }

@@ -64,7 +64,7 @@ public class UsuarioController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADM')")
-    public ResponseEntity<Usuario> modificar(@PathVariable Long id, @RequestBody UsuarioDTO dto) {
+    public ResponseEntity<Usuario> modificar(@PathVariable Long id, @Valid @RequestBody UsuarioDTO dto) {
         return ResponseEntity.ok(usuarioService.modificar(id, dto));
     }
 

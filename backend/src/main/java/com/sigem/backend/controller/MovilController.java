@@ -1,5 +1,6 @@
 package com.sigem.backend.controller;
 
+import jakarta.validation.Valid;
 import com.sigem.backend.dto.MovilDTO;
 import com.sigem.backend.model.EstadoMovil;
 import com.sigem.backend.model.Movil;
@@ -45,14 +46,14 @@ public class MovilController {
     // PP1-73 — Registrar Móvil (solo ADM)
     @PostMapping
     @PreAuthorize("hasRole('ADM')")
-    public ResponseEntity<Movil> registrar(@RequestBody MovilDTO dto) {
+    public ResponseEntity<Movil> registrar(@Valid @RequestBody MovilDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(movilService.registrar(dto));
     }
 
     // PP1-74 — Modificar Móvil (solo ADM)
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADM')")
-    public ResponseEntity<Movil> modificar(@PathVariable Long id, @RequestBody MovilDTO dto) {
+    public ResponseEntity<Movil> modificar(@PathVariable Long id, @Valid @RequestBody MovilDTO dto) {
         return ResponseEntity.ok(movilService.modificar(id, dto));
     }
 

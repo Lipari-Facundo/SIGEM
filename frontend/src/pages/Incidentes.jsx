@@ -3,6 +3,7 @@ import Sidebar from '../components/Sidebar';
 import { incidenteService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { fechaServidor } from '../utils/fechas';
+import { reglas, validar, hayErrores, MENSAJE_REVISAR } from '../utils/validaciones';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -48,12 +49,23 @@ const EMPTY_FORM = {
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 
+const ESQUEMA_INCIDENTE = {
+  guardiaId:      [reglas.requerido('Elegí a quién asignar el incidente.')],
+  prioridad:      [reglas.requerido('Elegí la prioridad.')],
+  ubicacion:      [reglas.requerido('La ubicación es obligatoria.'), reglas.largoMaximo(255)],
+  motivo:         [reglas.requerido('El motivo es obligatorio.'), reglas.largoMaximo(255)],
+  pacienteNombre: [reglas.largoMaximo(255)],
+  pacienteDni:    [reglas.dni],
+  descripcion:    [reglas.largoMaximo(2000)],
+};
+
 export default function Incidentes() {
   const { user } = useAuth();
   const [incidentes, setIncidentes]     = useState([]);
   const [guardias, setGuardias]         = useState([]);
   const [atencionesDia, setAtencionesDia] = useState([]);
   const [form, setForm]                 = useState(EMPTY_FORM);
+  const [erroresCampo, setErroresCampo] = useState({});
   const [loading, setLoading]           = useState(false);
   const [msg, setMsg]                   = useState('');
   const [error, setError]               = useState('');
@@ -107,18 +119,11 @@ export default function Incidentes() {
 
   // ─── Crear incidente (DES) ───────────────────────────────────
 
-  const validarFormulario = () => {
-    if (!form.guardiaId)         return 'Debe seleccionar a quién asignar el incidente';
-    if (!form.ubicacion?.trim()) return 'La ubicación es obligatoria';
-    if (!form.motivo?.trim())    return 'El motivo es obligatorio';
-    if (!form.prioridad)         return 'La prioridad es obligatoria';
-    return null;
-  };
-
   const crearIncidente = async () => {
     setError('');
-    const err = validarFormulario();
-    if (err) { mostrarError(err); return; }
+    const errores = validar(form, ESQUEMA_INCIDENTE);
+    setErroresCampo(errores);
+    if (hayErrores(errores)) { mostrarError(MENSAJE_REVISAR); return; }
 
     setLoading(true);
     try {
@@ -128,6 +133,7 @@ export default function Incidentes() {
       });
       mostrarMsg('✅ Incidente creado y asignado correctamente');
       setForm(EMPTY_FORM);
+      setErroresCampo({});
       await cargarDatos();
     } catch (e) {
       mostrarError(e.response?.data?.message || 'Error al crear el incidente');
@@ -279,9 +285,11 @@ export default function Incidentes() {
               <div style={S.grid2}>
 
                 {/* Asignar a (guardia activa) */}
-                <Field label="Asignar a: *">
+                <Field label="Asignar a: *" error={erroresCampo.guardiaId}>
                   <select
                     style={S.input}
+                    className={erroresCampo.guardiaId ? 'campo-invalido' : undefined}
+                    aria-invalid={Boolean(erroresCampo.guardiaId)}
                     value={form.guardiaId}
                     onChange={e => setForm({ ...form, guardiaId: e.target.value })}
                   >
@@ -295,9 +303,11 @@ export default function Incidentes() {
                 </Field>
 
                 {/* Prioridad */}
-                <Field label="Prioridad *">
+                <Field label="Prioridad *" error={erroresCampo.prioridad}>
                   <select
                     style={S.input}
+                    className={erroresCampo.prioridad ? 'campo-invalido' : undefined}
+                    aria-invalid={Boolean(erroresCampo.prioridad)}
                     value={form.prioridad}
                     onChange={e => setForm({ ...form, prioridad: e.target.value })}
                   >
@@ -308,9 +318,11 @@ export default function Incidentes() {
                 </Field>
 
                 {/* Ubicación */}
-                <Field label="Ubicación *">
+                <Field label="Ubicación *" error={erroresCampo.ubicacion}>
                   <input
                     style={S.input}
+                    className={erroresCampo.ubicacion ? 'campo-invalido' : undefined}
+                    aria-invalid={Boolean(erroresCampo.ubicacion)}
                     value={form.ubicacion}
                     onChange={e => setForm({ ...form, ubicacion: e.target.value })}
                     placeholder="Ej: Av. Córdoba 1234"
@@ -318,9 +330,11 @@ export default function Incidentes() {
                 </Field>
 
                 {/* Motivo */}
-                <Field label="Motivo *">
+                <Field label="Motivo *" error={erroresCampo.motivo}>
                   <input
                     style={S.input}
+                    className={erroresCampo.motivo ? 'campo-invalido' : undefined}
+                    aria-invalid={Boolean(erroresCampo.motivo)}
                     value={form.motivo}
                     onChange={e => setForm({ ...form, motivo: e.target.value })}
                     placeholder="Ej: Dolor torácico"
@@ -328,9 +342,11 @@ export default function Incidentes() {
                 </Field>
 
                 {/* Nombre del paciente */}
-                <Field label="Nombre del paciente">
+                <Field label="Nombre del paciente" error={erroresCampo.pacienteNombre}>
                   <input
                     style={S.input}
+                    className={erroresCampo.pacienteNombre ? 'campo-invalido' : undefined}
+                    aria-invalid={Boolean(erroresCampo.pacienteNombre)}
                     value={form.pacienteNombre}
                     onChange={e => setForm({ ...form, pacienteNombre: e.target.value })}
                     placeholder="Ej: Juan Pérez"
@@ -338,9 +354,11 @@ export default function Incidentes() {
                 </Field>
 
                 {/* DNI del paciente */}
-                <Field label="DNI del paciente">
+                <Field label="DNI del paciente" error={erroresCampo.pacienteDni}>
                   <input
                     style={S.input}
+                    className={erroresCampo.pacienteDni ? 'campo-invalido' : undefined}
+                    aria-invalid={Boolean(erroresCampo.pacienteDni)}
                     value={form.pacienteDni}
                     onChange={e => setForm({ ...form, pacienteDni: e.target.value })}
                     placeholder="Ej: 12345678"
@@ -350,9 +368,11 @@ export default function Incidentes() {
               </div>
 
               {/* Detalles ubicación (no obligatorio) */}
-              <Field label="Detalles ubicación">
+              <Field label="Detalles ubicación" error={erroresCampo.descripcion}>
                 <textarea
                   style={{ ...S.input, minHeight: '80px', resize: 'vertical' }}
+                  className={erroresCampo.descripcion ? 'campo-invalido' : undefined}
+                  aria-invalid={Boolean(erroresCampo.descripcion)}
                   value={form.descripcion}
                   onChange={e => setForm({ ...form, descripcion: e.target.value })}
                   placeholder="Referencias, piso, detalles del lugar..."
@@ -808,11 +828,12 @@ function TableSeguimiento({ incidentes, onReasignar, onCancelar }) {
 
 // ─── Sub-componente Field ─────────────────────────────────────────────────────
 
-function Field({ label, children }) {
+function Field({ label, error, children }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
       <label style={{ fontSize: '13px', fontWeight: '600', color: '#333' }}>{label}</label>
       {children}
+      {error && <small className="campo-error" role="alert">{error}</small>}
     </div>
   );
 }

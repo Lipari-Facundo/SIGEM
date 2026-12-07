@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { usuarioService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/Sidebar';
+import { reglas, validar, hayErrores, hoyIso, MENSAJE_REVISAR } from '../utils/validaciones';
 
 const ROL_LABEL = {
   ADM: 'Administrador', ENF: 'Enfermero', JEF: 'Coordinador de Enfermería',
@@ -13,10 +14,23 @@ const ROL_COLOR = {
   DES: '#E65100', DIR: '#6A1B9A',
 };
 
+const ESQUEMA_PERFIL = {
+  nombre:          [reglas.requerido('El nombre es obligatorio.'), reglas.largoMaximo(100)],
+  apellido:        [reglas.requerido('El apellido es obligatorio.'), reglas.largoMaximo(100)],
+  dni:             [reglas.dni],
+  fechaNacimiento: [reglas.fechaPasada],
+  domicilio:       [reglas.largoMaximo(500)],
+  email:           [reglas.requerido('El correo electrónico es obligatorio.'), reglas.email],
+  telefono:        [reglas.telefono],
+  password:        [reglas.passwordSegura],
+  confirmPassword: [(valor, todos) => (todos.password && valor !== todos.password ? 'Las contraseñas no coinciden.' : '')],
+};
+
 export default function Perfil() {
   const { user, login } = useAuth();
   const [perfil, setPerfil] = useState(null);
   const [form, setForm] = useState({});
+  const [erroresCampo, setErroresCampo] = useState({});
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -75,12 +89,10 @@ export default function Perfil() {
   const guardar = async () => {
     setError('');
     setMsg('');
-    if (password && password !== confirmPassword) {
-      setError('Las contraseñas no coinciden.');
-      return;
-    }
-    if (password && !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(password)) {
-      setError('La contraseña debe tener 8+ caracteres, una mayúscula, una minúscula y un número.');
+    const errores = validar({ ...form, password, confirmPassword }, ESQUEMA_PERFIL);
+    setErroresCampo(errores);
+    if (hayErrores(errores)) {
+      setError(MENSAJE_REVISAR);
       return;
     }
     setLoading(true);
@@ -170,11 +182,11 @@ export default function Perfil() {
                 <span style={S.cardIcon}>👤</span> Información personal
               </h2>
               <div style={{ ...S.formGrid, gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', alignItems: 'start' }}>
-                <Field label="Nombre *" value={form.nombre} onChange={(v) => setForm({ ...form, nombre: v })} />
-                <Field label="Apellido *" value={form.apellido} onChange={(v) => setForm({ ...form, apellido: v })} />
-                <Field label="DNI" value={form.dni} onChange={(v) => setForm({ ...form, dni: v })} placeholder="Sin puntos" />
-                <Field label="Fecha Nac." type="date" value={form.fechaNacimiento} onChange={(v) => setForm({ ...form, fechaNacimiento: v })} />
-                <Field label="Domicilio" value={form.domicilio} onChange={(v) => setForm({ ...form, domicilio: v })} span={2} placeholder="Calle, número, ciudad" />
+                <Field label="Nombre *" error={erroresCampo.nombre} value={form.nombre} onChange={(v) => setForm({ ...form, nombre: v })} />
+                <Field label="Apellido *" error={erroresCampo.apellido} value={form.apellido} onChange={(v) => setForm({ ...form, apellido: v })} />
+                <Field label="DNI" error={erroresCampo.dni} value={form.dni} onChange={(v) => setForm({ ...form, dni: v })} placeholder="Sin puntos" />
+                <Field label="Fecha Nac." error={erroresCampo.fechaNacimiento} type="date" max={hoyIso()} value={form.fechaNacimiento} onChange={(v) => setForm({ ...form, fechaNacimiento: v })} />
+                <Field label="Domicilio" error={erroresCampo.domicilio} value={form.domicilio} onChange={(v) => setForm({ ...form, domicilio: v })} span={2} placeholder="Calle, número, ciudad" />
               </div>
             </section>
 
@@ -184,8 +196,8 @@ export default function Perfil() {
                 <span style={S.cardIcon}>📬</span> Contacto y Sistema
               </h2>
               <div style={{ ...S.formGrid, gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', marginBottom: '20px' }}>
-                <Field label="Correo electrónico *" type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} />
-                <Field label="Teléfono" value={form.telefono} onChange={(v) => setForm({ ...form, telefono: v })} />
+                <Field label="Correo electrónico *" error={erroresCampo.email} type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} />
+                <Field label="Teléfono" error={erroresCampo.telefono} value={form.telefono} onChange={(v) => setForm({ ...form, telefono: v })} />
               </div>
               <div style={S.readOnly}>
                 <span style={S.readLabel}>Usuario</span>
@@ -204,8 +216,8 @@ export default function Perfil() {
               </h2>
               <p style={S.cardHint}>Completar solo si desea cambiar la clave actual.</p>
               <div style={{ ...S.formGrid, gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '12px' }}>
-                <Field label="Nueva contraseña" type="password" value={password} onChange={setPassword} />
-                <Field label="Confirmar contraseña" type="password" value={confirmPassword} onChange={setConfirmPassword} />
+                <Field label="Nueva contraseña" error={erroresCampo.password} type="password" value={password} onChange={setPassword} />
+                <Field label="Confirmar contraseña" error={erroresCampo.confirmPassword} type="password" value={confirmPassword} onChange={setConfirmPassword} />
               </div>
               <div style={S.actions}>
                 <button onClick={guardar} style={{...S.btnSave, width: isMobile ? '100%' : 'auto'}} disabled={loading}>
@@ -220,7 +232,7 @@ export default function Perfil() {
   );
 }
 
-function Field({ label, value, onChange, type = 'text', placeholder = '', span = 1 }) {
+function Field({ label, value, onChange, type = 'text', placeholder = '', span = 1, error, max }) {
   return (
     <div style={{ gridColumn: span === 2 ? '1 / -1' : 'span 1', display: 'flex', flexDirection: 'column', gap: '6px' }}>
       <label style={S.label}>{label}</label>
@@ -228,9 +240,13 @@ function Field({ label, value, onChange, type = 'text', placeholder = '', span =
         type={type}
         value={value || ''}
         placeholder={placeholder}
+        max={max}
         onChange={(e) => onChange(e.target.value)}
         style={S.input}
+        className={error ? 'campo-invalido' : undefined}
+        aria-invalid={Boolean(error)}
       />
+      {error && <small className="campo-error" role="alert">{error}</small>}
     </div>
   );
 }

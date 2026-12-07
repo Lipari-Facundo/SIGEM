@@ -80,7 +80,7 @@ public class InventarioMovilController {
     @PreAuthorize("hasRole('ENF')")
     public ResponseEntity<List<ConsumoInsumoDTO>> registrarConsumo(
             @AuthenticationPrincipal Usuario usuario,
-            @RequestBody ConsumoBatchDTO dto) {
+            @Valid @RequestBody ConsumoBatchDTO dto) {
         return ResponseEntity.ok(inventarioMovilService.registrarConsumo(usuario, dto));
     }
 
@@ -108,7 +108,7 @@ public class InventarioMovilController {
     @PreAuthorize("hasRole('ENF')")
     public ResponseEntity<SolicitudReposicionDTO> crearReposicion(
             @AuthenticationPrincipal Usuario usuario,
-            @RequestBody ReposicionCreateDTO dto) {
+            @Valid @RequestBody ReposicionCreateDTO dto) {
         return ResponseEntity.ok(inventarioMovilService.crearSolicitudReposicion(usuario, dto));
     }
 
@@ -163,6 +163,25 @@ public class InventarioMovilController {
     @PreAuthorize("hasRole('ADM')")
     public ResponseEntity<List<SolicitudReposicionDTO>> historialCompletoReposicionesInternas() {
         return ResponseEntity.ok(inventarioMovilService.listarSolicitudesInternasHistorialCompleto());
+    }
+
+    // Detalle de una solicitud interna
+    @GetMapping("/reposicion-interna/{id}")
+    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
+    public ResponseEntity<SolicitudReposicionDTO> detalleReposicionInterna(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(inventarioMovilService.obtenerSolicitudInterna(id, usuario));
+    }
+
+    // Reabastecer: registra lo recibido de una solicitud interna y suma al depósito central
+    @PostMapping("/reposicion-interna/{id}/reabastecer")
+    @PreAuthorize("hasRole('JEF')")
+    public ResponseEntity<SolicitudReposicionDTO> reabastecerReposicionInterna(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Usuario usuario,
+            @Valid @RequestBody ReposicionEntregaDTO dto) {
+        return ResponseEntity.ok(inventarioMovilService.reabastecerSolicitudInterna(id, usuario, dto));
     }
 
     @GetMapping("/reposicion-interna/{id}/export/pdf")
@@ -270,7 +289,7 @@ public class InventarioMovilController {
     @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<SolicitudReposicionDTO> entregarReposicion(
             @PathVariable Long id,
-            @RequestBody ReposicionEntregaDTO dto,
+            @Valid @RequestBody ReposicionEntregaDTO dto,
             @AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.ok(inventarioMovilService.entregarSolicitudReposicion(id, dto, usuario));
     }
@@ -279,7 +298,7 @@ public class InventarioMovilController {
     @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<SolicitudReposicionDTO> rechazarReposicion(
             @PathVariable Long id,
-            @RequestBody ReposicionRechazoDTO dto,
+            @Valid @RequestBody ReposicionRechazoDTO dto,
             @AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.ok(inventarioMovilService.rechazarSolicitudReposicion(id, dto.getMotivo(), usuario));
     }

@@ -1,5 +1,6 @@
 package com.sigem.backend.service;
 
+import com.sigem.backend.dto.ReposicionEntregaItemDTO;
 import com.sigem.backend.exception.ResourceConflictException;
 import com.sigem.backend.exception.ResourceNotFoundException;
 import com.sigem.backend.dto.ConsumoBatchDTO;
@@ -316,6 +317,112 @@ public class InventarioMovilService {
 
         solicitud.setPrioridad(dto.getPrioridad());
         return mapearSolicitud(solicitudReposicionRepository.save(solicitud));
+    }
+
+    /** Detalle de una solicitud interna (insumos pedidos y recibidos). */
+    @Transactional(readOnly = true)
+    public SolicitudReposicionDTO obtenerSolicitudInterna(Long solicitudId, Usuario solicitante) {
+        exigirPermisoReposicionInterna(solicitante);
+        exigirGuardiaCentralActivaSiCoordinador(solicitante);
+        SolicitudReposicion solicitud = solicitudReposicionRepository.findById(solicitudId)
+                .filter(SolicitudReposicion::isEsInterna)
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró la solicitud interna"));
+        return mapearSolicitud(solicitud);
+    }
+
+    /**
+     * Registra la llegada de insumos pedidos en una solicitud interna: suma al stock del depósito
+     * central, deja un movimiento INGRESO por insumo y pasa la solicitud a PARCIAL o COMPLETADA.
+     * Solo el coordinador (el administrador es revisor).
+     */
+    @Transactional
+    public SolicitudReposicionDTO reabastecerSolicitudInterna(
+            Long solicitudId, Usuario coordinador, ReposicionEntregaDTO dto) {
+        if (coordinador == null || coordinador.getRol() != Rol.JEF) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Solo el coordinador de enfermería puede reabastecer el depósito central");
+        }
+        exigirGuardiaCentralActivaSiCoordinador(coordinador);
+
+        SolicitudReposicion solicitud = solicitudReposicionRepository.findByIdForUpdate(solicitudId)
+                .filter(SolicitudReposicion::isEsInterna)
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró la solicitud interna"));
+        if (solicitud.getEstado() != EstadoReposicion.PENDIENTE
+                && solicitud.getEstado() != EstadoReposicion.EN_PROCESO
+                && solicitud.getEstado() != EstadoReposicion.PARCIAL) {
+            throw new ResourceConflictException("La solicitud está " + solicitud.getEstado()
+                    + ": solo se reabastecen solicitudes pendientes o parciales");
+        }
+        if (solicitud.isArchivado()) {
+            throw new ResourceConflictException("Desarchivá la solicitud antes de reabastecerla");
+        }
+        if (dto == null || dto.getItems() == null || dto.getItems().isEmpty()) {
+            throw new IllegalArgumentException("Indicá la cantidad recibida de al menos un insumo");
+        }
+
+        List<SolicitudReposicionItem> items = solicitudReposicionItemRepository.findBySolicitudId(solicitudId);
+        Map<Long, SolicitudReposicionItem> itemsPorId = new LinkedHashMap<>();
+        items.forEach(item -> itemsPorId.put(item.getId(), item));
+
+        Map<SolicitudReposicionItem, Integer> recibidos = new LinkedHashMap<>();
+        for (ReposicionEntregaItemDTO recibido : dto.getItems()) {
+            if (recibido == null || recibido.getItemId() == null || recibido.getCantidad() == null
+                    || recibido.getCantidad() < 0) {
+                throw new IllegalArgumentException("Las cantidades recibidas deben ser cero o más");
+            }
+            if (recibido.getCantidad() == 0) continue;
+            SolicitudReposicionItem item = itemsPorId.get(recibido.getItemId());
+            if (item == null) {
+                throw new IllegalArgumentException("Uno de los insumos no pertenece a esta solicitud");
+            }
+            if (recibidos.containsKey(item)) {
+                throw new IllegalArgumentException("No repitas un insumo en la recepción");
+            }
+            int entregado = item.getCantidadEntregada() == null ? 0 : item.getCantidadEntregada();
+            int pendiente = item.getCantidadSolicitada() - entregado;
+            if (recibido.getCantidad() > pendiente) {
+                throw new IllegalArgumentException("De " + item.getInsumo().getNombre()
+                        + " faltan recibir " + pendiente + " unidad(es): no se puede ingresar "
+                        + recibido.getCantidad());
+            }
+            recibidos.put(item, recibido.getCantidad());
+        }
+        if (recibidos.isEmpty()) {
+            throw new IllegalArgumentException("Indicá la cantidad recibida de al menos un insumo");
+        }
+
+        StringBuilder detalle = new StringBuilder("Ingreso al depósito central:");
+        recibidos.forEach((item, cantidad) -> {
+            StockDepositoCentral stock = stockDepositoCentralRepository
+                    .findActiveByInsumoIdForUpdate(item.getInsumo().getId())
+                    .orElseThrow(() -> new ResourceConflictException("El insumo "
+                            + item.getInsumo().getNombre() + " no está activo en el depósito central"));
+            int anterior = stock.getCantidadActual();
+            stock.setCantidadActual(anterior + cantidad);
+            stockDepositoCentralRepository.save(stock);
+
+            MovimientoDepositoCentral movimiento = new MovimientoDepositoCentral();
+            movimiento.setStock(stock);
+            movimiento.setUsuario(coordinador);
+            movimiento.setSolicitud(solicitud);
+            movimiento.setTipo(TipoMovimientoDeposito.INGRESO);
+            movimiento.setCantidad(cantidad);
+            movimiento.setCantidadAnterior(anterior);
+            movimiento.setCantidadNueva(stock.getCantidadActual());
+            movimiento.setMotivo("Reabastecimiento de la solicitud interna #" + solicitud.getId());
+            movimientoDepositoCentralRepository.save(movimiento);
+
+            item.setCantidadEntregada((item.getCantidadEntregada() == null ? 0 : item.getCantidadEntregada()) + cantidad);
+            solicitudReposicionItemRepository.save(item);
+            detalle.append(' ').append(item.getInsumo().getNombre()).append(" +").append(cantidad).append(';');
+        });
+
+        boolean completa = items.stream().allMatch(item ->
+                (item.getCantidadEntregada() == null ? 0 : item.getCantidadEntregada()) >= item.getCantidadSolicitada());
+        solicitud.setEstado(completa ? EstadoReposicion.COMPLETADA : EstadoReposicion.PARCIAL);
+        SolicitudReposicion guardada = solicitudReposicionRepository.save(solicitud);
+        guardarGestion(guardada, coordinador, "REABASTECER", detalle.toString(), dto.getObservaciones());
+        return mapearSolicitud(guardada);
     }
 
     @Transactional(readOnly = true)

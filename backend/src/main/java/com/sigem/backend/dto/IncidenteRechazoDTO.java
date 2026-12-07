@@ -1,6 +1,13 @@
 package com.sigem.backend.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+
 public class IncidenteRechazoDTO {
+
+    @NotBlank(message = "El motivo de rechazo es obligatorio")
+
+    @Size(max = 500, message = "El motivo no puede superar 500 caracteres")
 
     private String motivo;
 

@@ -248,6 +248,30 @@ class EquiposMedicosServiceTest {
     }
 
     @Test
+    void unEquipoConElEstadoHistoricoMantenimientoSePuedeRecibirYVuelveAFuncionar() {
+        EquipoMedico equipo = registrar("ECG-020");
+        EquipoMedico guardado = equipoRepository.findById(equipo.getId()).orElseThrow();
+        guardado.setEstado(EstadoEquipoMedico.MANTENIMIENTO);
+        equipoRepository.saveAndFlush(guardado);
+
+        service.recibirDeMantenimiento(actor, mantenimiento(equipo, LocalDate.now()));
+
+        assertEquals(EstadoEquipoMedico.FUNCIONANDO, equipoRepository.findById(equipo.getId()).orElseThrow().getEstado());
+    }
+
+    @Test
+    void unEquipoConElEstadoHistoricoMantenimientoNoSePuedeVolverAEnviar() {
+        EquipoMedico equipo = registrar("ECG-021");
+        EquipoMedico guardado = equipoRepository.findById(equipo.getId()).orElseThrow();
+        guardado.setEstado(EstadoEquipoMedico.MANTENIMIENTO);
+        equipoRepository.saveAndFlush(guardado);
+
+        assertThrows(com.sigem.backend.exception.ResourceConflictException.class,
+                () -> service.enviarAMantenimiento(actor, new EquipoMovimientoDTO(
+                        equipo.getId(), null, enfermero.getId(), "AVERÍA", "Envío al centro")));
+    }
+
+    @Test
     void enfermeroNoPuedeAdministrarElModulo() {
         assertThrows(org.springframework.security.access.AccessDeniedException.class,
                 () -> service.listarInventario(enfermero, null, null, null, null));

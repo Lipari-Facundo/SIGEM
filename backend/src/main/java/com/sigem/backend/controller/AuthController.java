@@ -1,5 +1,6 @@
 package com.sigem.backend.controller;
 
+import jakarta.validation.Valid;
 import com.sigem.backend.dto.LoginRequestDTO;
 import com.sigem.backend.dto.LoginResponseDTO;
 import com.sigem.backend.service.AuthService;
@@ -17,7 +18,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<LoginResponseDTO> login(@RequestBody LoginRequestDTO request) {
+    public ResponseEntity<LoginResponseDTO> login(@Valid @RequestBody LoginRequestDTO request) {
         return ResponseEntity.ok(authService.login(request));
     }
 }

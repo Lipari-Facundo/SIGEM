@@ -435,7 +435,7 @@ public class EquiposMedicosService {
             throw new ResourceConflictException("La asignación del equipo cambió; intente nuevamente");
         }
         if (equipo.getEstado() == EstadoEquipoMedico.BAJA
-                || equipo.getEstado() == EstadoEquipoMedico.EN_MANTENIMIENTO) {
+                || enMantenimiento(equipo)) {
             throw new ResourceConflictException("El equipo no puede enviarse a mantenimiento en su estado actual");
         }
         Usuario responsable = obtenerResponsable(dto.responsableId());
@@ -456,7 +456,7 @@ public class EquiposMedicosService {
     public EquipoHistorialDTO recibirDeMantenimiento(Usuario actor, EquipoMantenimientoDTO dto) {
         validarAcceso(actor);
         EquipoMedico equipo = bloquearEquipo(dto.equipoId());
-        if (equipo.getEstado() != EstadoEquipoMedico.EN_MANTENIMIENTO) {
+        if (!enMantenimiento(equipo)) {
             throw new ResourceConflictException("El equipo no figura en mantenimiento");
         }
         validarFechaRealizacion(dto.fechaRealizacion());
@@ -772,5 +772,11 @@ public class EquiposMedicosService {
         } catch (IllegalArgumentException ex) {
             throw new IllegalArgumentException("Valor de " + label + " no válido");
         }
+    }
+
+    /** EN_MANTENIMIENTO es el estado vigente; MANTENIMIENTO es el valor histórico equivalente. */
+    private static boolean enMantenimiento(EquipoMedico equipo) {
+        return equipo.getEstado() == EstadoEquipoMedico.EN_MANTENIMIENTO
+                || equipo.getEstado() == EstadoEquipoMedico.MANTENIMIENTO;
     }
 }

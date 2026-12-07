@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { movilService } from '../services/api';
 import Sidebar from '../components/Sidebar';
+import { reglas, validar, hayErrores, hoyIso, MENSAJE_REVISAR } from '../utils/validaciones';
 
 // ─── Constantes de dominio ────────────────────────────────────────────────────
 
@@ -35,6 +36,22 @@ const estadoLabel = (estado) =>
 
 // ─── Formulario vacío ─────────────────────────────────────────────────────────
 
+const ANIO_MAXIMO = new Date().getFullYear() + 1;
+
+const ESQUEMA_MOVIL = {
+  tipoMovil:          [reglas.requerido('Elegí el tipo de móvil.')],
+  marca:              [reglas.requerido('La marca es obligatoria.'), reglas.largoMaximo(100)],
+  modelo:             [reglas.requerido('El modelo es obligatorio.'), reglas.largoMaximo(100)],
+  patente:            [reglas.requerido('La patente es obligatoria.'), reglas.patente],
+  anio:               [reglas.requerido('El año es obligatorio.'), reglas.entero({ min: 1980, max: ANIO_MAXIMO, mensaje: `Ingresá un año entre 1980 y ${ANIO_MAXIMO}.` })],
+  numeroInterno:      [reglas.requerido('El número interno es obligatorio.'), reglas.largoMaximo(20)],
+  fechaRegistro:      [reglas.requerido('La fecha de registro es obligatoria.'), reglas.fechaNoFutura],
+  baseOperativa:      [reglas.requerido('La base operativa es obligatoria.'), reglas.largoMaximo(255)],
+  kilometrajeActual:  [reglas.entero({ min: 0, max: 2000000, mensaje: 'Kilometraje entre 0 y 2.000.000.' })],
+  capacidadPacientes: [reglas.entero({ min: 0, max: 10, mensaje: 'Capacidad entre 0 y 10 pacientes.' })],
+  observaciones:      [reglas.largoMaximo(500)],
+};
+
 const EMPTY_FORM = {
   tipoMovil: 'AMBULANCIA_UTIM',
   marca: '',
@@ -42,7 +59,7 @@ const EMPTY_FORM = {
   patente: '',
   anio: '',
   numeroInterno: '',
-  fechaRegistro: new Date().toISOString().split('T')[0],
+  fechaRegistro: hoyIso(),
   baseOperativa: '',
   kilometrajeActual: '',
   capacidadPacientes: '',
@@ -57,6 +74,7 @@ export default function Moviles() {
   const [filtro, setFiltro]       = useState('');
   const [modal, setModal]         = useState(null); // null | 'crear' | 'editar'
   const [form, setForm]           = useState(EMPTY_FORM);
+  const [erroresCampo, setErroresCampo] = useState({});
   const [editId, setEditId]       = useState(null);
   const [loading, setLoading]     = useState(false);
   const [msg, setMsg]             = useState('');
@@ -92,12 +110,14 @@ export default function Moviles() {
 
   const abrirCrear = () => {
     setError('');
+    setErroresCampo({});
     setForm(EMPTY_FORM);
     setModal('crear');
   };
 
   const abrirEditar = (m) => {
     setError('');
+    setErroresCampo({});
     setForm({
       tipoMovil:          m.tipoMovil,
       marca:              m.marca,
@@ -121,20 +141,15 @@ export default function Moviles() {
   const guardar = async () => {
     setError('');
 
-    // Validación frontend básica
-    const reqs = ['tipoMovil','marca','modelo','patente','anio','numeroInterno','fechaRegistro','baseOperativa'];
-    for (const k of reqs) {
-      if (!form[k] || String(form[k]).trim() === '') {
-        setError(`El campo "${k}" es obligatorio`);
-        return;
-      }
-    }
+    const errores = validar(form, ESQUEMA_MOVIL);
+    setErroresCampo(errores);
+    if (hayErrores(errores)) { setError(MENSAJE_REVISAR); return; }
 
     setLoading(true);
     try {
       const payload = {
         ...form,
-        patente:            form.patente.toUpperCase().trim(),
+        patente:            form.patente.toUpperCase().replace(/[\s-]/g, ''),
         numeroInterno:      form.numeroInterno.toUpperCase().trim(),
         anio:               Number(form.anio),
         kilometrajeActual:  form.kilometrajeActual !== '' ? Number(form.kilometrajeActual) : null,
@@ -274,37 +289,37 @@ export default function Moviles() {
                   {TIPOS_MOVIL.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
                 </select>
               </Field>
-              <Field label="Marca *">
-                <input style={S.input} value={form.marca} onChange={e => setForm({ ...form, marca: e.target.value })} placeholder="Ej: Ford" />
+              <Field label="Marca *" error={erroresCampo.marca}>
+                <input style={S.input} className={erroresCampo.marca ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.marca)} value={form.marca} onChange={e => setForm({ ...form, marca: e.target.value })} placeholder="Ej: Ford" />
               </Field>
-              <Field label="Modelo *">
-                <input style={S.input} value={form.modelo} onChange={e => setForm({ ...form, modelo: e.target.value })} placeholder="Ej: Transit" />
+              <Field label="Modelo *" error={erroresCampo.modelo}>
+                <input style={S.input} className={erroresCampo.modelo ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.modelo)} value={form.modelo} onChange={e => setForm({ ...form, modelo: e.target.value })} placeholder="Ej: Transit" />
               </Field>
-              <Field label="Patente *">
-                <input style={S.input} value={form.patente} onChange={e => setForm({ ...form, patente: e.target.value.toUpperCase() })} placeholder="Ej: AB123CD" maxLength={8} />
+              <Field label="Patente *" error={erroresCampo.patente}>
+                <input style={S.input} className={erroresCampo.patente ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.patente)} value={form.patente} onChange={e => setForm({ ...form, patente: e.target.value.toUpperCase() })} placeholder="Ej: AB123CD o ABC123" maxLength={9} />
               </Field>
-              <Field label="Año *">
-                <input style={S.input} type="number" value={form.anio} onChange={e => setForm({ ...form, anio: e.target.value })} placeholder="Ej: 2022" min={1990} max={2030} />
+              <Field label="Año *" error={erroresCampo.anio}>
+                <input style={S.input} className={erroresCampo.anio ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.anio)} type="number" value={form.anio} onChange={e => setForm({ ...form, anio: e.target.value })} placeholder="Ej: 2022" min={1980} max={ANIO_MAXIMO} />
               </Field>
-              <Field label="Número interno *">
-                <input style={S.input} value={form.numeroInterno} onChange={e => setForm({ ...form, numeroInterno: e.target.value.toUpperCase() })} placeholder="Ej: AMB-001" />
+              <Field label="Número interno *" error={erroresCampo.numeroInterno}>
+                <input style={S.input} className={erroresCampo.numeroInterno ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.numeroInterno)} value={form.numeroInterno} onChange={e => setForm({ ...form, numeroInterno: e.target.value.toUpperCase() })} placeholder="Ej: AMB-001" />
               </Field>
-              <Field label="Fecha de registro *">
-                <input style={S.input} type="date" value={form.fechaRegistro} onChange={e => setForm({ ...form, fechaRegistro: e.target.value })} />
+              <Field label="Fecha de registro *" error={erroresCampo.fechaRegistro}>
+                <input style={S.input} className={erroresCampo.fechaRegistro ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.fechaRegistro)} type="date" max={hoyIso()} value={form.fechaRegistro} onChange={e => setForm({ ...form, fechaRegistro: e.target.value })} />
               </Field>
-              <Field label="Base operativa *">
-                <input style={S.input} value={form.baseOperativa} onChange={e => setForm({ ...form, baseOperativa: e.target.value })} placeholder="Ej: Base Central Norte" />
+              <Field label="Base operativa *" error={erroresCampo.baseOperativa}>
+                <input style={S.input} className={erroresCampo.baseOperativa ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.baseOperativa)} value={form.baseOperativa} onChange={e => setForm({ ...form, baseOperativa: e.target.value })} placeholder="Ej: Base Central Norte" />
               </Field>
             </div>
 
             {/* Sección: Datos operativos */}
             <p style={S.sectionLabel}>Datos operativos</p>
             <div style={S.grid2}>
-              <Field label="Kilometraje actual">
-                <input style={S.input} type="number" value={form.kilometrajeActual} onChange={e => setForm({ ...form, kilometrajeActual: e.target.value })} placeholder="Ej: 45000" min={0} />
+              <Field label="Kilometraje actual" error={erroresCampo.kilometrajeActual}>
+                <input style={S.input} className={erroresCampo.kilometrajeActual ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.kilometrajeActual)} type="number" value={form.kilometrajeActual} onChange={e => setForm({ ...form, kilometrajeActual: e.target.value })} placeholder="Ej: 45000" min={0} />
               </Field>
-              <Field label="Capacidad de pacientes">
-                <input style={S.input} type="number" value={form.capacidadPacientes} onChange={e => setForm({ ...form, capacidadPacientes: e.target.value })} placeholder="Ej: 2" min={1} />
+              <Field label="Capacidad de pacientes" error={erroresCampo.capacidadPacientes}>
+                <input style={S.input} className={erroresCampo.capacidadPacientes ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.capacidadPacientes)} type="number" value={form.capacidadPacientes} onChange={e => setForm({ ...form, capacidadPacientes: e.target.value })} placeholder="Ej: 2" min={0} max={10} />
               </Field>
               <Field label="Estado *">
                 <select style={S.input} value={form.estadoMovil} onChange={e => setForm({ ...form, estadoMovil: e.target.value })}>
@@ -358,11 +373,12 @@ export default function Moviles() {
 
 // ─── Sub-componente Field ─────────────────────────────────────────────────────
 
-function Field({ label, children }) {
+function Field({ label, error, children }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
       <label style={{ fontSize: '13px', fontWeight: '600', color: '#333' }}>{label}</label>
       {children}
+      {error && <small className="campo-error" role="alert">{error}</small>}
     </div>
   );
 }
