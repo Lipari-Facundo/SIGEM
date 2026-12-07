@@ -10,6 +10,7 @@ import com.sigem.backend.model.Usuario;
 import com.sigem.backend.repository.GuardiaRepository;
 import com.sigem.backend.repository.MovilRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -37,6 +38,7 @@ public class GuardiaService {
                         "Iniciá tu guardia en la central de operaciones para acceder a esta sección"));
     }
 
+    @Transactional
     public Guardia iniciarGuardia(Usuario enfermero, GuardiaDTO dto) {
         if (isBlank(dto.getTurno())) {
             throw new RuntimeException("Debe seleccionarse un turno");
@@ -70,6 +72,7 @@ public class GuardiaService {
         return guardiaRepository.save(guardia);
     }
 
+    @Transactional
     public Guardia finalizarGuardia(Long id, Usuario enfermero) {
         Guardia guardia = guardiaRepository.findByIdAndEnfermeroUsername(id, enfermero.getUsername())
                 .orElseThrow(() -> new RuntimeException("Guardia no encontrada o no perteneciente al usuario"));

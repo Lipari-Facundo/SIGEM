@@ -1,5 +1,7 @@
 package com.sigem.backend.service;
 
+import com.sigem.backend.exception.ResourceConflictException;
+import com.sigem.backend.exception.ResourceNotFoundException;
 import com.sigem.backend.dto.IncidenteCreateDTO;
 import com.sigem.backend.model.*;
 import com.sigem.backend.repository.GuardiaRepository;
@@ -45,6 +47,7 @@ public class IncidenteService {
                 .findByAsignadoAUsernameOrderByFechaAsignacionDesc(usuario.getUsername());
     }
 
+    @Transactional
     public Incidente crearIncidente(IncidenteCreateDTO dto, Usuario creador) {
         validarCreacion(dto);
 
@@ -286,37 +289,25 @@ public class IncidenteService {
 
     // ─── Actualizar estado con lógica de RECHAZADO ────────────
 
+    @Transactional
     public Incidente actualizarEstado(Long id, Usuario usuario, String estado) {
         Incidente incidente = incidenteRepository
                 .findByIdAndAsignadoAUsername(id, usuario.getUsername())
-                .orElseThrow(() -> new RuntimeException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "Incidente no encontrado o no asignado al enfermero"));
 
         EstadoIncidente nuevoEstado;
         try {
             nuevoEstado = EstadoIncidente.valueOf(estado);
-        } catch (IllegalArgumentException e) {
-            throw new RuntimeException("Estado de incidente inválido: " + estado);
-        }
-
-        if (incidente.getEstado() == EstadoIncidente.FINALIZADO) {
-            throw new RuntimeException("El incidente ya se encuentra finalizado");
-        }
-        if (incidente.getEstado() == EstadoIncidente.RECHAZADO) {
-            throw new RuntimeException("El incidente fue rechazado y no puede modificarse");
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new IllegalArgumentException("Estado de incidente inválido: " + estado);
         }
 
         if (nuevoEstado == EstadoIncidente.RECHAZADO) {
-            throw new RuntimeException(
+            throw new IllegalArgumentException(
                     "El rechazo debe realizarse desde el endpoint de rechazo con un motivo obligatorio");
         }
-
-        // RECHAZADO solo desde PENDIENTE
-        if (nuevoEstado == EstadoIncidente.RECHAZADO
-                && incidente.getEstado() != EstadoIncidente.PENDIENTE) {
-            throw new RuntimeException(
-                    "Solo se puede rechazar un incidente en estado PENDIENTE");
-        }
+        validarTransicion(incidente.getEstado(), nuevoEstado);
 
         incidente.setEstado(nuevoEstado);
 
@@ -326,6 +317,27 @@ public class IncidenteService {
         }
 
         return incidenteRepository.save(incidente);
+    }
+
+    /**
+     * Transiciones que el enfermero puede hacer con /estado:
+     * PENDIENTE → EN_PROCESO (aceptar) y EN_PROCESO → FINALIZADO.
+     * Rechazar, reasignar y cancelar tienen sus propios endpoints.
+     */
+    static void validarTransicion(EstadoIncidente actual, EstadoIncidente nuevo) {
+        boolean permitida = (actual == EstadoIncidente.PENDIENTE && nuevo == EstadoIncidente.EN_PROCESO)
+                || (actual == EstadoIncidente.EN_PROCESO && nuevo == EstadoIncidente.FINALIZADO);
+        if (permitida) {
+            return;
+        }
+        String mensaje = switch (actual) {
+            case FINALIZADO -> "El incidente ya se encuentra finalizado";
+            case RECHAZADO -> "El incidente fue rechazado y no puede modificarse";
+            case CANCELADO -> "El incidente fue cancelado y no puede modificarse";
+            case PENDIENTE_REASIGNACION -> "El incidente está pendiente de reasignación por el despachador";
+            default -> "No se puede pasar un incidente de " + actual + " a " + nuevo;
+        };
+        throw new ResourceConflictException(mensaje);
     }
 
     // ─── Atenciones del día (para tabla resumen del enfermero) ─

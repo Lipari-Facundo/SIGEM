@@ -22,8 +22,8 @@ public class UsuarioDTO {
     private String fotoPerfil;
     @JsonFormat(shape = JsonFormat.Shape.STRING)
     private Rol rol;
-    private boolean disponible;
-    private boolean activo;
+    private Boolean disponible;
+    private Boolean activo;
 
     // Getters y Setters
     public Long getId() { return id; }
@@ -50,8 +50,8 @@ public class UsuarioDTO {
     public void setFotoPerfil(String fotoPerfil) { this.fotoPerfil = fotoPerfil; }
     public Rol getRol() { return rol; }
     public void setRol(Rol rol) { this.rol = rol; }
-    public boolean isDisponible() { return disponible; }
-    public void setDisponible(boolean disponible) { this.disponible = disponible; }
-    public boolean isActivo() { return activo; }
-    public void setActivo(boolean activo) { this.activo = activo; }
+    public Boolean getDisponible() { return disponible; }
+    public void setDisponible(Boolean disponible) { this.disponible = disponible; }
+    public Boolean getActivo() { return activo; }
+    public void setActivo(Boolean activo) { this.activo = activo; }
 }

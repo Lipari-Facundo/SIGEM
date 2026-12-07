@@ -22,6 +22,9 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import jakarta.servlet.http.HttpServletResponse;
+
+import java.io.IOException;
 import java.util.List;
 
 @Configuration
@@ -164,10 +167,22 @@ public class SecurityConfig {
             )
             .sessionManagement(s ->
                 s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            // Sin token válido → 401 (el frontend redirige al login); sin permiso → 403.
+            .exceptionHandling(e -> e
+                .authenticationEntryPoint((req, res, ex) -> escribirError(res, 401,
+                    "Sesión inválida o vencida. Iniciá sesión nuevamente."))
+                .accessDeniedHandler((req, res, ex) -> escribirError(res, 403,
+                    "No tenés permisos para realizar esta acción")))
             .authenticationProvider(authenticationProvider())
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    private static void escribirError(HttpServletResponse res, int status, String mensaje) throws IOException {
+        res.setStatus(status);
+        res.setContentType("application/json;charset=UTF-8");
+        res.getWriter().write("{\"message\":\"" + mensaje + "\"}");
     }
 
     @Bean

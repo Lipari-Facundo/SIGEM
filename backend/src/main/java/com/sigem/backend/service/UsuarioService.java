@@ -1,6 +1,7 @@
 package com.sigem.backend.service;
 
 import com.sigem.backend.dto.UsuarioDTO;
+import com.sigem.backend.exception.ResourceConflictException;
 import com.sigem.backend.model.Usuario;
 import com.sigem.backend.repository.UsuarioRepository;
 import com.sigem.backend.repository.MovimientoEquipoRepository;
@@ -46,6 +47,7 @@ public class UsuarioService implements UserDetailsService {
     }
 
     // Crear nuevo usuario
+    @Transactional
     public Usuario crear(UsuarioDTO dto) {
         if (usuarioRepository.existsByUsername(dto.getUsername())) {
             throw new RuntimeException("El username ya está en uso");
@@ -70,7 +72,7 @@ public class UsuarioService implements UserDetailsService {
         usuario.setDomicilio(dto.getDomicilio());
         usuario.setFotoPerfil(dto.getFotoPerfil());
         usuario.setRol(dto.getRol());
-        usuario.setDisponible(dto.isDisponible());
+        usuario.setDisponible(dto.getDisponible() == null || dto.getDisponible());
         usuario.setActivo(true);
 
         return usuarioRepository.save(usuario);
@@ -82,56 +84,32 @@ public class UsuarioService implements UserDetailsService {
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado con id: " + id));
     }
 
-    // Modificar usuario (solo ADM puede cambiar datos sensibles)
+    // Modificar usuario (solo ADM). Solo se actualizan los campos enviados: lo que llega null se conserva.
+    @Transactional
     public Usuario modificar(Long id, UsuarioDTO dto) {
         Usuario usuario = buscarPorId(id);
-        usuario.setNombre(dto.getNombre());
-        usuario.setApellido(dto.getApellido());
-        usuario.setEmail(dto.getEmail());
-        usuario.setTelefono(dto.getTelefono());
-        usuario.setFechaNacimiento(dto.getFechaNacimiento());
-        usuario.setDomicilio(dto.getDomicilio());
-        usuario.setFotoPerfil(dto.getFotoPerfil());
-        usuario.setRol(dto.getRol());
-        usuario.setDisponible(dto.isDisponible());
-        if (dto.getPassword() != null && !dto.getPassword().isBlank()) {
-            validarPassword(dto.getPassword());
-            usuario.setPassword(passwordEncoder.encode(dto.getPassword()));
+        if (tieneTexto(dto.getEmail()) && !dto.getEmail().equalsIgnoreCase(usuario.getEmail())
+                && usuarioRepository.existsByEmail(dto.getEmail())) {
+            throw new ResourceConflictException("El email ya está en uso");
         }
-        return usuarioRepository.save(usuario);
-    }
-
-    // Modificar perfil propio - solo datos no sensibles
-    public Usuario modificarPerfil(Long id, UsuarioDTO dto, Authentication authentication) {
-        Usuario usuario = buscarPorId(id);
-        String usuarioActual = authentication.getName();
-
-        // Validar que el usuario solo pueda modificar su propio perfil
-        if (!usuario.getUsername().equals(usuarioActual)) {
-            throw new RuntimeException("No tienes permisos para modificar este perfil");
+        if (tieneTexto(dto.getDni()) && !dto.getDni().equals(usuario.getDni())
+                && usuarioRepository.existsByDni(dto.getDni())) {
+            throw new ResourceConflictException("Ya existe un usuario con ese DNI");
         }
-
-        // Solo permite modificar datos no sensibles
-        usuario.setNombre(dto.getNombre());
-        usuario.setApellido(dto.getApellido());
-        usuario.setTelefono(dto.getTelefono());
-        usuario.setFechaNacimiento(dto.getFechaNacimiento());
-        usuario.setDomicilio(dto.getDomicilio());
-        usuario.setFotoPerfil(dto.getFotoPerfil());
-
-        // Cambio de contraseña (opcional)
-        if (dto.getPassword() != null && !dto.getPassword().isBlank()) {
-            validarPassword(dto.getPassword());
-            usuario.setPassword(passwordEncoder.encode(dto.getPassword()));
-        }
-
-        // Datos que NO se pueden modificar: dni, username, rol, email, disponible, activo
+        if (tieneTexto(dto.getEmail())) usuario.setEmail(dto.getEmail().trim());
+        if (tieneTexto(dto.getDni())) usuario.setDni(dto.getDni().trim());
+        if (dto.getRol() != null) usuario.setRol(dto.getRol());
+        if (dto.getDisponible() != null) usuario.setDisponible(dto.getDisponible());
+        aplicarDatosPersonales(usuario, dto);
         return usuarioRepository.save(usuario);
     }
 
     // Cambiar estado activo/inactivo de un usuario
     @Transactional
-    public Usuario cambiarEstado(Long id, boolean activo) {
+    public Usuario cambiarEstado(Long id, Boolean activo) {
+        if (activo == null) {
+            throw new IllegalArgumentException("Indicá si el usuario queda activo o inactivo");
+        }
         Usuario usuario = buscarPorId(id);
         if (usuario.getRol() == Rol.ADM && !activo) {
             throw new RuntimeException("No se puede desactivar un usuario administrador");
@@ -189,22 +167,28 @@ public class UsuarioService implements UserDetailsService {
                 .orElseThrow(() -> new RuntimeException("Usuario autenticado no encontrado"));
     }
 
-    // Modificar solo campos de perfil (no toca username ni rol)
+    // Perfil propio (/usuarios/me): solo datos personales y contraseña; nunca email, DNI, rol ni estado.
+    @Transactional
     public Usuario modificarPerfil(Long id, UsuarioDTO dto) {
         Usuario usuario = buscarPorId(id);
-        usuario.setNombre(dto.getNombre());
-        usuario.setApellido(dto.getApellido());
-        usuario.setEmail(dto.getEmail());
-        usuario.setTelefono(dto.getTelefono());
-        usuario.setDni(dto.getDni());
-        usuario.setFechaNacimiento(dto.getFechaNacimiento());
-        usuario.setDomicilio(dto.getDomicilio());
-        usuario.setFotoPerfil(dto.getFotoPerfil());
-        if (dto.getPassword() != null && !dto.getPassword().isBlank()) {
+        aplicarDatosPersonales(usuario, dto);
+        return usuarioRepository.save(usuario);
+    }
+
+    private void aplicarDatosPersonales(Usuario usuario, UsuarioDTO dto) {
+        if (tieneTexto(dto.getNombre())) usuario.setNombre(dto.getNombre().trim());
+        if (tieneTexto(dto.getApellido())) usuario.setApellido(dto.getApellido().trim());
+        if (dto.getTelefono() != null) usuario.setTelefono(dto.getTelefono().trim());
+        if (dto.getFechaNacimiento() != null) usuario.setFechaNacimiento(dto.getFechaNacimiento());
+        if (dto.getDomicilio() != null) usuario.setDomicilio(dto.getDomicilio().trim());
+        if (dto.getFotoPerfil() != null) usuario.setFotoPerfil(dto.getFotoPerfil());
+        if (tieneTexto(dto.getPassword())) {
             validarPassword(dto.getPassword());
             usuario.setPassword(passwordEncoder.encode(dto.getPassword()));
         }
-        return usuarioRepository.save(usuario);
-}
+    }
 
+    private static boolean tieneTexto(String valor) {
+        return valor != null && !valor.isBlank();
+    }
 }

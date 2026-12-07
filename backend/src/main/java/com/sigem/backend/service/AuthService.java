@@ -2,51 +2,69 @@ package com.sigem.backend.service;
 
 import com.sigem.backend.dto.LoginRequestDTO;
 import com.sigem.backend.dto.LoginResponseDTO;
+import com.sigem.backend.exception.CredencialesInvalidasException;
+import com.sigem.backend.exception.CuentaBloqueadaException;
 import com.sigem.backend.model.Usuario;
 import com.sigem.backend.repository.UsuarioRepository;
 import com.sigem.backend.security.JwtUtil;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Service;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 
 @Service
 public class AuthService {
 
+    static final int MAX_INTENTOS = 5;
+    static final Duration DURACION_BLOQUEO = Duration.ofMinutes(15);
+
     private final AuthenticationManager authenticationManager;
     private final UsuarioRepository usuarioRepository;
     private final JwtUtil jwtUtil;
+    private final Clock clock;
 
     public AuthService(AuthenticationManager authenticationManager,
                        UsuarioRepository usuarioRepository,
-                       JwtUtil jwtUtil) {
+                       JwtUtil jwtUtil,
+                       Clock clock) {
         this.authenticationManager = authenticationManager;
         this.usuarioRepository = usuarioRepository;
         this.jwtUtil = jwtUtil;
+        this.clock = clock;
     }
 
+    // Sin @Transactional a propósito: el contador de intentos se guarda aunque el login lance excepción.
     public LoginResponseDTO login(LoginRequestDTO request) {
-        System.out.println("=== LOGIN INICIADO ===");
-        System.out.println("Username: " + request.getUsername());
+        Instant ahora = clock.instant();
+        Usuario usuario = usuarioRepository.findByUsername(request.getUsername()).orElse(null);
 
-        // Delega la validación de credenciales a Spring Security
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                        request.getUsername(),
-                        request.getPassword()
-                )
-        );
-        System.out.println("=== CREDENCIALES VALIDADAS ===");
+        if (usuario != null && usuario.estaBloqueado(ahora)) {
+            throw new CuentaBloqueadaException(minutosRestantes(usuario, ahora));
+        }
 
-        // Si llegamos acá, las credenciales son correctas
-        Usuario usuario = usuarioRepository.findByUsername(request.getUsername())
-                .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado"));
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword()));
+        } catch (AuthenticationException e) {
+            registrarIntentoFallido(usuario, ahora);
+            throw new CredencialesInvalidasException();
+        }
 
-        // Generamos el JWT
-        String token = jwtUtil.generateToken(usuario);
+        if (usuario == null) {
+            throw new CredencialesInvalidasException();
+        }
+        if (usuario.getIntentosFallidos() > 0 || usuario.getBloqueadoHasta() != null) {
+            usuario.setIntentosFallidos(0);
+            usuario.setBloqueadoHasta(null);
+            usuarioRepository.save(usuario);
+        }
 
         return new LoginResponseDTO(
-                token,
+                jwtUtil.generateToken(usuario),
                 usuario.getUsername(),
                 usuario.getRol().name(),
                 usuario.getNombre(),
@@ -54,5 +72,26 @@ public class AuthService {
                 usuario.isActivo(),
                 usuario.getFotoPerfil()
         );
+    }
+
+    private void registrarIntentoFallido(Usuario usuario, Instant ahora) {
+        // Usuarios inexistentes o desactivados no acumulan intentos (mismo mensaje genérico).
+        if (usuario == null || !usuario.isActivo()) {
+            return;
+        }
+        int intentos = usuario.getIntentosFallidos() + 1;
+        if (intentos >= MAX_INTENTOS) {
+            usuario.setIntentosFallidos(0);
+            usuario.setBloqueadoHasta(ahora.plus(DURACION_BLOQUEO));
+            usuarioRepository.save(usuario);
+            throw new CuentaBloqueadaException(DURACION_BLOQUEO.toMinutes());
+        }
+        usuario.setIntentosFallidos(intentos);
+        usuarioRepository.save(usuario);
+    }
+
+    private long minutosRestantes(Usuario usuario, Instant ahora) {
+        long segundos = Duration.between(ahora, usuario.getBloqueadoHasta()).getSeconds();
+        return Math.max(1, (segundos + 59) / 60);
     }
 }

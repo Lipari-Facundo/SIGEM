@@ -71,7 +71,7 @@ public class UsuarioController {
     @PutMapping("/{id}/estado")
     @PreAuthorize("hasRole('ADM')")
     public ResponseEntity<Usuario> cambiarEstado(@PathVariable Long id, @RequestBody UsuarioDTO dto) {
-        return ResponseEntity.ok(usuarioService.cambiarEstado(id, dto.isActivo()));
+        return ResponseEntity.ok(usuarioService.cambiarEstado(id, dto.getActivo()));
     }
 
     @DeleteMapping("/{id}")

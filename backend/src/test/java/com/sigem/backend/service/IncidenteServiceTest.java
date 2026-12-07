@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -44,5 +45,63 @@ class IncidenteServiceTest {
         verify(incidenteRepository).findByIdAndAsignadoAUsername(31L, "enfermero-1");
         verify(incidenteRepository).save(incidente);
         verifyNoInteractions(guardiaRepository, notificacionService, historialRepository);
+    }
+
+    private Incidente incidenteEn(EstadoIncidente estado, IncidenteRepository repo) {
+        Incidente incidente = new Incidente();
+        incidente.setEstado(estado);
+        when(repo.findByIdAndAsignadoAUsername(40L, "enfermero-1")).thenReturn(Optional.of(incidente));
+        return incidente;
+    }
+
+    private IncidenteService serviceCon(IncidenteRepository repo) {
+        return new IncidenteService(repo, mock(GuardiaRepository.class), mock(NotificacionService.class),
+                mock(IncidenteHistorialAsignacionRepository.class));
+    }
+
+    private Usuario enfermero() {
+        Usuario enfermero = new Usuario();
+        enfermero.setUsername("enfermero-1");
+        return enfermero;
+    }
+
+    @Test
+    void noSePuedeFinalizarUnIncidenteQueTodaviaNoFueAceptado() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        incidenteEn(EstadoIncidente.PENDIENTE, repo);
+
+        assertThrows(com.sigem.backend.exception.ResourceConflictException.class,
+                () -> serviceCon(repo).actualizarEstado(40L, enfermero(), "FINALIZADO"));
+        verify(repo, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void unIncidenteCanceladoNoPuedeVolverAEnProceso() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        incidenteEn(EstadoIncidente.CANCELADO, repo);
+
+        assertThrows(com.sigem.backend.exception.ResourceConflictException.class,
+                () -> serviceCon(repo).actualizarEstado(40L, enfermero(), "EN_PROCESO"));
+    }
+
+    @Test
+    void finalizarDesdeEnProcesoRegistraLaFechaDeCierre() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        Incidente incidente = incidenteEn(EstadoIncidente.EN_PROCESO, repo);
+        when(repo.save(incidente)).thenReturn(incidente);
+
+        serviceCon(repo).actualizarEstado(40L, enfermero(), "FINALIZADO");
+
+        assertEquals(EstadoIncidente.FINALIZADO, incidente.getEstado());
+        org.junit.jupiter.api.Assertions.assertNotNull(incidente.getFechaCierre());
+    }
+
+    @Test
+    void unEstadoDesconocidoEsUnErrorDeValidacion() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        incidenteEn(EstadoIncidente.PENDIENTE, repo);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> serviceCon(repo).actualizarEstado(40L, enfermero(), "VOLANDO"));
     }
 }
