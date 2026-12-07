@@ -45,8 +45,15 @@ api.interceptors.response.use(
       window.location.href = '/login';
     } else if (error.response?.status === 403 && error.response?.data?.debeCambiarPassword
         && window.location.pathname !== '/cambiar-password') {
-      // Contraseña temporal pendiente: el backend solo deja cambiarla.
-      window.location.href = '/cambiar-password';
+      // Contraseña temporal pendiente (p. ej. el admin reenvió credenciales con la sesión abierta):
+      // se marca en el usuario guardado para que /cambiar-password no lo devuelva al dashboard.
+      try {
+        const guardado = JSON.parse(localStorage.getItem('user') || 'null');
+        if (guardado) localStorage.setItem('user', JSON.stringify({ ...guardado, debeCambiarPassword: true }));
+      } catch {
+        localStorage.clear();
+      }
+      window.location.href = localStorage.getItem('user') ? '/cambiar-password' : '/login';
     }
     return Promise.reject(error);
   }

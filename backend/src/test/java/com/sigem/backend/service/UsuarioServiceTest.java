@@ -208,4 +208,35 @@ class UsuarioServiceTest {
         assertTrue(existente.isDebeCambiarPassword());
         assertEquals("hash-" + credenciales.passwordTemporal(), existente.getPassword());
     }
+
+    @Test
+    void crearRechazaUsuarioOEmailVacios() {
+        UsuarioDTO sinUsuario = nuevoUsuario();
+        sinUsuario.setUsername("  ");
+        UsuarioDTO sinEmail = nuevoUsuario();
+        sinEmail.setEmail("");
+
+        assertThrows(IllegalArgumentException.class, () -> service.crear(sinUsuario));
+        assertThrows(IllegalArgumentException.class, () -> service.crear(sinEmail));
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void crearConUsuarioRepetidoEsUnConflicto() {
+        when(usuarioRepository.existsByUsername("nuevo")).thenReturn(true);
+
+        assertThrows(ResourceConflictException.class, () -> service.crear(nuevoUsuario()));
+    }
+
+    @Test
+    void laContrasenaQueEscribeElAdministradorEsTemporal() {
+        UsuarioDTO dto = new UsuarioDTO();
+        dto.setPassword("Clave1234");
+        when(passwordEncoder.encode("Clave1234")).thenReturn("hash-admin");
+
+        service.modificar(7L, dto);
+
+        assertEquals("hash-admin", existente.getPassword());
+        assertTrue(existente.isDebeCambiarPassword());
+    }
 }

@@ -77,14 +77,18 @@ public class UsuarioService implements UserDetailsService {
      */
     @Transactional
     public UsuarioConCredenciales crear(UsuarioDTO dto) {
+        if (!tieneTexto(dto.getUsername())) throw new IllegalArgumentException("El nombre de usuario es obligatorio");
+        if (!tieneTexto(dto.getEmail())) throw new IllegalArgumentException("El email es obligatorio: ahí se envía la contraseña temporal");
+        if (!tieneTexto(dto.getDni())) throw new IllegalArgumentException("El DNI es obligatorio");
+        if (dto.getRol() == null) throw new IllegalArgumentException("El rol es obligatorio");
         if (usuarioRepository.existsByUsername(dto.getUsername())) {
-            throw new RuntimeException("El username ya está en uso");
+            throw new ResourceConflictException("El username ya está en uso");
         }
         if (usuarioRepository.existsByEmail(dto.getEmail())) {
-            throw new RuntimeException("El email ya está en uso");
+            throw new ResourceConflictException("El email ya está en uso");
         }
         if (usuarioRepository.existsByDni(dto.getDni())) {
-            throw new RuntimeException("Ya existe un usuario con ese DNI");
+            throw new ResourceConflictException("Ya existe un usuario con ese DNI");
         }
         String passwordTemporal = generarPasswordTemporal();
 
@@ -160,6 +164,8 @@ public class UsuarioService implements UserDetailsService {
         if (dto.getRol() != null) usuario.setRol(dto.getRol());
         if (dto.getDisponible() != null) usuario.setDisponible(dto.getDisponible());
         aplicarDatosPersonales(usuario, dto);
+        // Una contraseña que escribe el administrador la conoce él: el usuario debe cambiarla al ingresar.
+        if (tieneTexto(dto.getPassword())) usuario.setDebeCambiarPassword(true);
         return usuarioRepository.save(usuario);
     }
 

@@ -721,7 +721,7 @@ export default function Usuarios() {
                 <Field label="Nueva contraseña (opcional)" error={erroresCampo.password}>
                   <input style={S.input} className={erroresCampo.password ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.password)} type="password" value={form.password}
                     onChange={e => setForm({ ...form, password: e.target.value })}
-                    placeholder="Dejar vacío para no cambiar" />
+                    placeholder="Vacío = no cambiar. El usuario deberá cambiarla al ingresar" />
                 </Field>
               )}
             </div>
