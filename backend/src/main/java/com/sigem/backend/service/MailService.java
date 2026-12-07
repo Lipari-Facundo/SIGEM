@@ -29,6 +29,7 @@ public class MailService {
     private final String remitente;
     private final String nombreRemitente;
     private final String urlApp;
+    private boolean logCredenciales = false;
 
     public MailService(RestClient.Builder builder,
                        @Value("${sigem.mail.brevo-api-key:}") String apiKey,
@@ -40,6 +41,12 @@ public class MailService {
         this.remitente = remitente == null ? "" : remitente.trim();
         this.nombreRemitente = nombreRemitente;
         this.urlApp = urlApp;
+    }
+
+    /** Solo para desarrollo local sin Brevo: escribe la contraseña temporal en el log. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setLogCredenciales(@Value("${sigem.mail.log-credenciales:false}") boolean logCredenciales) {
+        this.logCredenciales = logCredenciales;
     }
 
     public boolean envioConfigurado() {
@@ -62,9 +69,15 @@ public class MailService {
                 """.formatted(nombre, usuario.getUsername(), passwordTemporal, urlApp);
 
         if (!envioConfigurado()) {
-            // Solo en entornos sin Brevo (desarrollo local): permite entrar con el usuario creado.
-            log.warn("Mail NO enviado (falta SIGEM_BREVO_API_KEY o SIGEM_MAIL_FROM). Credenciales para {} <{}>: contraseña temporal {}",
-                    usuario.getUsername(), usuario.getEmail(), passwordTemporal);
+            if (logCredenciales) {
+                // Solo desarrollo local (SIGEM_MAIL_LOG_CREDENCIALES=true, lo activa run-local-docker.ps1).
+                log.warn("Mail NO enviado (Brevo sin configurar). Credenciales para {} <{}>: contraseña temporal {}",
+                        usuario.getUsername(), usuario.getEmail(), passwordTemporal);
+            } else {
+                // Nunca escribir la contraseña en el log de producción.
+                log.error("Mail de credenciales NO enviado a {}: falta configurar SIGEM_BREVO_API_KEY y/o SIGEM_MAIL_FROM",
+                        usuario.getEmail());
+            }
             return ResultadoEnvio.SIMULADO;
         }
 

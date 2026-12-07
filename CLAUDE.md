@@ -53,7 +53,7 @@ Línea base (2026-12-07): 71 tests backend, 66 pasan y 5 se saltean (`FlywayPost
 
 - Cambios de esquema → **nueva** migración Flyway + ajustar la entidad JPA. Skill: `/nueva-migracion-flyway`.
 - Endpoint nuevo → regla en `SecurityConfig` **y** `@PreAuthorize` con los mismos roles; ruta/menú del frontend con roles coherentes.
-- Mantener las credenciales en variables de entorno (`SIGEM_DB_*`, `SIGEM_JWT_SECRET_BASE64`, `SIGEM_BREVO_API_KEY`, `SIGEM_MAIL_FROM`, `VITE_API_URL`). Sin Brevo configurado, la contraseña temporal de un usuario nuevo queda en el log del backend (solo aceptable en local).
+- Mantener las credenciales en variables de entorno (`SIGEM_DB_*`, `SIGEM_JWT_SECRET_BASE64`, `SIGEM_BREVO_API_KEY`, `SIGEM_MAIL_FROM`, `VITE_API_URL`). Sin Brevo no se envía el mail; la contraseña temporal solo se escribe en el log si `SIGEM_MAIL_LOG_CREDENCIALES=true` (lo activa `run-local-docker.ps1`; nunca en Render).
 - Correr la verificación (`/verificar-cambios`) antes de dar una tarea por terminada y reportar los resultados reales.
 
 ## Nunca

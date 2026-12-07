@@ -70,7 +70,7 @@ public class UsuarioController {
     private static Map<String, Object> respuestaCredenciales(Usuario usuario, MailService.ResultadoEnvio envio) {
         String mensaje = switch (envio) {
             case ENVIADO -> "Se enviaron los datos de acceso a " + usuario.getEmail();
-            case SIMULADO -> "El envío de mails no está configurado en este servidor: la contraseña temporal quedó en el log del backend";
+            case SIMULADO -> "El envío de mails no está configurado en este servidor. Configuralo y usá \"Reenviar credenciales\"";
             case FALLIDO -> "No se pudo enviar el mail a " + usuario.getEmail() + ". Usá \"Reenviar credenciales\" para intentarlo de nuevo";
         };
         Map<String, Object> respuesta = new LinkedHashMap<>();

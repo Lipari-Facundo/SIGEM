@@ -65,4 +65,24 @@ class MailServiceTest {
 
         assertEquals(MailService.ResultadoEnvio.FALLIDO, service.enviarCredenciales(usuario, "Temporal1abc"));
     }
+
+    @Test
+    void sinApiKeyLaContrasenaTemporalNoSeEscribeEnElLogSalvoQueSeActiveParaDesarrollo() {
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(MailService.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender = new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            MailService produccion = new MailService(RestClient.builder(), "", "", "SIGEM", "http://localhost:5173");
+            produccion.enviarCredenciales(usuario, "Temporal1abc");
+            org.junit.jupiter.api.Assertions.assertTrue(appender.list.stream().noneMatch(e -> e.getFormattedMessage().contains("Temporal1abc")));
+
+            MailService local = new MailService(RestClient.builder(), "", "", "SIGEM", "http://localhost:5173");
+            local.setLogCredenciales(true);
+            local.enviarCredenciales(usuario, "Temporal1abc");
+            org.junit.jupiter.api.Assertions.assertTrue(appender.list.stream().anyMatch(e -> e.getFormattedMessage().contains("Temporal1abc")));
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
 }

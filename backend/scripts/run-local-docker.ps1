@@ -42,6 +42,8 @@ if (-not $ready) { throw "PostgreSQL no respondio en 30 s (docker compose logs d
 
 $env:SIGEM_DB_URL = "jdbc:postgresql://localhost:$($env:POSTGRES_PORT)/$($env:POSTGRES_DB)?options=-c%20timezone=UTC"
 $env:SIGEM_DB_USERNAME = "sigem"
+# Sin Brevo configurado, la contraseña temporal de los usuarios nuevos se escribe en target\local-run.log (solo local).
+if (-not $env:SIGEM_MAIL_LOG_CREDENCIALES) { $env:SIGEM_MAIL_LOG_CREDENCIALES = "true" }
 $env:SIGEM_DB_PASSWORD = $env:POSTGRES_PASSWORD
 
 # Secreto JWT aleatorio por ejecucion (HS384 exige 48-63 bytes): al reiniciar hay que volver a loguearse.
