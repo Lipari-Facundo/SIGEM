@@ -63,7 +63,7 @@ public class AuthService {
             usuarioRepository.save(usuario);
         }
 
-        return new LoginResponseDTO(
+        LoginResponseDTO respuesta = new LoginResponseDTO(
                 jwtUtil.generateToken(usuario),
                 usuario.getUsername(),
                 usuario.getRol().name(),
@@ -72,6 +72,8 @@ public class AuthService {
                 usuario.isActivo(),
                 usuario.getFotoPerfil()
         );
+        respuesta.setDebeCambiarPassword(usuario.isDebeCambiarPassword());
+        return respuesta;
     }
 
     private void registrarIntentoFallido(Usuario usuario, Instant ahora) {

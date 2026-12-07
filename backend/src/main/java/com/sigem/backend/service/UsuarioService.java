@@ -46,9 +46,37 @@ public class UsuarioService implements UserDetailsService {
                 .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado: " + username));
     }
 
-    // Crear nuevo usuario
+    /** Usuario recién creado (o con credenciales regeneradas) y su contraseña temporal en texto plano, para enviarla por mail. */
+    public record UsuarioConCredenciales(Usuario usuario, String passwordTemporal) { }
+
+    private static final java.security.SecureRandom ALEATORIO = new java.security.SecureRandom();
+    // Sin caracteres que se confunden al leer (0/O, 1/l/I).
+    private static final String MAYUSCULAS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+    private static final String MINUSCULAS = "abcdefghijkmnopqrstuvwxyz";
+    private static final String DIGITOS = "23456789";
+
+    /** Contraseña temporal de 12 caracteres que cumple la política (mayúscula, minúscula y número). */
+    public static String generarPasswordTemporal() {
+        String todos = MAYUSCULAS + MINUSCULAS + DIGITOS;
+        java.util.List<Character> caracteres = new java.util.ArrayList<>();
+        caracteres.add(MAYUSCULAS.charAt(ALEATORIO.nextInt(MAYUSCULAS.length())));
+        caracteres.add(MINUSCULAS.charAt(ALEATORIO.nextInt(MINUSCULAS.length())));
+        caracteres.add(DIGITOS.charAt(ALEATORIO.nextInt(DIGITOS.length())));
+        while (caracteres.size() < 12) {
+            caracteres.add(todos.charAt(ALEATORIO.nextInt(todos.length())));
+        }
+        java.util.Collections.shuffle(caracteres, ALEATORIO);
+        StringBuilder password = new StringBuilder();
+        caracteres.forEach(password::append);
+        return password.toString();
+    }
+
+    /**
+     * Alta de usuario. La contraseña no la elige el administrador: se genera una temporal, se envía
+     * por mail y el usuario debe cambiarla en el primer ingreso.
+     */
     @Transactional
-    public Usuario crear(UsuarioDTO dto) {
+    public UsuarioConCredenciales crear(UsuarioDTO dto) {
         if (usuarioRepository.existsByUsername(dto.getUsername())) {
             throw new RuntimeException("El username ya está en uso");
         }
@@ -58,11 +86,12 @@ public class UsuarioService implements UserDetailsService {
         if (usuarioRepository.existsByDni(dto.getDni())) {
             throw new RuntimeException("Ya existe un usuario con ese DNI");
         }
-        validarPassword(dto.getPassword());
+        String passwordTemporal = generarPasswordTemporal();
 
         Usuario usuario = new Usuario();
         usuario.setUsername(dto.getUsername());
-        usuario.setPassword(passwordEncoder.encode(dto.getPassword())); // Hashea la contraseña
+        usuario.setPassword(passwordEncoder.encode(passwordTemporal));
+        usuario.setDebeCambiarPassword(true);
         usuario.setNombre(dto.getNombre());
         usuario.setApellido(dto.getApellido());
         usuario.setDni(dto.getDni());
@@ -75,6 +104,36 @@ public class UsuarioService implements UserDetailsService {
         usuario.setDisponible(dto.getDisponible() == null || dto.getDisponible());
         usuario.setActivo(true);
 
+        return new UsuarioConCredenciales(usuarioRepository.save(usuario), passwordTemporal);
+    }
+
+    /** Genera una nueva contraseña temporal (para reenviar credenciales) y vuelve a exigir el cambio. */
+    @org.springframework.transaction.annotation.Transactional
+    public UsuarioConCredenciales regenerarCredenciales(Long id) {
+        Usuario usuario = buscarPorId(id);
+        String passwordTemporal = generarPasswordTemporal();
+        usuario.setPassword(passwordEncoder.encode(passwordTemporal));
+        usuario.setDebeCambiarPassword(true);
+        usuario.setIntentosFallidos(0);
+        usuario.setBloqueadoHasta(null);
+        return new UsuarioConCredenciales(usuarioRepository.save(usuario), passwordTemporal);
+    }
+
+    /** Cambio de contraseña del propio usuario (obligatorio en el primer ingreso). */
+    @org.springframework.transaction.annotation.Transactional
+    public Usuario cambiarPassword(Long id, String passwordActual, String passwordNueva) {
+        Usuario usuario = buscarPorId(id);
+        if (passwordActual == null || !passwordEncoder.matches(passwordActual, usuario.getPassword())) {
+            throw new IllegalArgumentException("La contraseña actual no es correcta");
+        }
+        if (passwordNueva == null || !passwordNueva.matches("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,}$")) {
+            throw new IllegalArgumentException("La contraseña nueva debe tener al menos 8 caracteres, una mayúscula, una minúscula y un número.");
+        }
+        if (passwordNueva.equals(passwordActual)) {
+            throw new IllegalArgumentException("La contraseña nueva tiene que ser distinta de la actual");
+        }
+        usuario.setPassword(passwordEncoder.encode(passwordNueva));
+        usuario.setDebeCambiarPassword(false);
         return usuarioRepository.save(usuario);
     }
 
@@ -185,6 +244,7 @@ public class UsuarioService implements UserDetailsService {
         if (tieneTexto(dto.getPassword())) {
             validarPassword(dto.getPassword());
             usuario.setPassword(passwordEncoder.encode(dto.getPassword()));
+            usuario.setDebeCambiarPassword(false);
         }
     }
 

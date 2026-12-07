@@ -19,6 +19,7 @@ import EquiposMedicos from './pages/EquiposMedicos';
 import RegistrarReposicionEnfermeria from './pages/RegistrarReposicionEnfermeria';
 import ExistenciasMovil from './pages/ExistenciasMovil';
 import { ControlMovilEstadoProvider } from './context/ControlMovilEstadoContext';
+import CambiarPassword from './pages/CambiarPassword';
 
 export default function App() {
   return (
@@ -27,6 +28,7 @@ export default function App() {
         <ControlMovilEstadoProvider>
           <Routes>
           <Route path="/login"      element={<Login />} />
+          <Route path="/cambiar-password" element={<CambiarPassword />} />
           <Route path="/dashboard"  element={<PrivateRoute roles={['ADM', 'ENF', 'JEF', 'DES', 'DIR']}><Dashboard /></PrivateRoute>} />
           <Route path="/usuarios"   element={<PrivateRoute roles={['ADM']}><Usuarios /></PrivateRoute>} />
           <Route path="/moviles"    element={<PrivateRoute roles={['ADM']}><Moviles /></PrivateRoute>} />

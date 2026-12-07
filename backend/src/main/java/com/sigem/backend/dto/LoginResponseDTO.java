@@ -9,6 +9,7 @@ public class LoginResponseDTO {
     private String apellido;
     private boolean activo;
     private String fotoPerfil;
+    private boolean debeCambiarPassword;
 
     public LoginResponseDTO(String token, String username, String rol, String nombre, String apellido, boolean activo, String fotoPerfil) {
         this.token = token;
@@ -27,4 +28,6 @@ public class LoginResponseDTO {
     public String getApellido() { return apellido; }
     public boolean isActivo() { return activo; }
     public String getFotoPerfil() { return fotoPerfil; }
+    public boolean isDebeCambiarPassword() { return debeCambiarPassword; }
+    public void setDebeCambiarPassword(boolean debeCambiarPassword) { this.debeCambiarPassword = debeCambiarPassword; }
 }

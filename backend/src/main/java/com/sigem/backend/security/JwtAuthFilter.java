@@ -1,5 +1,6 @@
 package com.sigem.backend.security;
 
+import com.sigem.backend.model.Usuario;
 import io.jsonwebtoken.JwtException;
 import org.springframework.context.annotation.Lazy;
 import jakarta.servlet.FilterChain;
@@ -20,6 +21,13 @@ import java.io.IOException;
 @Component
 public class JwtAuthFilter extends OncePerRequestFilter {
 
+    private static final String RUTA_CAMBIO_PASSWORD = "/api/auth/cambiar-password";
+
+    /** Ruta pedida sin el context path (getServletPath depende del mapeo del servlet). */
+    private static String ruta(HttpServletRequest request) {
+        return request.getRequestURI().substring(request.getContextPath().length());
+    }
+
     private final JwtUtil jwtUtil;
     private final UserDetailsService userDetailsService;
 
@@ -36,7 +44,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
      */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return request.getServletPath().startsWith("/api/auth");
+        String ruta = ruta(request);
+        return ruta.startsWith("/api/auth") && !ruta.equals(RUTA_CAMBIO_PASSWORD);
     }
 
     @Override
@@ -81,6 +90,17 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
                     SecurityContextHolder.getContext()
                             .setAuthentication(authToken);
+
+                    // Contraseña temporal: hasta cambiarla solo puede usar el endpoint de cambio.
+                    if (userDetails instanceof Usuario usuario && usuario.isDebeCambiarPassword()
+                            && !RUTA_CAMBIO_PASSWORD.equals(ruta(request))) {
+                        SecurityContextHolder.clearContext();
+                        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                        response.setContentType("application/json;charset=UTF-8");
+                        response.getWriter().write(
+                                "{\"message\":\"Tenés que cambiar la contraseña temporal antes de usar el sistema\",\"debeCambiarPassword\":true}");
+                        return;
+                    }
                 }
             }
 

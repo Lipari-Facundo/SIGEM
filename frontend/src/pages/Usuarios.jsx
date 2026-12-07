@@ -64,7 +64,8 @@ const esquemaUsuario = (modo) => ({
   telefono: [reglas.telefono],
   username: [reglas.requerido('El nombre de usuario es obligatorio.'), reglas.usuario],
   email:    [reglas.requerido('El correo electrónico es obligatorio.'), reglas.email, reglas.largoMaximo(255)],
-  password: [modo === 'crear' && reglas.requerido('La contraseña es obligatoria al crear un usuario.'), reglas.passwordSegura],
+  // Al crear, la contraseña la genera el sistema y se envía por mail; acá solo se valida la opcional de edición.
+  password: [modo === 'editar' && reglas.passwordSegura],
 });
 
 const EMPTY_FORM = {
@@ -178,14 +179,14 @@ export default function Usuarios() {
     setLoading(true);
     try {
       const payload = { ...form };
-      // En edición, si no ingresó nueva contraseña, no la enviamos
-      if (modal === 'editar' && !payload.password.trim()) {
+      // Al crear no se envía contraseña (la genera el sistema); en edición, solo si se ingresó una nueva
+      if (modal === 'crear' || !payload.password.trim()) {
         delete payload.password;
       }
 
       if (modal === 'crear') {
-        await usuarioService.crear(payload);
-        mostrarMsg('✅ Usuario creado correctamente');
+        const res = await usuarioService.crear(payload);
+        avisarEnvioCredenciales(res.data, 'Usuario creado');
       } else {
         await usuarioService.modificar(editId, payload);
         mostrarMsg('✅ Usuario modificado correctamente');
@@ -196,6 +197,28 @@ export default function Usuarios() {
       setError(e.response?.data?.message || 'Error al guardar el usuario');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // ─── Credenciales por mail ───────────────────────────────────
+
+  const avisarEnvioCredenciales = (data, accion) => {
+    const detalle = data?.mensaje || '';
+    if (data?.envioMail === 'ENVIADO') {
+      mostrarMsg(`✅ ${accion}. ${detalle}`);
+    } else {
+      // Si el mail no salió, el aviso queda visible hasta cerrarlo o hacer otra acción.
+      setError(`⚠️ ${accion}, pero ${detalle.charAt(0).toLowerCase()}${detalle.slice(1)}`);
+    }
+  };
+
+  const reenviarCredenciales = async (u) => {
+    if (!window.confirm(`Se generará una nueva contraseña temporal para ${u.username} y se enviará a ${u.email}. La contraseña actual dejará de funcionar. ¿Continuar?`)) return;
+    try {
+      const res = await usuarioService.reenviarCredenciales(u.id);
+      avisarEnvioCredenciales(res.data, 'Credenciales regeneradas');
+    } catch (e) {
+      mostrarError(e.response?.data?.message || 'No se pudieron reenviar las credenciales');
     }
   };
 
@@ -615,6 +638,10 @@ export default function Usuarios() {
                           <button onClick={() => abrirEditar(u)} style={S.btnEdit}>
                             Editar
                           </button>
+                          <button onClick={() => reenviarCredenciales(u)} style={S.btnEdit}
+                            title="Genera una contraseña temporal nueva y la envía por mail">
+                            Reenviar credenciales
+                          </button>
                           <button onClick={() => setConfirmId(u.id)} style={S.btnDanger}>
                             Eliminar
                           </button>
@@ -685,11 +712,18 @@ export default function Usuarios() {
                   ))}
                 </select>
               </Field>
-              <Field label={modal === 'crear' ? 'Contraseña *' : 'Nueva contraseña (opcional)'} error={erroresCampo.password}>
-                <input style={S.input} className={erroresCampo.password ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.password)} type="password" value={form.password}
-                  onChange={e => setForm({ ...form, password: e.target.value })}
-                  placeholder={modal === 'crear' ? '8+ con mayúscula, minúscula y número' : 'Dejar vacío para no cambiar'} />
-              </Field>
+              {modal === 'crear' ? (
+                <p style={S.notaCredenciales}>
+                  🔑 El sistema genera una contraseña temporal y la envía al correo del usuario.
+                  En el primer ingreso se le pide elegir una propia.
+                </p>
+              ) : (
+                <Field label="Nueva contraseña (opcional)" error={erroresCampo.password}>
+                  <input style={S.input} className={erroresCampo.password ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.password)} type="password" value={form.password}
+                    onChange={e => setForm({ ...form, password: e.target.value })}
+                    placeholder="Dejar vacío para no cambiar" />
+                </Field>
+              )}
             </div>
 
             <div style={S.modalActions}>
@@ -790,6 +824,7 @@ const S = {
 
   // Botones de acciones en tabla
   actions:     { display: 'flex', gap: '6px', flexWrap: 'nowrap', whiteSpace: 'nowrap' },
+  notaCredenciales: { gridColumn: '1 / -1', margin: 0, padding: '10px 12px', background: '#F0F7F7', border: '1px solid #CFE3E3', borderRadius: '8px', color: '#1B4F4F', fontSize: '13px', lineHeight: 1.5 },
   btnEdit:     { background: '#E3F2FD', color: '#1565C0', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
   btnDanger:   { background: '#FFEBEE', color: '#C62828', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
 

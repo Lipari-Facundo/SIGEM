@@ -19,7 +19,7 @@ Monorepo con dos apps independientes. Todo el dominio (código, mensajes, commit
 | Correr backend contra Supabase (PRODUCCIÓN, evitar) | `backend/` | `.\scripts\run-supabase-local.ps1` (pide la contraseña) |
 | Clonar Supabase → `sigem_dev` local (solo lee Supabase; backend apagado) | `backend/` | `.\scripts\clone-supabase-to-local.ps1` (pide la contraseña; `-SkipDump` reusa el último dump) |
 | Correr backend contra Postgres local (Docker, base `sigem_dev`) | `backend/` | `.\scripts\run-local-docker.ps1` (1ª vez `-Seed`: crea `admin`/`admin123`) |
-| Cargar datos demo (backend local corriendo) | `backend/` | `.\scripts\seed-local-demo.ps1` (usuarios de cada rol con `Demo1234`, 6 móviles, equipos médicos) |
+| Cargar datos demo (backend local corriendo) | `backend/` | `.\scripts\seed-local-demo.ps1` (usuarios de cada rol con `Demo1234` puesta en la base, 6 móviles, equipos médicos). Los usuarios creados por la app reciben contraseña temporal por mail |
 | Instalar frontend | `frontend/` | `npm ci` |
 | Dev server (proxy `/api` → `:8081`) | `frontend/` | `npm run dev` |
 | Lint frontend | `frontend/` | `npm run lint` |
@@ -53,7 +53,7 @@ Línea base (2026-12-07): 71 tests backend, 66 pasan y 5 se saltean (`FlywayPost
 
 - Cambios de esquema → **nueva** migración Flyway + ajustar la entidad JPA. Skill: `/nueva-migracion-flyway`.
 - Endpoint nuevo → regla en `SecurityConfig` **y** `@PreAuthorize` con los mismos roles; ruta/menú del frontend con roles coherentes.
-- Mantener las credenciales en variables de entorno (`SIGEM_DB_*`, `SIGEM_JWT_SECRET_BASE64`, `VITE_API_URL`).
+- Mantener las credenciales en variables de entorno (`SIGEM_DB_*`, `SIGEM_JWT_SECRET_BASE64`, `SIGEM_BREVO_API_KEY`, `SIGEM_MAIL_FROM`, `VITE_API_URL`). Sin Brevo configurado, la contraseña temporal de un usuario nuevo queda en el log del backend (solo aceptable en local).
 - Correr la verificación (`/verificar-cambios`) antes de dar una tarea por terminada y reportar los resultados reales.
 
 ## Nunca

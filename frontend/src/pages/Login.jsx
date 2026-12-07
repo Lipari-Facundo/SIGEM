@@ -17,8 +17,8 @@ export default function Login() {
     try {
       const res = await authService.login({ username: form.username, password: form.password });
       const data = res.data;
-      login({ username: data.username, nombre: data.nombre, apellido: data.apellido, rol: data.rol, activo: data.activo, fotoPerfil: data.fotoPerfil }, data.token);
-      navigate('/dashboard');
+      login({ username: data.username, nombre: data.nombre, apellido: data.apellido, rol: data.rol, activo: data.activo, fotoPerfil: data.fotoPerfil, debeCambiarPassword: Boolean(data.debeCambiarPassword) }, data.token);
+      navigate(data.debeCambiarPassword ? '/cambiar-password' : '/dashboard');
     } catch (err) {
       const message = err?.response?.status === 401
         ? 'Usuario o contraseña incorrectos'

@@ -22,6 +22,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -119,5 +120,92 @@ class UsuarioServiceTest {
         assertFalse(json.contains("hash"), json);
         assertFalse(json.contains("intentosFallidos"), json);
         assertFalse(json.contains("bloqueadoHasta"), json);
+    }
+
+    // ── Contraseña temporal y primer ingreso ─────────────────────────────
+
+    private static final String POLITICA = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,}$";
+
+    private UsuarioDTO nuevoUsuario() {
+        UsuarioDTO dto = new UsuarioDTO();
+        dto.setUsername("nuevo");
+        dto.setNombre("Nora");
+        dto.setApellido("Sosa");
+        dto.setDni("30999888");
+        dto.setEmail("nora@sigem.test");
+        dto.setRol(Rol.ENF);
+        dto.setPassword("LaEscribioElAdmin1");
+        return dto;
+    }
+
+    @Test
+    void crearGeneraUnaContrasenaTemporalYExigeCambiarlaEnElPrimerIngreso() {
+        when(passwordEncoder.encode(any())).thenAnswer(inv -> "hash-" + inv.getArgument(0));
+
+        UsuarioService.UsuarioConCredenciales creado = service.crear(nuevoUsuario());
+
+        String temporal = creado.passwordTemporal();
+        assertEquals(12, temporal.length());
+        assertTrue(temporal.matches(POLITICA), temporal);
+        assertTrue(creado.usuario().isDebeCambiarPassword());
+        assertEquals("hash-" + temporal, creado.usuario().getPassword());
+        verify(passwordEncoder, never()).encode("LaEscribioElAdmin1");
+    }
+
+    @Test
+    void lasContrasenasTemporalesCumplenLaPoliticaYNoSeRepiten() {
+        java.util.Set<String> generadas = new java.util.HashSet<>();
+        for (int i = 0; i < 200; i++) {
+            String temporal = UsuarioService.generarPasswordTemporal();
+            assertTrue(temporal.matches(POLITICA), temporal);
+            generadas.add(temporal);
+        }
+        assertEquals(200, generadas.size());
+    }
+
+    @Test
+    void cambiarLaContrasenaTemporalQuitaLaObligacionDeCambiarla() {
+        existente.setDebeCambiarPassword(true);
+        when(passwordEncoder.matches("Temporal1abc", "hash")).thenReturn(true);
+        when(passwordEncoder.encode("NuevaClave1")).thenReturn("hash-nueva");
+
+        service.cambiarPassword(7L, "Temporal1abc", "NuevaClave1");
+
+        assertFalse(existente.isDebeCambiarPassword());
+        assertEquals("hash-nueva", existente.getPassword());
+    }
+
+    @Test
+    void cambiarLaContrasenaConLaActualIncorrectaSeRechaza() {
+        existente.setDebeCambiarPassword(true);
+        when(passwordEncoder.matches("Otra1234", "hash")).thenReturn(false);
+
+        assertThrows(IllegalArgumentException.class, () -> service.cambiarPassword(7L, "Otra1234", "NuevaClave1"));
+        assertTrue(existente.isDebeCambiarPassword());
+        assertEquals("hash", existente.getPassword());
+    }
+
+    @Test
+    void laNuevaContrasenaNoPuedeSerIgualALaTemporal() {
+        when(passwordEncoder.matches("Temporal1abc", "hash")).thenReturn(true);
+
+        assertThrows(IllegalArgumentException.class, () -> service.cambiarPassword(7L, "Temporal1abc", "Temporal1abc"));
+    }
+
+    @Test
+    void laNuevaContrasenaDebeCumplirLaPolitica() {
+        when(passwordEncoder.matches("Temporal1abc", "hash")).thenReturn(true);
+
+        assertThrows(IllegalArgumentException.class, () -> service.cambiarPassword(7L, "Temporal1abc", "corta"));
+    }
+
+    @Test
+    void reenviarCredencialesGeneraOtraTemporalYVuelveAExigirElCambio() {
+        when(passwordEncoder.encode(any())).thenAnswer(inv -> "hash-" + inv.getArgument(0));
+
+        UsuarioService.UsuarioConCredenciales credenciales = service.regenerarCredenciales(7L);
+
+        assertTrue(existente.isDebeCambiarPassword());
+        assertEquals("hash-" + credenciales.passwordTemporal(), existente.getPassword());
     }
 }

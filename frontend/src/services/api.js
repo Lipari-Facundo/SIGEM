@@ -43,6 +43,10 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !isLoginRequest) {
       localStorage.clear();
       window.location.href = '/login';
+    } else if (error.response?.status === 403 && error.response?.data?.debeCambiarPassword
+        && window.location.pathname !== '/cambiar-password') {
+      // Contraseña temporal pendiente: el backend solo deja cambiarla.
+      window.location.href = '/cambiar-password';
     }
     return Promise.reject(error);
   }
@@ -50,6 +54,7 @@ api.interceptors.response.use(
 
 export const authService = {
   login: (credentials) => api.post('/auth/login', credentials),
+  cambiarPassword: (data) => api.post('/auth/cambiar-password', data),
 };
 
 export const usuarioService = {
@@ -57,6 +62,7 @@ export const usuarioService = {
   miPerfil:          ()          => api.get('/usuarios/me'),
   actualizarMiPerfil:(data)      => api.put('/usuarios/me', data),
   crear:             (data)      => api.post('/usuarios', data),
+  reenviarCredenciales: (id)     => api.post(`/usuarios/${id}/reenviar-credenciales`),
   modificar:         (id, data)  => api.put(`/usuarios/${id}`, data),
   cambiarEstado:     (id, activo)=> api.put(`/usuarios/${id}/estado`, { activo }),
   eliminar:          (id)        => api.delete(`/usuarios/${id}`),

@@ -69,6 +69,10 @@ public class Usuario implements UserDetails {
     @Column(name = "bloqueado_hasta")
     private Instant bloqueadoHasta;
 
+    /** Contraseña temporal pendiente de cambio: hasta cambiarla solo puede usar /api/auth. */
+    @Column(name = "debe_cambiar_password", nullable = false)
+    private boolean debeCambiarPassword = false;
+
     // ─── Getters y Setters ───────────────────────────────────
 
     public Long getId() { return id; }
@@ -110,6 +114,8 @@ public class Usuario implements UserDetails {
     public int getIntentosFallidos() { return intentosFallidos; }
     public void setIntentosFallidos(int intentosFallidos) { this.intentosFallidos = intentosFallidos; }
 
+    public boolean isDebeCambiarPassword() { return debeCambiarPassword; }
+    public void setDebeCambiarPassword(boolean debeCambiarPassword) { this.debeCambiarPassword = debeCambiarPassword; }
     public Instant getBloqueadoHasta() { return bloqueadoHasta; }
     public void setBloqueadoHasta(Instant bloqueadoHasta) { this.bloqueadoHasta = bloqueadoHasta; }
 

@@ -7,9 +7,11 @@
 
 param(
     [string]$Api = "http://localhost:8081/api",
-    [string]$AdminPassword = "admin123",
-    [string]$DemoPassword = "Demo1234"
+    [string]$AdminPassword = "admin123"
 )
+# El alta de usuarios genera una contraseña temporal (se envía por mail). Para la demo local, a los usuarios
+# de esta lista que siguen con la temporal se les pone "Demo1234" directo en la base (hash BCrypt fijo).
+$DemoPasswordHash = '$2a$10$W/2KP0V5GuJPrrtpQ.Owsu4XlEOgyx3/LFGRILPiwZn8uzAAexhEu'  # Demo1234
 
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
@@ -31,7 +33,7 @@ function Invoke-Crear($ruta, $body, $etiqueta) {
     }
 }
 
-Write-Host "Usuarios (contrasena: $DemoPassword)"
+Write-Host "Usuarios (contrasena: Demo1234)"
 $usuarios = @(
     @("jefe",     "Laura",    "Gomez",     "JEF"),
     @("coord",    "Martin",   "Ruiz",      "COORD_ENF"),
@@ -45,7 +47,7 @@ $usuarios = @(
 $dni = 30000001
 foreach ($u in $usuarios) {
     Invoke-Crear "usuarios" @{
-        username = $u[0]; password = $DemoPassword; nombre = $u[1]; apellido = $u[2]
+        username = $u[0]; nombre = $u[1]; apellido = $u[2]
         dni = "$dni"; email = "$($u[0])@sigem.local"; telefono = "11-5555-$($dni % 10000)"
         rol = $u[3]; activo = $true; disponible = $true
     } "$($u[0]) ($($u[3]))"
@@ -69,9 +71,16 @@ foreach ($m in $moviles) {
     } "$($m[0]) $($m[2]) $($m[7])"
 }
 
-Write-Host "Equipos medicos (seed_demo_equipos_medicos.sql)"
 $container = docker ps --filter "publish=5433" --format "{{.Names}}" | Select-Object -First 1
 if (-not $container) { throw "No encuentro el contenedor de PostgreSQL en el puerto 5433." }
+
+Write-Host "Contrasena Demo1234 para los usuarios demo recien creados"
+$nombres = ($usuarios | ForEach-Object { "'" + $_[0] + "'" }) -join ","
+"UPDATE usuarios SET password = '$DemoPasswordHash', debe_cambiar_password = FALSE WHERE debe_cambiar_password AND username IN ($nombres);" |
+    docker exec -i $container psql -U sigem -d sigem_dev -v ON_ERROR_STOP=1 -q
+if ($LASTEXITCODE -ne 0) { throw "No se pudo asignar la contraseña demo (ver mensaje arriba)." }
+
+Write-Host "Equipos medicos (seed_demo_equipos_medicos.sql)"
 Get-Content -Raw scripts\seed_demo_equipos_medicos.sql |
     docker exec -i $container psql -U sigem -d sigem_dev -v ON_ERROR_STOP=1 -q
 if ($LASTEXITCODE -ne 0) { throw "El seed SQL fallo (ver mensaje arriba)." }
