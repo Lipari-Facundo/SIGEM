@@ -1,8 +1,14 @@
 .sigem-tabs {
   display: flex;
   gap: var(--spacing-2);
+  /* Se puede deslizar en pantallas angostas, pero sin barra de scroll visible */
   overflow-x: auto;
-  scrollbar-width: thin;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.sigem-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .sigem-tabs--underline {

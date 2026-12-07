@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import Button from '../components/ui/Button';
 import { reposicionInternaService } from '../services/api';
@@ -32,6 +33,8 @@ const getRequestTimestamp = (request) => {
   return parseRequestDate(request.fechaEmision || request.fecha)?.getTime() ?? null;
 };
 
+/** Insumos que se listan en la fila del historial; el resto queda en "Ver detalle". */
+const MAX_INSUMOS_FILA = 4;
 const ESTADOS_FILTRO = ['PENDIENTE', 'EN_PROCESO', 'PARCIAL', 'COMPLETADA', 'RECHAZADA', 'CANCELADA'];
 const FILTROS_VACIOS = { desde: '', hasta: '', solicitante: '', estado: '', prioridad: '' };
 
@@ -58,6 +61,8 @@ function filtrarHistorial(solicitudes, filtros) {
 
 export default function RegistrarReposicionEnfermeria() {
   const { user } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
   // El administrador audita: ve activas y archivadas, sin crear, editar ni archivar.
   const esAdmin = user?.rol === 'ADM';
   const [filtros, setFiltros] = useState(FILTROS_VACIOS);
@@ -97,7 +102,26 @@ export default function RegistrarReposicionEnfermeria() {
     }
     reposicionInternaService.catalogo()
       .then(({ data }) => {
-        if (vigente) setCatalogo(Array.isArray(data) ? data : []);
+        if (!vigente) return;
+        const lista = Array.isArray(data) ? data : [];
+        setCatalogo(lista);
+        // Viene de la alerta de stock bajo del depósito: precarga los insumos con la cantidad sugerida.
+        const sugeridos = Array.isArray(location.state?.sugeridos) ? location.state.sugeridos : [];
+        if (sugeridos.length > 0) {
+          const precargados = sugeridos
+            .map((sugerido) => {
+              const insumo = lista.find((item) => item.insumoId === sugerido.insumoId);
+              return insumo ? { ...insumo, cantidadSolicitada: String(Math.max(1, sugerido.cantidad || 1)) } : null;
+            })
+            .filter(Boolean);
+          if (precargados.length > 0) {
+            setItems(precargados);
+            if (sugeridos.some((sugerido) => sugerido.sinStock)) setPrioridad('URGENTE');
+            setMensajeExito(`Se cargaron ${precargados.length} insumos con stock bajo. Revisá las cantidades y enviá la solicitud.`);
+          }
+          // Se limpia el estado de navegación para no volver a precargar al recargar la página.
+          navigate(location.pathname, { replace: true, state: null });
+        }
       })
       .catch((exception) => {
         if (vigente) setError(exception.response?.data?.message || 'No se pudo cargar el catálogo autorizado.');
@@ -558,7 +582,6 @@ export default function RegistrarReposicionEnfermeria() {
                   <col className="history-col-priority" />
                   <col className="history-col-requester" />
                   <col className="history-col-supplies" />
-                  <col className="history-col-quantity" />
                   <col className="history-col-actions" />
                 </colgroup>
                 <thead>
@@ -605,15 +628,26 @@ export default function RegistrarReposicionEnfermeria() {
                       </td>
                       <td className="history-cell-items">
                         {(() => {
-                          // Resumen: el detalle completo está en "Ver detalle".
-                          const resumen = resumenItems(request.items);
-                          if (resumen.cantidad === 0) return 'Sin insumos';
+                          const lista = Array.isArray(request.items) ? request.items : [];
+                          if (lista.length === 0) return 'Sin insumos';
+                          const resumen = resumenItems(lista);
+                          const visibles = lista.slice(0, MAX_INSUMOS_FILA);
                           return (
                             <>
                               <strong>{resumen.cantidad} {resumen.cantidad === 1 ? 'insumo' : 'insumos'} · {resumen.unidades} u.</strong>
-                              <small className="internal-requisition-history-first">
-                                {resumen.primero}{resumen.cantidad > 1 ? ` y ${resumen.cantidad - 1} más` : ''}
-                              </small>
+                              <ul className="internal-requisition-history-list">
+                                {visibles.map((item) => (
+                                  <li key={item.id || item.insumoId}>
+                                    <span>{item.insumoNombre || `Insumo #${item.insumoId}`}</span>
+                                    <b>× {item.cantidadSolicitada ?? 0}</b>
+                                  </li>
+                                ))}
+                              </ul>
+                              {lista.length > MAX_INSUMOS_FILA && (
+                                <small className="internal-requisition-history-first">
+                                  + {lista.length - MAX_INSUMOS_FILA} más (ver detalle)
+                                </small>
+                              )}
                             </>
                           );
                         })()}
@@ -622,51 +656,51 @@ export default function RegistrarReposicionEnfermeria() {
                         <div className="internal-requisition-actions">
                           <Button
                             size="sm"
-                            style={{ padding: '0.35rem 0.3rem', fontSize: '0.66rem', minWidth: 0, flexShrink: 0 }}
+                            className="internal-requisition-action"
                             type="button"
                             onClick={() => setModalSolicitud({ id: request.id, modo: 'detalle' })}
                           >
-                            Ver detalle
+                            <span aria-hidden="true">👁</span> Detalle
                           </Button>
                           {!esAdmin && ESTADOS_REABASTECIBLES.includes(request.estado) && (
                             <Button
                               size="sm"
-                              style={{ padding: '0.35rem 0.3rem', fontSize: '0.66rem', minWidth: 0, flexShrink: 0 }}
+                              className="internal-requisition-action"
                               type="button"
                               onClick={() => setModalSolicitud({ id: request.id, modo: 'reabastecer' })}
                             >
-                              Reabastecer
+                              <span aria-hidden="true">📦</span> Reabastecer
                             </Button>
                           )}
                           <Button
                             size="sm"
-                            style={{ padding: '0.35rem 0.3rem', fontSize: '0.66rem', minWidth: 0, flexShrink: 0 }}
+                            className="internal-requisition-action"
                             type="button"
                             disabled={descargando}
                             onClick={() => descargarPdf(request.id)}
                           >
-                            {descargandoId === request.id ? 'Preparando…' : 'Descargar PDF'}
+                            {descargandoId === request.id ? 'Preparando…' : <><span aria-hidden="true">📄</span> PDF</>}
                           </Button>
                           {!esAdmin && estaEnVentanaDeEdicion(request) && (
                             <Button
                               size="sm"
-                              style={{ padding: '0.35rem 0.3rem', fontSize: '0.66rem', minWidth: 0, flexShrink: 0 }}
+                              className="internal-requisition-action"
                               type="button"
                               onClick={() => abrirEdicion(request)}
                             >
-                              Editar
+                              <span aria-hidden="true">✏️</span> Editar
                             </Button>
                           )}
                           {!esAdmin && (
                           <Button
                             size="sm"
                             variant="danger"
-                            style={{ padding: '0.35rem 0.3rem', fontSize: '0.66rem', minWidth: 0, flexShrink: 0 }}
+                            className="internal-requisition-action"
                             type="button"
                             disabled={actualizandoArchivoId === request.id}
                             onClick={() => alternarArchivo(request)}
                           >
-                            {actualizandoArchivoId === request.id ? 'Archivando…' : 'Archivar'}
+                            {actualizandoArchivoId === request.id ? 'Archivando…' : <><span aria-hidden="true">🗄</span> Archivar</>}
                           </Button>
                           )}
                         </div>

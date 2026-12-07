@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
@@ -41,6 +42,7 @@ function cantidadSugerida(item) {
 }
 
 export default function DepositoCentral() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [stock, setStock] = useState([]);
   const [archivados, setArchivados] = useState([]);
@@ -51,8 +53,6 @@ export default function DepositoCentral() {
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useMensajeTemporal();
   const [modalAlta, setModalAlta] = useState(false);
-  const [isReposicionModalOpen, setIsReposicionModalOpen] = useState(false);
-  const [reposicionForm, setReposicionForm] = useState({ insumoId: '', cantidad: '' });
   const [formData, setFormData] = useState({
     nombre: '',
     categoria: '',
@@ -135,35 +135,6 @@ export default function DepositoCentral() {
     setMensaje('');
     setFormData({ nombre: '', categoria: '', cantidadInicial: '0', cantidadMinima: '0' });
     setModalAlta(true);
-  };
-
-  const registrarIngresoStock = async (event) => {
-    event.preventDefault();
-    const insumoId = Number(reposicionForm.insumoId);
-    const cantidad = Number(reposicionForm.cantidad);
-    if (!Number.isInteger(insumoId) || insumoId <= 0) {
-      setError('Seleccioná un insumo del depósito.');
-      return;
-    }
-    if (!Number.isInteger(cantidad) || cantidad <= 0) {
-      setError('La cantidad a ingresar debe ser un entero mayor a cero.');
-      return;
-    }
-
-    const insumo = stock.find(item => item.insumoId === insumoId);
-    setGuardando(true);
-    setError('');
-    try {
-      await depositoCentralService.sumarStock(insumoId, cantidad);
-      setIsReposicionModalOpen(false);
-      setReposicionForm({ insumoId: '', cantidad: '' });
-      setMensaje(`Ingreso de ${cantidad} ${insumo?.unidadMedida || 'unidades'} de ${insumo?.nombre || 'insumo'} registrado.`);
-      await cargarDatos();
-    } catch (exception) {
-      setError(exception.response?.data?.message || 'No se pudo registrar el ingreso de stock.');
-    } finally {
-      setGuardando(false);
-    }
   };
 
   const iniciarEdicionNombre = (item) => {
@@ -273,13 +244,17 @@ export default function DepositoCentral() {
   const bajoMinimo = insumosBajoMinimo.length;
   const sinStock = insumosBajoMinimo.filter(item => (Number(item.cantidadActual) || 0) === 0).length;
 
-  const abrirReposicion = (item) => {
-    setError('');
-    setMensaje('');
-    setReposicionForm(item
-      ? { insumoId: String(item.insumoId), cantidad: String(cantidadSugerida(item)) }
-      : { insumoId: '', cantidad: '' });
-    setIsReposicionModalOpen(true);
+  // La reposición del depósito se pide desde Solicitud interna: se abre con los insumos bajo mínimo precargados.
+  const solicitarReposicion = () => {
+    navigate('/reposicion-interna-enfermeria', {
+      state: {
+        sugeridos: insumosBajoMinimo.map(item => ({
+          insumoId: item.insumoId,
+          cantidad: cantidadSugerida(item),
+          sinStock: (Number(item.cantidadActual) || 0) === 0,
+        })),
+      },
+    });
   };
   const insumosEnVista = vista === 'archivados' ? archivados : stock;
   const categoriasDisponibles = useMemo(() => [...new Set(
@@ -317,14 +292,6 @@ export default function DepositoCentral() {
               <Button
                 type="button"
                 variant="primary"
-                onClick={() => abrirReposicion(null)}
-              >
-                + Registrar reposición
-                {bajoMinimo > 0 && <span className="central-stock-button-badge" aria-label={`${bajoMinimo} insumos bajo mínimo`}>{bajoMinimo}</span>}
-              </Button>
-              <Button
-                type="button"
-                variant="primary"
                 onClick={abrirAltaInsumo}
               >
                 + Alta Insumo
@@ -334,7 +301,7 @@ export default function DepositoCentral() {
         </header>
 
         {mensaje && <div style={S.success} role="status">{mensaje}</div>}
-        {error && !modalAlta && !isReposicionModalOpen && <div style={S.error} role="alert">{error}</div>}
+        {error && !modalAlta && <div style={S.error} role="alert">{error}</div>}
 
         <Tabs
           ariaLabel="Secciones del depósito"
@@ -373,7 +340,7 @@ export default function DepositoCentral() {
                     {soloStockBajo ? 'Ver todos' : 'Ver solo stock bajo'}
                   </Button>
                   {puedeGestionar && (
-                    <Button type="button" size="sm" onClick={() => abrirReposicion(insumosBajoMinimo[0])}>Reponer ahora</Button>
+                    <Button type="button" size="sm" onClick={solicitarReposicion}>Solicitar reposición →</Button>
                   )}
                 </div>
               </div>
@@ -696,137 +663,6 @@ export default function DepositoCentral() {
         </div>
       )}
 
-      {isReposicionModalOpen && (
-        <div
-          style={S.overlay}
-          onMouseDown={() => {
-            if (!guardando) {
-              setIsReposicionModalOpen(false);
-              setError('');
-            }
-          }}
-        >
-          <section
-            style={S.modal}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="central-stock-ingreso-title"
-            onMouseDown={event => event.stopPropagation()}
-          >
-            <div style={S.modalHeader}>
-              <div>
-                <p style={S.overline}>Ingreso de mercadería</p>
-                <h2 id="central-stock-ingreso-title" style={S.modalTitle}>Registrar reposición</h2>
-              </div>
-              <button
-                type="button"
-                style={S.close}
-                disabled={guardando}
-                onClick={() => {
-                  setIsReposicionModalOpen(false);
-                  setError('');
-                }}
-                aria-label="Cerrar"
-              >
-                ×
-              </button>
-            </div>
-            {error && <div style={S.error} role="alert">{error}</div>}
-            {stock.length === 0 ? (
-              <>
-                <p style={S.hint}>No hay insumos activos en el depósito para reponer.</p>
-                <div style={S.modalActions}>
-                  <Button type="button" variant="secondary" onClick={() => setIsReposicionModalOpen(false)}>Cerrar</Button>
-                </div>
-              </>
-            ) : (
-              <form onSubmit={registrarIngresoStock} style={{ display: 'grid', gap: 'var(--spacing-4)' }}>
-                {insumosBajoMinimo.length > 0 && (
-                  <div className="central-stock-quick-list">
-                    <p><strong>⚠️ Bajo mínimo ({insumosBajoMinimo.length})</strong> · tocá uno para cargarlo con la cantidad sugerida</p>
-                    <div className="central-stock-quick-items">
-                      {insumosBajoMinimo.map(item => (
-                        <button
-                          type="button"
-                          key={item.insumoId}
-                          className={`central-stock-quick-item${String(item.insumoId) === reposicionForm.insumoId ? ' is-selected' : ''}`}
-                          onClick={() => setReposicionForm({ insumoId: String(item.insumoId), cantidad: String(cantidadSugerida(item)) })}
-                        >
-                          <strong>{item.nombre}</strong>
-                          <span>Stock {Number(item.cantidadActual) || 0} / mín. {Number(item.cantidadMinima) || 0} · sugerido +{cantidadSugerida(item)}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                <div style={S.formGrid}>
-                  <label style={S.field}>
-                    Seleccionar Insumo
-                    <select
-                      style={S.input}
-                      value={reposicionForm.insumoId}
-                      onChange={event => {
-                        const elegido = stock.find(item => String(item.insumoId) === event.target.value);
-                        setReposicionForm(current => ({
-                          insumoId: event.target.value,
-                          cantidad: current.cantidad || (elegido && esStockBajo(elegido) ? String(cantidadSugerida(elegido)) : ''),
-                        }));
-                      }}
-                      required
-                    >
-                      <option value="">Seleccionar insumo</option>
-                      {insumosBajoMinimo.length > 0 && (
-                        <optgroup label="⚠️ Bajo mínimo">
-                          {insumosBajoMinimo.map(item => (
-                            <option key={item.insumoId} value={item.insumoId}>
-                              {item.nombre} · Stock {item.cantidadActual} / mín. {item.cantidadMinima}
-                            </option>
-                          ))}
-                        </optgroup>
-                      )}
-                      <optgroup label="Resto del depósito">
-                        {stock.filter(item => !esStockBajo(item)).map(item => (
-                          <option key={item.insumoId} value={item.insumoId}>
-                            {item.nombre} · Stock actual: {item.cantidadActual}
-                          </option>
-                        ))}
-                      </optgroup>
-                    </select>
-                  </label>
-                  <label style={S.field}>
-                    Cantidad a ingresar
-                    <input
-                      style={S.input}
-                      type="number"
-                      min="1"
-                      step="1"
-                      value={reposicionForm.cantidad}
-                      onChange={event => setReposicionForm(current => ({ ...current, cantidad: event.target.value }))}
-                      required
-                    />
-                  </label>
-                </div>
-                <div style={S.modalActions}>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={guardando}
-                    onClick={() => {
-                      setIsReposicionModalOpen(false);
-                      setError('');
-                    }}
-                  >
-                    Cancelar
-                  </Button>
-                  <Button type="submit" disabled={guardando}>
-                    {guardando ? 'Registrando...' : 'Registrar ingreso'}
-                  </Button>
-                </div>
-              </form>
-            )}
-          </section>
-        </div>
-      )}
 
     </div>
   );

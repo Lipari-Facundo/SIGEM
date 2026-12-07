@@ -225,13 +225,29 @@ export default function EquiposMedicos() {
     }
   };
 
+  const abrirVinculo = () => {
+    const tipo = tipos[0];
+    setMapping({ tipo: tipo?.codigo || '', insumoId: tipo?.insumoId ? String(tipo.insumoId) : '' });
+    setModal('mapping');
+    setError('');
+  };
+
+  // Un solo botón "Mantenimiento" por fila: primero se elige preventivo o correctivo.
+  const [equipoMantenimiento, setEquipoMantenimiento] = useState(null);
+  const elegirMantenimiento = (item) => {
+    setEquipoMantenimiento(item);
+    setError('');
+    setModal('elegir-mantenimiento');
+  };
+
   const openAction = (action, equipoId = '') => {
     setForm({
       ...initialForm,
       action,
       equipoId: equipoId ? String(equipoId) : '',
       fechaRealizacion: hoyIso(),
-      bloqueado: action === 'RECEPCION' && Boolean(equipoId),
+      // Abierto desde la fila de un equipo: operación y equipo quedan fijos.
+      bloqueado: ['RECEPCION', 'PREVENTIVO', 'ENVIO'].includes(action) && Boolean(equipoId),
     });
     setError('');
     setModal('movimiento');
@@ -265,6 +281,9 @@ export default function EquiposMedicos() {
             <p>Inventario, asignaciones y mantenimiento de ECG, cardiodesfibriladores y respiradores.</p>
           </div>
           <div className="medical-header-actions">
+            <button type="button" className="medical-button medical-button--secondary" onClick={abrirVinculo}>
+              Vincular elemento de control
+            </button>
             <button type="button" className="medical-button medical-button--secondary" onClick={() => openAction('ASIGNACION')}>
               Registrar movimiento
             </button>
@@ -295,17 +314,6 @@ export default function EquiposMedicos() {
           <section className="medical-panel">
             <div className="medical-panel-heading">
               <div><h2>Inventario</h2><p>{equipos.length} equipos registrados</p></div>
-              <button type="button" className="medical-button medical-button--secondary" onClick={() => openAction('PREVENTIVO')}>
-                Registrar mantenimiento
-              </button>
-              <button type="button" className="medical-button medical-button--secondary" onClick={() => {
-                const tipo = tipos[0];
-                setMapping({ tipo: tipo?.codigo || '', insumoId: tipo?.insumoId ? String(tipo.insumoId) : '' });
-                setModal('mapping');
-                setError('');
-              }}>
-                Vincular elemento de control
-              </button>
             </div>
             <div className="medical-filters">
               <label>Tipo
@@ -355,7 +363,7 @@ export default function EquiposMedicos() {
                       <td>{item.proximoVencimiento || '—'}</td>
                       <td>
                         <div className="medical-row-actions">
-                          {!item.tipo && <button type="button" onClick={() => {
+                          {!item.tipo && <button type="button" className="medical-action" title="Asignar el tipo de equipo" onClick={() => {
                             setClasificacion({ equipoId: item.id, tipo: tipos[0]?.codigo || '', observaciones: '' });
                             setModal('clasificacion');
                             setError('');
@@ -363,23 +371,26 @@ export default function EquiposMedicos() {
                           {ESTADOS_EN_MANTENIMIENTO.includes(item.estado) && (
                             <button
                               type="button"
-                              className="medical-primary-link"
+                              className="medical-action medical-action--primary"
                               title="Registrar que el equipo volvió de reparación y está funcionando"
                               onClick={() => openAction('RECEPCION', item.id)}
-                            >Recibir de mantenimiento</button>
+                            ><span aria-hidden="true">↩</span> Recibir</button>
                           )}
                           {item.estado !== 'BAJA' && !ESTADOS_EN_MANTENIMIENTO.includes(item.estado) && (
-                            <button type="button" title="Enviar el equipo a reparación" onClick={() => openAction('ENVIO', item.id)}>Enviar a mant.</button>
+                            <button
+                              type="button"
+                              className="medical-action"
+                              title="Registrar mantenimiento preventivo o enviar a reparación"
+                              onClick={() => elegirMantenimiento(item)}
+                            ><span aria-hidden="true">🔧</span> Mantenimiento</button>
                           )}
                           {item.estado !== 'BAJA' && (
-                            <>
-                              <button type="button" title="Registrar mantenimiento preventivo" onClick={() => openAction('PREVENTIVO', item.id)}>Preventivo</button>
-                              <button
-                                type="button"
-                                className="medical-danger-link"
-                                onClick={() => { setEquipoBaja(item); setBaja({ motivo: '', observaciones: '' }); setModal('baja'); setError(''); }}
-                              >Baja</button>
-                            </>
+                            <button
+                              type="button"
+                              className="medical-action medical-action--danger"
+                              title="Dar de baja el equipo"
+                              onClick={() => { setEquipoBaja(item); setBaja({ motivo: '', observaciones: '' }); setModal('baja'); setError(''); }}
+                            ><span aria-hidden="true">⛔</span> Baja</button>
                           )}
                         </div>
                       </td>
@@ -446,7 +457,29 @@ export default function EquiposMedicos() {
         {loading && <div className="medical-loading">Cargando datos del módulo…</div>}
       </main>
 
-      {modal && (
+      {modal === 'elegir-mantenimiento' && equipoMantenimiento && (
+        <div className="medical-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setModal('')}>
+          <section className="medical-modal medical-modal--chico" role="dialog" aria-modal="true" aria-labelledby="medical-elegir-title">
+            <header><div><p className="medical-eyebrow">Mantenimiento</p><h2 id="medical-elegir-title">
+              {equipoMantenimiento.tipoNombre || 'Equipo'} · N° {equipoMantenimiento.numeroSerie}
+            </h2></div><button type="button" className="medical-close" onClick={() => setModal('')} aria-label="Cerrar">×</button></header>
+            <div className="medical-elegir">
+              <button type="button" onClick={() => openAction('PREVENTIVO', equipoMantenimiento.id)}>
+                <span aria-hidden="true">🗓</span>
+                <strong>Preventivo</strong>
+                <small>Control programado. El equipo sigue en uso.</small>
+              </button>
+              <button type="button" onClick={() => openAction('ENVIO', equipoMantenimiento.id)}>
+                <span aria-hidden="true">🛠</span>
+                <strong>Correctivo</strong>
+                <small>Falla o avería. Se envía a reparación.</small>
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {modal && modal !== 'elegir-mantenimiento' && (
         <div className="medical-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setModal('')}>
           <section className="medical-modal" role="dialog" aria-modal="true" aria-labelledby="medical-modal-title">
             <header><div><p className="medical-eyebrow">Gestión de activos</p><h2 id="medical-modal-title">
@@ -549,7 +582,7 @@ export default function EquiposMedicos() {
                   )}
                   {needsEquipment && form.bloqueado && (
                     <div className="medical-span-two medical-equipo-fijo">
-                      <span>Equipo que se recibe</span>
+                      <span>{form.action === 'RECEPCION' ? 'Equipo que se recibe' : form.action === 'ENVIO' ? 'Equipo que se envía a reparación' : 'Equipo'}</span>
                       {(() => {
                         const equipo = todosEquipos.find((item) => String(item.id) === form.equipoId);
                         return equipo
@@ -564,9 +597,6 @@ export default function EquiposMedicos() {
                         <option value="">Seleccionar equipo</option>{equipmentOptions.map((item) => <option key={item.id} value={item.id}>{item.tipoNombre} · {item.numeroSerie}</option>)}
                       </select>
                     </label>
-                  )}
-                  {['RETIRO', 'ENVIO'].includes(form.action) && (
-                    <label className="medical-span-two">Motivo<input required maxLength="500" value={form.motivo} onChange={(event) => setForm({ ...form, motivo: event.target.value })} /></label>
                   )}
                   {['PREVENTIVO', 'RECEPCION'].includes(form.action) && (
                     <label>{form.action === 'RECEPCION' ? 'Fecha de recepción' : 'Fecha de realización'}<input required type="date" max={hoyIso()} value={form.fechaRealizacion} onChange={(event) => setForm({ ...form, fechaRealizacion: event.target.value })} /></label>
