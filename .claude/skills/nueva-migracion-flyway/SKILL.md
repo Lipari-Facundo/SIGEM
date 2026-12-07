@@ -48,7 +48,8 @@ Ubicación: `backend/src/main/resources/db/migration/`. Referencia completa: `do
 4. **Entidad JPA** en `model/`: reflejar exactamente nombres de tabla/columna, tipos y nullability. Hibernate corre `validate` en prod: cualquier diferencia rompe el arranque.
 
 5. **Tests**: los tests usan H2 con `create-drop` (no ejecutan la migración), así que validan la entidad, no el SQL. Para validar el SQL:
-   - Opción local: `docker compose up -d db` en `backend/` (Postgres 17 en :5433), arrancar con `SIGEM_DB_*` apuntando ahí y ver que Flyway aplique y Hibernate valide.
+   - **Recomendado**: probarla sobre una copia de producción. `.\scripts\clone-supabase-to-local.ps1` (lo corre el usuario: pide la contraseña; o `-SkipDump` para reusar el último dump) y después `.\scripts\run-local-docker.ps1`: Flyway aplica solo la migración nueva sobre datos reales y Hibernate valida. Si falla, ajustar y repetir el clon.
+   - Alternativa sin datos: `.\scripts\run-local-docker.ps1` sobre la base local vacía/demo.
    - `FlywayPostgresIntegrationTest` corre solo con `SIGEM_FLYWAY_TEST_URL=jdbc:postgresql://...` (base desechable). Si agregás una versión y ese test cuenta migraciones, actualizar sus expectativas.
 
 6. **Actualizar** la tabla de migraciones de `docs/MIGRACIONES_AUTOMATICAS.md` si el cambio es relevante.

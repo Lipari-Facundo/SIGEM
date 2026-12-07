@@ -16,7 +16,8 @@ Monorepo con dos apps independientes. Todo el dominio (código, mensajes, commit
 | Tests backend (H2 en memoria, ~1 min) | `backend/` | `./mvnw.cmd -B test` |
 | Un test puntual | `backend/` | `./mvnw.cmd -B test -Dtest=NotificacionServiceTest` |
 | Compilar sin tests | `backend/` | `./mvnw.cmd -B -q compile` |
-| Correr backend contra Supabase | `backend/` | `.\scripts\run-supabase-local.ps1` (pide la contraseña) |
+| Correr backend contra Supabase (PRODUCCIÓN, evitar) | `backend/` | `.\scripts\run-supabase-local.ps1` (pide la contraseña) |
+| Clonar Supabase → `sigem_dev` local (solo lee Supabase; backend apagado) | `backend/` | `.\scripts\clone-supabase-to-local.ps1` (pide la contraseña; `-SkipDump` reusa el último dump) |
 | Correr backend contra Postgres local (Docker, base `sigem_dev`) | `backend/` | `.\scripts\run-local-docker.ps1` (1ª vez `-Seed`: crea `admin`/`admin123`) |
 | Cargar datos demo (backend local corriendo) | `backend/` | `.\scripts\seed-local-demo.ps1` (usuarios de cada rol con `Demo1234`, 6 móviles, equipos médicos) |
 | Instalar frontend | `frontend/` | `npm ci` |
