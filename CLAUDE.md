@@ -17,7 +17,7 @@ Monorepo con dos apps independientes. Todo el dominio (código, mensajes, commit
 | Un test puntual | `backend/` | `./mvnw.cmd -B test -Dtest=NotificacionServiceTest` |
 | Compilar sin tests | `backend/` | `./mvnw.cmd -B -q compile` |
 | Correr backend contra Supabase | `backend/` | `.\scripts\run-supabase-local.ps1` (pide la contraseña) |
-| Correr backend contra Postgres local | `backend/` | `docker compose up -d db` + variables `SIGEM_DB_*` + `./mvnw.cmd spring-boot:run` |
+| Correr backend contra Postgres local (Docker) | `backend/` | `.\scripts\run-local-docker.ps1` (1ª vez `-Seed`: crea `admin`/`admin123`) |
 | Instalar frontend | `frontend/` | `npm ci` |
 | Dev server (proxy `/api` → `:8081`) | `frontend/` | `npm run dev` |
 | Lint frontend | `frontend/` | `npm run lint` |
