@@ -178,6 +178,9 @@ public class SecurityConfig {
                     .hasAnyRole("DIR", "ADM")
                 .requestMatchers(HttpMethod.GET, "/api/incidentes/metricas-ugl")
                     .hasAnyRole("DIR", "ADM")
+                // ── Tablero gerencial (solo lectura) ──
+                .requestMatchers(HttpMethod.GET, "/api/tablero/**")
+                    .hasAnyRole("DIR", "ADM")
                 .requestMatchers(HttpMethod.PUT, "/api/incidentes/*/estado")
                     .hasRole("ENF")
                 .requestMatchers(HttpMethod.PUT, "/api/incidentes/*/rechazar")

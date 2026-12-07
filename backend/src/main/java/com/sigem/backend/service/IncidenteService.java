@@ -459,7 +459,10 @@ public class IncidenteService {
 
     private double calculateAveragePerDay(List<Map<String, Object>> overTime, java.time.LocalDateTime start, java.time.LocalDateTime end) {
         if (overTime.isEmpty()) return 0;
-        long daysCount = java.time.Duration.between(start, end).toDays() + 1;
+        // Sin rango (filtro limpio) se promedia sobre los días que tuvieron incidentes.
+        long daysCount = (start == null || end == null)
+                ? overTime.size()
+                : java.time.Duration.between(start, end).toDays() + 1;
         if (daysCount <= 0) daysCount = overTime.size();
         int total = overTime.stream().mapToInt(item -> ((Number) item.get("count")).intValue()).sum();
         return daysCount == 0 ? 0 : Math.round((total / (double) daysCount) * 100.0) / 100.0;

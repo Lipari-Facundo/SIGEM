@@ -50,3 +50,29 @@ export function formatearSoloFecha(valor, opciones) {
   const fecha = parseFechaServidor(valor);
   return fecha ? fecha.toLocaleDateString('es-AR', opciones) : '—';
 }
+
+const dosDigitos = (n) => String(n).padStart(2, '0');
+
+/** Fecha local "YYYY-MM-DD" (sin pasar por UTC como hace toISOString). */
+export function isoLocal(fecha) {
+  return `${fecha.getFullYear()}-${dosDigitos(fecha.getMonth() + 1)}-${dosDigitos(fecha.getDate())}`;
+}
+
+/** Día local ("YYYY-MM-DD") de una fecha del servidor; '' si no hay fecha. */
+export function diaLocalServidor(valor) {
+  const fecha = parseFechaServidor(valor);
+  return fecha ? isoLocal(fecha) : '';
+}
+
+/** "YYYY-MM-DD" de hace `dias` días (0 = hoy), en hora local. */
+export function haceDiasIso(dias) {
+  const fecha = new Date();
+  fecha.setDate(fecha.getDate() - dias);
+  return isoLocal(fecha);
+}
+
+/** true si el día está dentro del rango (límites vacíos = sin límite). */
+export function enRangoDias(dia, desde, hasta) {
+  if (!dia) return !desde && !hasta;
+  return (!desde || dia >= desde) && (!hasta || dia <= hasta);
+}

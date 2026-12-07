@@ -4,7 +4,9 @@ import autoTable from 'jspdf-autotable';
 import Sidebar from '../components/Sidebar';
 import Button from '../components/ui/Button';
 import { controlService } from '../services/api';
-import { fechaServidor } from '../utils/fechas';
+import { fechaServidor, formatearFechaHora } from '../utils/fechas';
+import { useAuth } from '../context/AuthContext';
+import { encabezadoInforme, pieInforme, nombreArchivo } from '../utils/pdf';
 
 const RESULTADO_FILTROS = [
   { value: 'TODOS', label: 'Todos' },
@@ -13,6 +15,7 @@ const RESULTADO_FILTROS = [
 ];
 
 export default function InformesControl() {
+  const { user } = useAuth();
   const [controles, setControles] = useState([]);
   const [filtroResultado, setFiltroResultado] = useState('TODOS');
   const [filtroMovil, setFiltroMovil] = useState('TODOS');
@@ -69,25 +72,16 @@ export default function InformesControl() {
     if (!detalle) return;
 
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-
-    doc.setFillColor(15, 42, 42);
-    doc.rect(0, 0, 210, 22, 'F');
-
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(16);
-    doc.setFont('helvetica', 'bold');
-    doc.text('SIGEM — Informe de Control de Móvil', 14, 10);
-
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    const fechaGeneracion = new Date().toLocaleString('es-AR', {
-      day: '2-digit', month: '2-digit', year: 'numeric',
-      hour: '2-digit', minute: '2-digit',
-    });
-    doc.text(`Generado: ${fechaGeneracion}`, 14, 17);
+    const inicioTabla = encabezadoInforme(doc, 'Informe de Control de Móvil', [
+      ['Móvil', `${detalle.movilNumeroInterno || '—'}${detalle.movilPatente ? ` (${detalle.movilPatente})` : ''}`],
+      ['Fecha del control', formatearFechaHora(detalle.fecha)],
+      ['Enfermero', detalle.enfermeroNombre || '—'],
+      ['Resultado', detalle.resultado || '—'],
+    ]);
 
     autoTable(doc, {
-      startY: 28,
+      startY: inicioTabla,
+      margin: { left: 14, right: 14, bottom: 20 },
       head: [['Insumo', 'Tipo', 'Recomendado', 'Sistema', 'Contado', 'Estado', 'N° serie', 'Test', 'Observación']],
       body: (detalle.items || []).map((item) => [
         item.insumoNombre,
@@ -117,7 +111,6 @@ export default function InformesControl() {
         textColor: [40, 40, 40],
       },
       alternateRowStyles: { fillColor: [240, 247, 247] },
-      margin: { left: 14, right: 14 },
       styles: { overflow: 'linebreak', cellPadding: 2 },
       didParseCell: (data) => {
         const fila = detalle.items[data.row.index];
@@ -129,24 +122,21 @@ export default function InformesControl() {
       },
     });
 
-    const totalPaginas = doc.getNumberOfPages();
-    for (let i = 1; i <= totalPaginas; i++) {
-      doc.setPage(i);
-      doc.setFontSize(8);
-      doc.setTextColor(140);
-      doc.text(
-        `Página ${i} de ${totalPaginas} — SIGEM`,
-        105,
-        205,
-        { align: 'center' }
-      );
-    }
-
     doc.setFontSize(9);
     doc.setTextColor(60);
-    doc.text(`Resumen: faltantes ${detalle.totalFaltantes} | equipos con novedad ${detalle.totalEquiposConNovedad} | discrepancias ${detalle.totalDiscrepanciasSistema}`, 14, doc.lastAutoTable.finalY + 10);
+    // El resumen va debajo de la tabla; si no entra antes del pie, pasa a una página nueva.
+    let yResumen = doc.lastAutoTable.finalY + 10;
+    if (yResumen > doc.internal.pageSize.getHeight() - 24) {
+      doc.addPage();
+      yResumen = 20;
+    }
+    doc.text(`Resumen: faltantes ${detalle.totalFaltantes} | equipos con novedad ${detalle.totalEquiposConNovedad} | discrepancias ${detalle.totalDiscrepanciasSistema}`, 14, yResumen);
+    if (detalle.observaciones) {
+      doc.text(doc.splitTextToSize(`Observaciones: ${detalle.observaciones}`, 182), 14, yResumen + 6);
+    }
 
-    doc.save(`SIGEM_Informe_Control_${detalle.movilNumeroInterno}_${new Date().toISOString().split('T')[0]}.pdf`);
+    pieInforme(doc, user ? `${user.nombre || ''} ${user.apellido || ''}`.trim() || user.username : '');
+    doc.save(nombreArchivo(`Informe_Control_${detalle.movilNumeroInterno}`));
   };
 
   return (

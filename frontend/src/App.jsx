@@ -8,8 +8,7 @@ import Moviles    from './pages/Moviles';
 import Guardias   from './pages/Guardias';
 import Incidentes from './pages/Incidentes';
 import Perfil     from './pages/Perfil';
-import DirectorDashboard from './pages/DirectorDashboard';
-import MetricasUGL from './pages/MetricasUGL';
+import TableroGerencial from './pages/TableroGerencial';
 import InventarioMovil from './pages/InventarioMovil';
 import ControlMovil from './pages/ControlMovil';
 import InformesControl from './pages/InformesControl';
@@ -44,8 +43,10 @@ export default function App() {
           <Route path="/asignacion-equipos" element={<PrivateRoute roles={['JEF','ADM']}><Navigate to="/equipos-medicos" replace /></PrivateRoute>} />
           <Route path="/incidentes" element={<PrivateRoute roles={['ENF', 'DES']}><Incidentes /></PrivateRoute>} />
           <Route path="/perfil"     element={<PrivateRoute><Perfil /></PrivateRoute>} />
-          <Route path="/director-dashboard" element={<PrivateRoute roles={['DIR', 'ADM']}><DirectorDashboard /></PrivateRoute>} />
-          <Route path="/metricas-ugl" element={<PrivateRoute roles={['DIR', 'ADM']}><MetricasUGL /></PrivateRoute>} />
+          <Route path="/tablero" element={<PrivateRoute roles={['DIR', 'ADM']}><TableroGerencial /></PrivateRoute>} />
+          {/* Rutas anteriores: Panel de dirección y Métricas UGL se unificaron en el Tablero gerencial */}
+          <Route path="/director-dashboard" element={<Navigate to="/tablero" replace />} />
+          <Route path="/metricas-ugl" element={<Navigate to="/tablero" replace />} />
           <Route path="*"           element={<Navigate to="/login" replace />} />
           </Routes>
         </ControlMovilEstadoProvider>

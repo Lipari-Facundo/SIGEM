@@ -110,4 +110,16 @@ class PermisosPorRolTest {
         prohibido(patch("/api/inventario/reposicion/1/archivar"));
         prohibido(get("/api/inventario/reposicion/historial"));
     }
+
+    @Test
+    @WithMockUser(roles = "DIR")
+    void elDirectorVeElResumenDelTablero() throws Exception {
+        permitido(get("/api/tablero/resumen"));
+    }
+
+    @Test
+    @WithMockUser(roles = "DES")
+    void elDespachadorNoVeElTableroGerencial() throws Exception {
+        prohibido(get("/api/tablero/resumen"));
+    }
 }

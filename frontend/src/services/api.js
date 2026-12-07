@@ -52,6 +52,10 @@ api.interceptors.response.use(
   }
 );
 
+export const tableroService = {
+  resumen: (params) => api.get('/tablero/resumen', { params }),
+};
+
 export const authService = {
   login: (credentials) => api.post('/auth/login', credentials),
   cambiarPassword: (data) => api.post('/auth/cambiar-password', data),
