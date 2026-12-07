@@ -17,7 +17,8 @@ Monorepo con dos apps independientes. Todo el dominio (código, mensajes, commit
 | Un test puntual | `backend/` | `./mvnw.cmd -B test -Dtest=NotificacionServiceTest` |
 | Compilar sin tests | `backend/` | `./mvnw.cmd -B -q compile` |
 | Correr backend contra Supabase | `backend/` | `.\scripts\run-supabase-local.ps1` (pide la contraseña) |
-| Correr backend contra Postgres local (Docker) | `backend/` | `.\scripts\run-local-docker.ps1` (1ª vez `-Seed`: crea `admin`/`admin123`) |
+| Correr backend contra Postgres local (Docker, base `sigem_dev`) | `backend/` | `.\scripts\run-local-docker.ps1` (1ª vez `-Seed`: crea `admin`/`admin123`) |
+| Cargar datos demo (backend local corriendo) | `backend/` | `.\scripts\seed-local-demo.ps1` (usuarios de cada rol con `Demo1234`, 6 móviles, equipos médicos) |
 | Instalar frontend | `frontend/` | `npm ci` |
 | Dev server (proxy `/api` → `:8081`) | `frontend/` | `npm run dev` |
 | Lint frontend | `frontend/` | `npm run lint` |
@@ -57,7 +58,7 @@ Línea base (2026-12-07): 71 tests backend, 66 pasan y 5 se saltean (`FlywayPost
 
 - Editar una migración ya existente en `db/migration` (rompe el checksum en Supabase) ni tocar `flyway_schema_history` a mano.
 - Habilitar `ddl-auto=update`, `baseline-on-migrate`, `flyway clean`/`repair` ni ejecutar `schema.sql` (es heredado, no es fuente de verdad).
-- Apuntar tests o el perfil `bootstrap` a Supabase o a una base compartida.
+- Apuntar tests, el perfil `bootstrap` o los scripts de seed a Supabase (es la base de PRODUCCIÓN) o a una base compartida. Para probar, usar el Postgres local en Docker.
 - Commitear secretos. `backend/src/main/resources/application-local.properties` **está trackeado y tiene credenciales locales**: no leerlo, no copiar su contenido, no agregar más.
 - Hacer push, deploy o cambios en Render/Netlify/Supabase sin pedido explícito.
 - Tocar `local_test.java` / `remoto_test.java` (raíz, UTF-16, no forman parte del build).

@@ -25,7 +25,7 @@ if (-not $env:POSTGRES_PASSWORD) {
     }
     $env:POSTGRES_PASSWORD = (Get-Content -Raw $secretFile).Trim()
 }
-if (-not $env:POSTGRES_DB) { $env:POSTGRES_DB = "sigem_local" }
+if (-not $env:POSTGRES_DB) { $env:POSTGRES_DB = "sigem_dev" }
 if (-not $env:POSTGRES_PORT) { $env:POSTGRES_PORT = "5433" }
 
 docker compose up -d db
