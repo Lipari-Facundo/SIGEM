@@ -191,6 +191,7 @@ export const guardiaService = {
   listar:    ()       => api.get('/guardias/mias'),
   iniciar:   (data)   => api.post('/guardias', data),
   finalizar: (id)     => api.put(`/guardias/${id}/finalizar`),
+  turnos:    ()       => api.get('/guardias/turnos'),
 };
 
 export const notificacionService = {

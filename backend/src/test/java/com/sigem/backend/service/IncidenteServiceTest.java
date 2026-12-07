@@ -104,4 +104,31 @@ class IncidenteServiceTest {
         assertThrows(IllegalArgumentException.class,
                 () -> serviceCon(repo).actualizarEstado(40L, enfermero(), "VOLANDO"));
     }
+
+    @Test
+    void alIniciarGuardiaElEnfermeroNoVeIncidentesActivosDeGuardiasAnteriores() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        GuardiaRepository guardias = mock(GuardiaRepository.class);
+        IncidenteService service = new IncidenteService(repo, guardias, mock(NotificacionService.class),
+                mock(IncidenteHistorialAsignacionRepository.class));
+        java.time.LocalDateTime inicio = java.time.LocalDateTime.of(2026, 12, 7, 10, 0);
+        com.sigem.backend.model.Guardia guardia = new com.sigem.backend.model.Guardia();
+        guardia.setFechaInicio(inicio);
+        when(guardias.findByEnfermeroUsernameAndEstado("enfermero-1", com.sigem.backend.model.GuardiaEstado.ACTIVA))
+                .thenReturn(Optional.of(guardia));
+
+        Incidente viejoActivo = new Incidente();
+        viejoActivo.setEstado(EstadoIncidente.EN_PROCESO);
+        viejoActivo.setFechaAsignacion(inicio.minusDays(40));
+        Incidente viejoCerrado = new Incidente();
+        viejoCerrado.setEstado(EstadoIncidente.FINALIZADO);
+        viejoCerrado.setFechaAsignacion(inicio.minusDays(40));
+        Incidente nuevo = new Incidente();
+        nuevo.setEstado(EstadoIncidente.PENDIENTE);
+        nuevo.setFechaAsignacion(inicio.plusMinutes(30));
+        when(repo.findByAsignadoAUsernameOrderByFechaAsignacionDesc("enfermero-1"))
+                .thenReturn(java.util.List.of(nuevo, viejoActivo, viejoCerrado));
+
+        assertEquals(java.util.List.of(nuevo, viejoCerrado), service.listarAsignados(enfermero()));
+    }
 }

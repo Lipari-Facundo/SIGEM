@@ -20,6 +20,8 @@ public interface IncidenteRepository extends JpaRepository<Incidente, Long> {
 
     boolean existsByAsignadoAIdAndEstadoIn(Long enfermeroId, List<EstadoIncidente> estados);
 
+    List<Incidente> findByAsignadoAIdAndEstadoIn(Long enfermeroId, List<EstadoIncidente> estados);
+
     Optional<Incidente> findFirstByAsignadoAIdAndEstadoInOrderByFechaAsignacionDesc(
             Long enfermeroId, List<EstadoIncidente> estados);
 

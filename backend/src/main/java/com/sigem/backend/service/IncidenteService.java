@@ -42,9 +42,19 @@ public class IncidenteService {
         this.historialRepository = historialRepository;
     }
 
+    /**
+     * Incidentes del enfermero: los activos solo si se asignaron durante su guardia actual
+     * (al iniciar una guardia no arrastra activos de guardias anteriores) y todo su historial cerrado.
+     */
     public List<Incidente> listarAsignados(Usuario usuario) {
+        Guardia guardiaActiva = guardiaRepository
+                .findByEnfermeroUsernameAndEstado(usuario.getUsername(), GuardiaEstado.ACTIVA)
+                .orElse(null);
         return incidenteRepository
-                .findByAsignadoAUsernameOrderByFechaAsignacionDesc(usuario.getUsername());
+                .findByAsignadoAUsernameOrderByFechaAsignacionDesc(usuario.getUsername()).stream()
+                .filter(i -> !ESTADOS_QUE_OCUPAN.contains(i.getEstado())
+                        || (guardiaActiva != null && GuardiaService.asignadoDuranteLaGuardia(i, guardiaActiva)))
+                .toList();
     }
 
     @Transactional
@@ -53,10 +63,10 @@ public class IncidenteService {
 
         Guardia guardia = guardiaRepository
                 .findByIdAndEstadoAndTipoGuardia(dto.getGuardiaId(), GuardiaEstado.ACTIVA, TipoGuardia.MOVIL)
-                .orElseThrow(() -> new RuntimeException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                     "Guardia móvil activa no encontrada para el id proporcionado"));
-
-        validarEnfermeroDisponible(guardia.getEnfermero());
+        validarTurnoVigente(guardia);
+        validarEnfermeroDisponible(guardia);
 
         Incidente incidente = new Incidente();
         incidente.setTitulo(dto.getTitulo() != null && !dto.getTitulo().isBlank()
@@ -94,7 +104,7 @@ public class IncidenteService {
             return guardiaRepository.findByEstadoAndTipoGuardiaOrderByFechaInicioDesc(
                             GuardiaEstado.ACTIVA, TipoGuardia.MOVIL)
             .stream()
-            .filter(guardia -> estaDisponible(guardia.getEnfermero()))
+            .filter(guardia -> turnoVigente(guardia) && estaDisponible(guardia))
             .toList();
     }
 
@@ -180,7 +190,8 @@ public class IncidenteService {
         Usuario enfermeroAnterior = incidente.getAsignadoA();
         if (enfermeroAnterior == null
                 || !enfermeroAnterior.getId().equals(nuevaGuardia.getEnfermero().getId())) {
-            validarEnfermeroDisponible(nuevaGuardia.getEnfermero());
+            validarTurnoVigente(nuevaGuardia);
+            validarEnfermeroDisponible(nuevaGuardia);
         }
         if (enfermeroAnterior != null) {
             guardarHistorial(incidente, enfermeroAnterior, incidente.getMovil(),
@@ -265,21 +276,40 @@ public class IncidenteService {
         historialRepository.save(historial);
         }
 
-    private void validarEnfermeroDisponible(Usuario enfermero) {
-        incidenteRepository
-                .findFirstByAsignadoAIdAndEstadoInOrderByFechaAsignacionDesc(
-                        enfermero.getId(), ESTADOS_QUE_OCUPAN)
-                .ifPresent(incidente -> {
-                    String nombre = enfermero.getNombre() + " " + enfermero.getApellido();
-                    throw new RuntimeException("No se puede asignar: " + nombre
-                            + " ya tiene el incidente #" + incidente.getNumeroIncidente()
-                            + " activo y no puede atender dos casos a la vez.");
-                });
+    private void validarEnfermeroDisponible(Guardia guardia) {
+        Usuario enfermero = guardia.getEnfermero();
+        activosDeLaGuardia(guardia).stream().findFirst().ifPresent(incidente -> {
+            String nombre = enfermero.getNombre() + " " + enfermero.getApellido();
+            throw new ResourceConflictException("No se puede asignar: " + nombre
+                    + " ya tiene el incidente #" + incidente.getNumeroIncidente()
+                    + " activo y no puede atender dos casos a la vez.");
+        });
     }
 
-    private boolean estaDisponible(Usuario enfermero) {
-        return !incidenteRepository.existsByAsignadoAIdAndEstadoIn(
-                enfermero.getId(), ESTADOS_QUE_OCUPAN);
+    private void validarTurnoVigente(Guardia guardia) {
+        if (!turnoVigente(guardia)) {
+            throw new ResourceConflictException(
+                    "El turno de esa guardia ya terminó: no se le pueden asignar incidentes nuevos.");
+        }
+    }
+
+    /** La guardia no venció: no excedió el turno y su fin programado todavía no llegó. */
+    private boolean turnoVigente(Guardia guardia) {
+        return !guardia.isTurnoExcedido()
+                && (guardia.getFechaFinProgramada() == null
+                    || guardia.getFechaFinProgramada().isAfter(LocalDateTime.now()));
+    }
+
+    private boolean estaDisponible(Guardia guardia) {
+        return activosDeLaGuardia(guardia).isEmpty();
+    }
+
+    private List<Incidente> activosDeLaGuardia(Guardia guardia) {
+        Usuario enfermero = guardia.getEnfermero();
+        if (enfermero == null || enfermero.getId() == null) return List.of();
+        return incidenteRepository.findByAsignadoAIdAndEstadoIn(enfermero.getId(), ESTADOS_QUE_OCUPAN).stream()
+                .filter(i -> GuardiaService.asignadoDuranteLaGuardia(i, guardia))
+                .toList();
     }
 
     public List<Incidente> listarTodos() {

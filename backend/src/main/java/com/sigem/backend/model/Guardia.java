@@ -38,6 +38,25 @@ public class Guardia {
     @Column(nullable = false)
     private GuardiaEstado estado;
 
+    /** Fin del turno según el catálogo (UTC, igual que fechaInicio). */
+    @Column(name = "fecha_fin_programada")
+    private LocalDateTime fechaFinProgramada;
+
+    /** El turno venció con incidentes activos: la guardia sigue hasta resolverlos. */
+    @Column(name = "turno_excedido", nullable = false)
+    private boolean turnoExcedido = false;
+
+    /** La cerró el sistema al terminar el turno (no el enfermero). */
+    @Column(name = "cierre_automatico", nullable = false)
+    private boolean cierreAutomatico = false;
+
+    public LocalDateTime getFechaFinProgramada() { return fechaFinProgramada; }
+    public void setFechaFinProgramada(LocalDateTime fechaFinProgramada) { this.fechaFinProgramada = fechaFinProgramada; }
+    public boolean isTurnoExcedido() { return turnoExcedido; }
+    public void setTurnoExcedido(boolean turnoExcedido) { this.turnoExcedido = turnoExcedido; }
+    public boolean isCierreAutomatico() { return cierreAutomatico; }
+    public void setCierreAutomatico(boolean cierreAutomatico) { this.cierreAutomatico = cierreAutomatico; }
+
     public Long getId() {
         return id;
     }

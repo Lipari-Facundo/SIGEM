@@ -11,6 +11,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/guardias")
@@ -26,6 +27,13 @@ public class GuardiaController {
     @PreAuthorize("hasAnyRole('ENF', 'JEF')")
     public ResponseEntity<List<Guardia>> misGuardias(@AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.ok(guardiaService.listarDeUsuario(usuario));
+    }
+
+    // Catálogo de turnos con disponibilidad según la hora del servidor (validación de reloj)
+    @GetMapping("/turnos")
+    @PreAuthorize("hasAnyRole('ENF', 'JEF')")
+    public ResponseEntity<Map<String, Object>> turnos() {
+        return ResponseEntity.ok(guardiaService.turnosDisponibles());
     }
 
     @PostMapping

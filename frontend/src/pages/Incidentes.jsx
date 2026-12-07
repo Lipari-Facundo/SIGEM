@@ -63,6 +63,7 @@ export default function Incidentes() {
   const [guardiaReasignacion, setGuardiaReasignacion] = useState('');
   const [incidenteCancelar, setIncidenteCancelar] = useState(null);
   const [motivoCancelacion, setMotivoCancelacion] = useState('');
+  const [filtros, setFiltros] = useState(FILTROS_VACIOS);
 
   useEffect(() => { cargarDatos(); }, [user]);
 
@@ -70,18 +71,20 @@ export default function Incidentes() {
 
   const cargarDatos = async () => {
     if (user?.rol === 'DES') {
-      try {
-        const [gRes, sRes] = await Promise.all([
-          incidenteService.listarGuardias(),
-          incidenteService.listarSeguimiento(),
-        ]);
-        setGuardias(gRes.data);
-        setIncidentes(sRes.data);
-        const pendientesRes = await incidenteService.pendientesReasignacion();
-        setPendientesReasignacion(pendientesRes.data);
-      } catch {
-        mostrarError('No se pudieron cargar los datos. Intentá de nuevo.');
-      }
+      // Cada bloque se carga por separado: si uno falla, el resto de la pantalla sigue funcionando.
+      const [gRes, sRes, pRes] = await Promise.allSettled([
+        incidenteService.listarGuardias(),
+        incidenteService.listarSeguimiento(),
+        incidenteService.pendientesReasignacion(),
+      ]);
+      const fallas = [];
+      if (gRes.status === 'fulfilled') setGuardias(Array.isArray(gRes.value.data) ? gRes.value.data : []);
+      else fallas.push('las guardias disponibles');
+      if (sRes.status === 'fulfilled') setIncidentes(Array.isArray(sRes.value.data) ? sRes.value.data : []);
+      else fallas.push('el seguimiento de incidentes');
+      if (pRes.status === 'fulfilled') setPendientesReasignacion(Array.isArray(pRes.value.data) ? pRes.value.data : []);
+      else fallas.push('los pendientes de reasignación');
+      if (fallas.length) mostrarError(`No se pudieron cargar ${fallas.join(', ')}. Intentá de nuevo.`);
       return;
     }
 
@@ -91,8 +94,8 @@ export default function Incidentes() {
         incidenteService.listarAsignados(),
         incidenteService.atencionesDel(),
       ]);
-      setIncidentes(asigRes.data);
-      setAtencionesDia(diaRes.data);
+      setIncidentes(Array.isArray(asigRes.data) ? asigRes.data : []);
+      setAtencionesDia(Array.isArray(diaRes.data) ? diaRes.data : []);
     } catch {
       mostrarError('No se pudieron cargar los incidentes.');
     }
@@ -382,7 +385,8 @@ export default function Incidentes() {
                   ))}
                 </section>
               )}
-              <TableSeguimiento incidentes={incidentes} onReasignar={abrirReasignacion} onCancelar={abrirCancelacion} />
+              <FiltrosSeguimiento incidentes={incidentes} filtros={filtros} onChange={setFiltros} />
+              <TableSeguimiento incidentes={filtrarSeguimiento(incidentes, filtros)} onReasignar={abrirReasignacion} onCancelar={abrirCancelacion} />
             </section>
           </>
         )}
@@ -643,9 +647,65 @@ function DataRow({ icon, label, value }) {
 
 // ─── Sub-componente: tabla de seguimiento (DES) ───────────────────────────────
 
+const FILTROS_VACIOS = { prioridad: '', asignado: '', movil: '' };
+
+function filtrarSeguimiento(incidentes, filtros) {
+  return incidentes.filter(inc =>
+    (!filtros.prioridad || inc.prioridad === filtros.prioridad)
+    && (!filtros.asignado || String(inc.asignadoA?.id ?? '') === filtros.asignado)
+    && (!filtros.movil || String(inc.movil?.id ?? '') === filtros.movil));
+}
+
+function opcionesUnicas(incidentes, obtener) {
+  const mapa = new Map();
+  incidentes.forEach(inc => {
+    const opcion = obtener(inc);
+    if (opcion && !mapa.has(opcion.value)) mapa.set(opcion.value, opcion);
+  });
+  return [...mapa.values()].sort((a, b) => a.label.localeCompare(b.label, 'es'));
+}
+
+function FiltrosSeguimiento({ incidentes, filtros, onChange }) {
+  const asignados = opcionesUnicas(incidentes, inc => inc.asignadoA && {
+    value: String(inc.asignadoA.id), label: `${inc.asignadoA.nombre} ${inc.asignadoA.apellido}`,
+  });
+  const moviles = opcionesUnicas(incidentes, inc => inc.movil && {
+    value: String(inc.movil.id), label: `${inc.movil.patente} (${inc.movil.numeroInterno})`,
+  });
+  const activos = Object.values(filtros).some(Boolean);
+  const cambiar = (campo) => (e) => onChange({ ...filtros, [campo]: e.target.value });
+  return (
+    <div style={S.filtrosBar} role="search" aria-label="Filtros de seguimiento">
+      <label style={S.filtroCampo}>Prioridad
+        <select style={S.filtroSelect} value={filtros.prioridad} onChange={cambiar('prioridad')}>
+          <option value="">Todas</option>
+          <option value="ALTA">Alta</option>
+          <option value="MEDIA">Media</option>
+          <option value="BAJA">Baja</option>
+        </select>
+      </label>
+      <label style={S.filtroCampo}>Asignado a
+        <select style={S.filtroSelect} value={filtros.asignado} onChange={cambiar('asignado')}>
+          <option value="">Todos</option>
+          {asignados.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      </label>
+      <label style={S.filtroCampo}>Móvil
+        <select style={S.filtroSelect} value={filtros.movil} onChange={cambiar('movil')}>
+          <option value="">Todos</option>
+          {moviles.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      </label>
+      <button type="button" style={S.filtroLimpiar} onClick={() => onChange(FILTROS_VACIOS)} disabled={!activos}>
+        Limpiar filtros
+      </button>
+    </div>
+  );
+}
+
 function TableSeguimiento({ incidentes, onReasignar, onCancelar }) {
   if (incidentes.length === 0) {
-    return <p style={S.emptyText}>No hay incidentes registrados todavía.</p>;
+    return <p style={S.emptyText}>No hay incidentes que coincidan con los filtros.</p>;
   }
   return (
     <div style={{ overflowX: 'auto' }}>
@@ -759,6 +819,10 @@ function Field({ label, children }) {
 // ─── Estilos principales ──────────────────────────────────────────────────────
 
 const S = {
+  filtrosBar:   { display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: "12px", marginBottom: "14px" },
+  filtroCampo:  { display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px", fontWeight: "600", color: "#3A4A4C" },
+  filtroSelect: { minWidth: "160px", border: "1.5px solid #D6E4E3", borderRadius: "8px", padding: "7px 10px", fontSize: "13px", background: "#fff" },
+  filtroLimpiar:{ background: "#F0F7F6", color: "#0F5C68", border: "1px solid #D6E4E3", borderRadius: "8px", padding: "8px 12px", cursor: "pointer", fontSize: "12px" },
   page:       { display: 'flex', minHeight: '100vh', fontFamily: "'Segoe UI', sans-serif" },
   main:       { flex: 1, background: '#F3F8F9', padding: '20px' },
   header:     { marginBottom: '16px' },

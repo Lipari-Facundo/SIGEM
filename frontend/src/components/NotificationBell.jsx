@@ -14,6 +14,12 @@ function tiempoRelativo(fecha) {
 }
 
 function contenidoNotificacion(notificacion, rol) {
+  if (notificacion.tipo === 'GUARDIA_CERRADA_AUTOMATICAMENTE' || notificacion.tipo === 'GUARDIA_TURNO_EXCEDIDO') {
+    return { icono: '⏰', mensaje: notificacion.mensaje };
+  }
+  if (notificacion.tipo === 'ALERTA_SISTEMA') {
+    return { icono: 'ℹ️', mensaje: notificacion.mensaje };
+  }
   if (notificacion.tipo === 'SOLICITUD_REPOSICION_NUEVA') {
     return { icono: '📋', mensaje: notificacion.mensaje };
   }
@@ -30,6 +36,15 @@ function contenidoNotificacion(notificacion, rol) {
 }
 
 function tituloAlerta(notificacion, rol) {
+  if (notificacion.tipo === 'GUARDIA_CERRADA_AUTOMATICAMENTE') {
+    return '⏰ GUARDIA CERRADA: TERMINÓ EL TURNO';
+  }
+  if (notificacion.tipo === 'GUARDIA_TURNO_EXCEDIDO') {
+    return '⏰ TU TURNO TERMINÓ';
+  }
+  if (notificacion.tipo === 'ALERTA_SISTEMA') {
+    return 'ℹ️ AVISO DEL SISTEMA';
+  }
   if (notificacion.tipo === 'SOLICITUD_REPOSICION_NUEVA') {
     return '📋 NUEVA SOLICITUD DE REPOSICIÓN';
   }
@@ -75,6 +90,10 @@ export default function NotificationBell({ controlPendiente }) {
         navigate('/inventario', { state: { solicitudId: notificacion.solicitudId } });
       } else if (notificacion.tipo === 'SOLICITUD_REPOSICION_NUEVA') {
         navigate('/solicitudes-reposicion');
+      } else if (notificacion.tipo?.startsWith('GUARDIA_')) {
+        navigate('/guardias');
+      } else if (notificacion.tipo === 'ALERTA_SISTEMA') {
+        // Aviso informativo: no lleva a ninguna pantalla.
       } else {
         navigate('/incidentes');
       }
