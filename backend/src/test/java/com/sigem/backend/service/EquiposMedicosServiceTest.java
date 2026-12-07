@@ -381,6 +381,29 @@ class EquiposMedicosServiceTest {
         return new EquipoMovimientoDTO(equipo.getId(), movil.getId(), enfermero.getId(), motivo, null);
     }
 
+    @Test
+    void recibirDeMantenimientoSinResponsableRegistraAlCoordinadorQueRecibe() {
+        EquipoMedico equipo = registrar("ECG-030");
+        service.enviarAMantenimiento(actor, new EquipoMovimientoDTO(
+                equipo.getId(), null, enfermero.getId(), "AVERÍA", "Envío al centro"));
+
+        service.recibirDeMantenimiento(actor,
+                new EquipoMantenimientoDTO(equipo.getId(), LocalDate.now(), null, "Vuelve reparado"));
+
+        assertEquals(EstadoEquipoMedico.FUNCIONANDO, equipoRepository.findById(equipo.getId()).orElseThrow().getEstado());
+        MantenimientoEquipo correctivo = mantenimientoRepository.findByEquipoIdOrderByFechaRealizacionDescIdDesc(equipo.getId())
+                .stream().filter(item -> item.getTipo() == TipoMantenimientoEquipo.CORRECTIVO).findFirst().orElseThrow();
+        assertEquals(actor.getId(), correctivo.getResponsable().getId());
+    }
+
+    @Test
+    void elMantenimientoPreventivoSigueExigiendoResponsable() {
+        EquipoMedico equipo = registrar("ECG-031");
+
+        assertThrows(IllegalArgumentException.class, () -> service.registrarMantenimientoPreventivo(actor,
+                new EquipoMantenimientoDTO(equipo.getId(), LocalDate.now(), null, "Sin responsable")));
+    }
+
     private EquipoMantenimientoDTO mantenimiento(EquipoMedico equipo, LocalDate fecha) {
         return new EquipoMantenimientoDTO(equipo.getId(), fecha, enfermero.getId(), "Servicio registrado");
     }

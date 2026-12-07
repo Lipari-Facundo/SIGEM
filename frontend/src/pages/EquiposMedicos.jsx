@@ -5,6 +5,7 @@ import './EquiposMedicos.css';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
 import { comoLista } from '../utils/listas';
 import { fechaServidor } from '../utils/fechas';
+import { hoyIso } from '../utils/validaciones';
 
 const TABS = [
   { id: 'inventario', label: 'Inventario' },
@@ -38,9 +39,11 @@ const initialForm = {
   equipoEntranteId: '',
   movilId: '',
   responsableId: '',
-  fechaRealizacion: new Date().toISOString().slice(0, 10),
+  fechaRealizacion: hoyIso(),
   motivo: '',
   observaciones: '',
+  // true cuando el modal se abre desde la fila de un equipo: operación y equipo quedan fijos
+  bloqueado: false,
 };
 
 const getError = (error) => error.response?.data?.message || error.message || 'No se pudo completar la operación.';
@@ -201,7 +204,8 @@ export default function EquiposMedicos() {
             await equipoMedicoService.recibirCorrectivo({
               equipoId: Number(form.equipoId),
               fechaRealizacion: form.fechaRealizacion,
-              responsableId: Number(form.responsableId),
+              // Opcional al recibir: si no se elige, queda registrado el coordinador que recibe.
+              responsableId: form.responsableId ? Number(form.responsableId) : null,
               observaciones: form.observaciones.trim() || null,
             });
             break;
@@ -222,7 +226,13 @@ export default function EquiposMedicos() {
   };
 
   const openAction = (action, equipoId = '') => {
-    setForm({ ...initialForm, action, equipoId: equipoId ? String(equipoId) : '' });
+    setForm({
+      ...initialForm,
+      action,
+      equipoId: equipoId ? String(equipoId) : '',
+      fechaRealizacion: hoyIso(),
+      bloqueado: action === 'RECEPCION' && Boolean(equipoId),
+    });
     setError('');
     setModal('movimiento');
   };
@@ -500,7 +510,7 @@ export default function EquiposMedicos() {
               {modal === 'movimiento' && (
                 <div className="medical-form-grid">
                   <label className="medical-span-two">Operación
-                    <select value={form.action} onChange={(event) => setForm({ ...initialForm, action: event.target.value })}>
+                    <select value={form.action} disabled={form.bloqueado} onChange={(event) => setForm({ ...initialForm, action: event.target.value })}>
                       {MOVEMENT_ACTIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
                     </select>
                   </label>
@@ -537,7 +547,18 @@ export default function EquiposMedicos() {
                       </label>
                     </>
                   )}
-                  {needsEquipment && (
+                  {needsEquipment && form.bloqueado && (
+                    <div className="medical-span-two medical-equipo-fijo">
+                      <span>Equipo que se recibe</span>
+                      {(() => {
+                        const equipo = todosEquipos.find((item) => String(item.id) === form.equipoId);
+                        return equipo
+                          ? <strong>{equipo.tipoNombre} · N° de serie {equipo.numeroSerie}{equipo.marca ? ` · ${equipo.marca}` : ''}{equipo.modelo ? ` ${equipo.modelo}` : ''}</strong>
+                          : <strong>Equipo #{form.equipoId}</strong>;
+                      })()}
+                    </div>
+                  )}
+                  {needsEquipment && !form.bloqueado && (
                     <label>{form.action === 'RECEPCION' ? 'Equipo en reparación' : 'Equipo'}
                       <select required value={form.equipoId} onChange={(event) => setForm({ ...form, equipoId: event.target.value })}>
                         <option value="">Seleccionar equipo</option>{equipmentOptions.map((item) => <option key={item.id} value={item.id}>{item.tipoNombre} · {item.numeroSerie}</option>)}
@@ -548,13 +569,13 @@ export default function EquiposMedicos() {
                     <label className="medical-span-two">Motivo<input required maxLength="500" value={form.motivo} onChange={(event) => setForm({ ...form, motivo: event.target.value })} /></label>
                   )}
                   {['PREVENTIVO', 'RECEPCION'].includes(form.action) && (
-                    <label>Fecha de realización<input required type="date" max={new Date().toISOString().slice(0, 10)} value={form.fechaRealizacion} onChange={(event) => setForm({ ...form, fechaRealizacion: event.target.value })} /></label>
+                    <label>{form.action === 'RECEPCION' ? 'Fecha de recepción' : 'Fecha de realización'}<input required type="date" max={hoyIso()} value={form.fechaRealizacion} onChange={(event) => setForm({ ...form, fechaRealizacion: event.target.value })} /></label>
                   )}
                   {['ASIGNACION', 'RETIRO', 'ENVIO'].includes(form.action) && (
                     <label className="medical-span-two">Motivo<input required maxLength="500" value={form.motivo} onChange={(event) => setForm({ ...form, motivo: event.target.value })} /></label>
                   )}
-                  <label>Responsable enfermero{['PREVENTIVO', 'RECEPCION'].includes(form.action) ? '' : ' (opcional)'}
-                    <select required={['PREVENTIVO', 'RECEPCION'].includes(form.action)} value={form.responsableId} onChange={(event) => setForm({ ...form, responsableId: event.target.value })}>
+                  <label>Responsable enfermero{form.action === 'PREVENTIVO' ? '' : ' (opcional)'}
+                    <select required={form.action === 'PREVENTIVO'} value={form.responsableId} onChange={(event) => setForm({ ...form, responsableId: event.target.value })}>
                         <option value="">Seleccionar responsable</option>{responsables.map((item) => <option key={item.id} value={item.id}>{item.nombre}</option>)}
                     </select>
                   </label>

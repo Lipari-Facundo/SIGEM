@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 /** Segundos que la alerta emergente queda en pantalla antes de ocultarse sola. */
 const DURACION_ALERTA_MS = 8000;
@@ -78,6 +79,27 @@ export default function NotificationBell({ controlPendiente }) {
   const navigate = useNavigate();
   const { notificaciones, noLeidas, marcarLeida } = useNotificaciones();
   const [abierto, setAbierto] = useState(false);
+  // El menú y los avisos se dibujan en <body> (portal): dentro de la barra lateral quedarían
+  // recortados, y en mobile el cajón usa transform, que desplaza a los elementos fixed.
+  const botonRef = useRef(null);
+  const [posicionMenu, setPosicionMenu] = useState({ top: 0, left: 0 });
+  const alternarMenu = () => {
+    if (!abierto && botonRef.current) {
+      const rect = botonRef.current.getBoundingClientRect();
+      const ancho = Math.min(288, window.innerWidth * 0.75);
+      setPosicionMenu({
+        top: rect.bottom + 8,
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - ancho - 8)),
+      });
+    }
+    setAbierto(actual => !actual);
+  };
+  useEffect(() => {
+    if (!abierto) return undefined;
+    const cerrar = () => setAbierto(false);
+    window.addEventListener('resize', cerrar);
+    return () => window.removeEventListener('resize', cerrar);
+  }, [abierto]);
   const [controlAlertaCerrada, setControlAlertaCerrada] = useState(false);
   // Alertas emergentes ya mostradas: se ocultan, pero la notificación sigue sin leer en la campana.
   const [descartadas, setDescartadas] = useState(leerDescartadas);
@@ -138,8 +160,10 @@ export default function NotificationBell({ controlPendiente }) {
 
   return (
     <>
+      {(mostrarAlertaControl || primeraNoLeida) && createPortal(
+        <div style={S.alertStack}>
       {mostrarAlertaControl && (
-        <div role="status" style={{ ...S.alert, ...S.controlAlert, ...(primeraNoLeida ? S.alertBelow : {}) }}>
+        <div role="status" style={{ ...S.alert, ...S.controlAlert }}>
           <button
             type="button"
             style={S.alertBody}
@@ -156,7 +180,7 @@ export default function NotificationBell({ controlPendiente }) {
         </div>
       )}
       {primeraNoLeida && (
-        <div role="alert" style={{ ...S.alert, ...(mostrarAlertaControl ? S.alertBelow : {}) }}>
+        <div role="alert" style={S.alert}>
           <button
             type="button"
             style={S.alertBody}
@@ -174,10 +198,16 @@ export default function NotificationBell({ controlPendiente }) {
         </div>
       )}
 
+        </div>,
+        document.body,
+      )}
+
       <div style={S.wrapper}>
         <button
           type="button"
-          onClick={() => setAbierto(actual => !actual)}
+          ref={botonRef}
+          onClick={alternarMenu}
+          aria-expanded={abierto}
           style={{ ...S.bellButton, ...(totalAlertas > 0 ? S.bellActive : {}) }}
           title="Notificaciones"
           aria-label={`Notificaciones${totalAlertas ? `, ${totalAlertas} alertas` : ''}`}
@@ -186,8 +216,8 @@ export default function NotificationBell({ controlPendiente }) {
           {totalAlertas > 0 && <span style={S.badge}>{totalAlertas > 99 ? '99+' : totalAlertas}</span>}
         </button>
 
-        {abierto && (
-          <div style={S.dropdown}>
+        {abierto && createPortal(
+          <div style={{ ...S.dropdown, top: posicionMenu.top, left: posicionMenu.left }}>
             <div style={S.dropdownHeader}>Notificaciones</div>
             {notificaciones.length === 0 && !controlPendiente ? (
               <div style={S.empty}>No tenés notificaciones nuevas.</div>
@@ -218,7 +248,8 @@ export default function NotificationBell({ controlPendiente }) {
                 ))}
               </>
             )}
-          </div>
+          </div>,
+          document.body,
         )}
       </div>
     </>
@@ -226,11 +257,18 @@ export default function NotificationBell({ controlPendiente }) {
 }
 
 const S = {
-  alert: {
+  // Avisos emergentes: abajo a la derecha, apilados, debajo de los modales (z-popover < z-modal).
+  alertStack: {
     position: 'fixed',
-    top: '4.5rem',
+    bottom: '1rem',
     right: '1rem',
     zIndex: 'var(--z-popover)',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.6rem',
+    alignItems: 'flex-end',
+  },
+  alert: {
     display: 'flex',
     alignItems: 'flex-start',
     gap: '0.25rem',
@@ -270,7 +308,6 @@ const S = {
     lineHeight: 1,
     cursor: 'pointer',
   },
-  alertBelow: { top: '10.5rem' },
   controlAlert: {
     border: '3px solid var(--color-warning)',
     background: '#fff8e8',
@@ -285,10 +322,8 @@ const S = {
     minWidth: 0,
   },
   wrapper: {
-    position: 'fixed',
-    top: '1rem',
-    right: '1rem',
-    zIndex: 'var(--z-popover)',
+    position: 'relative',
+    flexShrink: 0,
   },
   bellButton: {
     position: 'relative',
@@ -325,9 +360,8 @@ const S = {
     fontWeight: 800,
   },
   dropdown: {
-    position: 'absolute',
-    top: 'calc(100% + 0.6rem)',
-    right: 0,
+    position: 'fixed',
+    zIndex: 'var(--z-popover)',
     width: 'min(18rem, 75vw)',
     maxHeight: '22rem',
     overflowY: 'auto',

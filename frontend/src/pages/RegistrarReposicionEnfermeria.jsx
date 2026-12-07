@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import './RegistrarReposicionEnfermeria.css';
 import { fechaServidor } from '../utils/fechas';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
-import SolicitudInternaModal, { ESTADOS_REABASTECIBLES } from './SolicitudInternaModal';
+import SolicitudInternaModal, { ESTADOS_REABASTECIBLES, ESTADO_BADGE_CLASSES, PRIORIDAD_BADGE_CLASSES, etiquetaEnum, resumenItems } from './SolicitudInternaModal';
 
 const PRIORIDADES = [
   { value: 'URGENTE', label: 'Urgente' },
@@ -14,22 +14,6 @@ const PRIORIDADES = [
   { value: 'PROGRAMADA', label: 'Programada' },
 ];
 
-const ESTADO_BADGE_CLASSES = {
-  PENDIENTE: 'is-pending',
-  EN_PROCESO: 'is-processing',
-  PARCIAL: 'is-pending',
-  APROBADA: 'is-completed',
-  COMPLETADA: 'is-completed',
-  ENTREGADA: 'is-completed',
-  RECHAZADA: 'is-rejected',
-  CANCELADA: 'is-neutral',
-};
-
-const PRIORIDAD_BADGE_CLASSES = {
-  URGENTE: 'is-urgent',
-  NORMAL: 'is-normal',
-  PROGRAMADA: 'is-scheduled',
-};
 
 const parseRequestDate = (value) => {
   if (!value) return null;
@@ -584,7 +568,6 @@ export default function RegistrarReposicionEnfermeria() {
                     <th>Prioridad</th>
                     <th>Solicitante</th>
                     <th>Insumos</th>
-                    <th>Cantidad</th>
                     <th>Acciones</th>
                   </tr>
                 </thead>
@@ -602,7 +585,7 @@ export default function RegistrarReposicionEnfermeria() {
                         <span className={`internal-requisition-badge ${
                           ESTADO_BADGE_CLASSES[request.estado] || 'is-neutral'
                         }`}>
-                          {request.estado || '—'}
+                          {etiquetaEnum(request.estado)}
                         </span>
                         {esAdmin && request.archivado && (
                           <span className="internal-requisition-badge is-neutral internal-requisition-archived-tag">
@@ -614,33 +597,26 @@ export default function RegistrarReposicionEnfermeria() {
                         <span className={`internal-requisition-badge ${
                           PRIORIDAD_BADGE_CLASSES[request.prioridad] || 'is-neutral'
                         }`}>
-                          {request.prioridad || '—'}
+                          {etiquetaEnum(request.prioridad)}
                         </span>
                       </td>
                       <td className="history-cell-requester">
                         {request.solicitanteNombre || request.enfermeroNombre || '—'}
                       </td>
-                      <td>
-                        {Array.isArray(request.items) && request.items.length > 0 ? (
-                          <div className="internal-requisition-history-items">
-                            {request.items.map((item) => (
-                              <div className="internal-requisition-history-item" key={item.id || item.insumoId}>
-                                {item.insumoNombre || `Insumo #${item.insumoId}`}
-                              </div>
-                            ))}
-                          </div>
-                        ) : 'Sin insumos'}
-                      </td>
-                      <td>
-                        {Array.isArray(request.items) && request.items.length > 0 ? (
-                          <div className="internal-requisition-history-items internal-requisition-quantities">
-                            {request.items.map((item) => (
-                              <div className="internal-requisition-history-item" key={item.id || item.insumoId}>
-                                {item.cantidadSolicitada ?? '—'}
-                              </div>
-                            ))}
-                          </div>
-                        ) : '—'}
+                      <td className="history-cell-items">
+                        {(() => {
+                          // Resumen: el detalle completo está en "Ver detalle".
+                          const resumen = resumenItems(request.items);
+                          if (resumen.cantidad === 0) return 'Sin insumos';
+                          return (
+                            <>
+                              <strong>{resumen.cantidad} {resumen.cantidad === 1 ? 'insumo' : 'insumos'} · {resumen.unidades} u.</strong>
+                              <small className="internal-requisition-history-first">
+                                {resumen.primero}{resumen.cantidad > 1 ? ` y ${resumen.cantidad - 1} más` : ''}
+                              </small>
+                            </>
+                          );
+                        })()}
                       </td>
                       <td className="history-cell-actions">
                         <div className="internal-requisition-actions">

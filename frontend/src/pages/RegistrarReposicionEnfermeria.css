@@ -563,3 +563,13 @@
   color: var(--color-text-secondary);
   font-size: 0.85rem;
 }
+
+/* Historial: insumos resumidos (el detalle completo está en "Ver detalle") */
+.history-cell-items strong { display: block; font-size: 0.8rem; color: #0F2A2A; }
+.internal-requisition-history-first { display: block; color: #6B7280; font-size: 0.72rem; margin-top: 2px; }
+/* Ver detalle */
+.internal-requisition-detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; color: #47525D; font-size: 0.8rem; }
+.internal-requisition-detail-gestion { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 12px 0 0; padding: 10px 12px; background: #F7FAFA; border: 1px solid #E3EEEE; border-radius: 8px; font-size: 0.82rem; }
+.internal-requisition-detail-gestion dt { font-weight: 700; color: #1B4F4F; }
+.internal-requisition-detail-gestion dd { margin: 0; color: #333; }
+.internal-requisition-table tfoot td { border-top: 2px solid #CFE3E3; }

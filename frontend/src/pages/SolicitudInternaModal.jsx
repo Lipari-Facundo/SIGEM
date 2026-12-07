@@ -6,6 +6,40 @@ import { formatearFechaHora } from '../utils/fechas';
 
 export const ESTADOS_REABASTECIBLES = ['PENDIENTE', 'EN_PROCESO', 'PARCIAL'];
 
+// Catálogos de presentación compartidos con el historial (RegistrarReposicionEnfermeria):
+// replican los enums EstadoReposicion y la prioridad del backend; no son datos.
+export const ESTADO_BADGE_CLASSES = {
+  PENDIENTE: 'is-pending',
+  EN_PROCESO: 'is-processing',
+  PARCIAL: 'is-pending',
+  APROBADA: 'is-completed',
+  COMPLETADA: 'is-completed',
+  ENTREGADA: 'is-completed',
+  RECHAZADA: 'is-rejected',
+  CANCELADA: 'is-neutral',
+};
+export const PRIORIDAD_BADGE_CLASSES = {
+  URGENTE: 'is-urgent',
+  NORMAL: 'is-normal',
+  PROGRAMADA: 'is-scheduled',
+};
+export const etiquetaEnum = (valor) => {
+  if (!valor) return '—';
+  const texto = String(valor).replaceAll('_', ' ').toLowerCase();
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+};
+
+/** Resumen de los ítems para la fila del historial: "3 insumos · 25 u." */
+export function resumenItems(items) {
+  const lista = Array.isArray(items) ? items : [];
+  const unidades = lista.reduce((total, item) => total + (Number(item.cantidadSolicitada) || 0), 0);
+  return {
+    cantidad: lista.length,
+    unidades,
+    primero: lista[0] ? (lista[0].insumoNombre || `Insumo #${lista[0].insumoId}`) : '',
+  };
+}
+
 const pendienteDe = (item) => Math.max(0, (item.cantidadSolicitada || 0) - (item.cantidadEntregada || 0));
 
 /**
@@ -40,6 +74,11 @@ export default function SolicitudInternaModal({ solicitudId, modo, onClose, onRe
 
   const items = comoLista(solicitud?.items);
   const reabastecer = modo === 'reabastecer' && ESTADOS_REABASTECIBLES.includes(solicitud?.estado);
+  // Recibido/Falta solo aportan si hubo reabastecimiento (o se está cargando uno).
+  const hayRecepcion = reabastecer || items.some((item) => (Number(item.cantidadEntregada) || 0) > 0);
+  const columnas = 2 + (hayRecepcion ? 2 : 0) + (reabastecer ? 1 : 0);
+  const totalSolicitado = items.reduce((total, item) => total + (Number(item.cantidadSolicitada) || 0), 0);
+  const totalRecibido = items.reduce((total, item) => total + (Number(item.cantidadEntregada) || 0), 0);
 
   const validar = () => {
     const errores = {};
@@ -94,10 +133,16 @@ export default function SolicitudInternaModal({ solicitudId, modo, onClose, onRe
               {reabastecer ? 'Reabastecer' : 'Detalle de la'} solicitud #{solicitudId}
             </h2>
             {solicitud && (
-              <p>
-                {formatearFechaHora(solicitud.fechaEmision || solicitud.fecha)} · {solicitud.solicitanteNombre || solicitud.enfermeroNombre || '—'}
-                {' · '}Prioridad {solicitud.prioridad || '—'} · Estado {solicitud.estado || '—'}
-              </p>
+              <div className="internal-requisition-detail-meta">
+                <span className={`internal-requisition-badge ${ESTADO_BADGE_CLASSES[solicitud.estado] || 'is-neutral'}`}>
+                  {etiquetaEnum(solicitud.estado)}
+                </span>
+                <span className={`internal-requisition-badge ${PRIORIDAD_BADGE_CLASSES[solicitud.prioridad] || 'is-neutral'}`}>
+                  {etiquetaEnum(solicitud.prioridad)}
+                </span>
+                {solicitud.archivado && <span className="internal-requisition-badge is-neutral">Archivado</span>}
+                <span>{formatearFechaHora(solicitud.fechaEmision || solicitud.fecha)} · {solicitud.solicitanteNombre || solicitud.enfermeroNombre || '—'}</span>
+              </div>
             )}
           </div>
           <button type="button" className="internal-requisition-modal-close" onClick={onClose} aria-label="Cerrar">×</button>
@@ -124,8 +169,8 @@ export default function SolicitudInternaModal({ solicitudId, modo, onClose, onRe
                   <tr>
                     <th>Insumo</th>
                     <th>Solicitado</th>
-                    <th>Recibido</th>
-                    <th>Falta</th>
+                    {hayRecepcion && <th>Recibido</th>}
+                    {hayRecepcion && <th>Falta</th>}
                     {reabastecer && <th>Recibido ahora</th>}
                   </tr>
                 </thead>
@@ -134,8 +179,8 @@ export default function SolicitudInternaModal({ solicitudId, modo, onClose, onRe
                     <tr key={item.id}>
                       <td>{item.insumoNombre || `Insumo #${item.insumoId}`}</td>
                       <td>{item.cantidadSolicitada ?? 0}</td>
-                      <td>{item.cantidadEntregada ?? 0}</td>
-                      <td>{pendienteDe(item)}</td>
+                      {hayRecepcion && <td>{item.cantidadEntregada ?? 0}</td>}
+                      {hayRecepcion && <td>{pendienteDe(item)}</td>}
                       {reabastecer && (
                         <td>
                           <input
@@ -155,13 +200,32 @@ export default function SolicitudInternaModal({ solicitudId, modo, onClose, onRe
                     </tr>
                   ))}
                   {items.length === 0 && (
-                    <tr><td colSpan={reabastecer ? 5 : 4}>La solicitud no tiene insumos.</td></tr>
+                    <tr><td colSpan={columnas}>La solicitud no tiene insumos.</td></tr>
                   )}
                 </tbody>
+                {items.length > 0 && (
+                  <tfoot>
+                    <tr>
+                      <td><strong>Total</strong></td>
+                      <td><strong>{totalSolicitado} u.</strong></td>
+                      {hayRecepcion && <td><strong>{totalRecibido} u.</strong></td>}
+                      {hayRecepcion && <td><strong>{totalSolicitado - totalRecibido} u.</strong></td>}
+                      {reabastecer && <td />}
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
 
-            {solicitud.observaciones && <p><strong>Observaciones:</strong> {solicitud.observaciones}</p>}
+            {(solicitud.observaciones || solicitud.motivoResolucion || solicitud.usuarioUltimaGestion) && (
+              <dl className="internal-requisition-detail-gestion">
+                {solicitud.observaciones && (<><dt>Observaciones</dt><dd>{solicitud.observaciones}</dd></>)}
+                {solicitud.motivoResolucion && (<><dt>Motivo de resolución</dt><dd>{solicitud.motivoResolucion}</dd></>)}
+                {solicitud.usuarioUltimaGestion && (
+                  <><dt>Última gestión</dt><dd>{solicitud.usuarioUltimaGestion}{solicitud.fechaUltimaGestion ? ` · ${formatearFechaHora(solicitud.fechaUltimaGestion)}` : ''}</dd></>
+                )}
+              </dl>
+            )}
 
             {reabastecer && (
               <label className="internal-requisition-field">

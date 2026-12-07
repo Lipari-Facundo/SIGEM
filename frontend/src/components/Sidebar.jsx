@@ -117,9 +117,10 @@ export default function Sidebar() {
           <div style={S.logoText}>SIGEM</div>
           <div style={S.logoSub}>Desarrollo de la salud</div>
         </div>
+        <div className="sigem-sidebar-campana" style={S.campana}>
+          <NotificationBell controlPendiente={controlPendiente} />
+        </div>
       </div>
-
-      <NotificationBell controlPendiente={controlPendiente} />
 
       <nav style={S.nav}>
         {items
@@ -190,6 +191,7 @@ const S = {
     gap: '0.9rem',
     color: 'var(--color-text-primary)',
   },
+  campana: { marginLeft: 'auto' },
   logo: {
     display: 'flex',
     alignItems: 'center',

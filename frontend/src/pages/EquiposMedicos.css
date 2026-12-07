@@ -280,3 +280,8 @@
   .medical-form-note { grid-column: auto; }
   .medical-table { min-width: 890px; }
 }
+
+/* Equipo fijo en el modal de recepción (abierto desde la fila del equipo) */
+.medical-equipo-fijo { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: #F0F7F7; border: 1px solid #CFE3E3; border-radius: 8px; }
+.medical-equipo-fijo span { font-size: 12px; font-weight: 600; color: #47525D; }
+.medical-equipo-fijo strong { color: #0F2A2A; }

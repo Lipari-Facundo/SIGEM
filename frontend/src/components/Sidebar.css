@@ -70,6 +70,11 @@
     font-size: 22px;
     line-height: 1;
   }
+
+  /* La campana queda a la derecha del logo: se corre para no quedar debajo de la × */
+  .sigem-sidebar-campana {
+    margin-right: 40px;
+  }
 }
 @keyframes sigemControlPulse {
   0%, 100% { box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.18); }
