@@ -8,6 +8,8 @@ import './RegistrarReposicionEnfermeria.css';
 import { fechaServidor } from '../utils/fechas';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
 import SolicitudInternaModal, { ESTADOS_REABASTECIBLES, ESTADO_BADGE_CLASSES, PRIORIDAD_BADGE_CLASSES, etiquetaEnum } from './SolicitudInternaModal';
+import Modal from '../components/ui/Modal';
+import { etiquetaEstado } from '../utils/estados';
 
 const PRIORIDADES = [
   { value: 'URGENTE', label: 'Urgente' },
@@ -549,7 +551,7 @@ export default function RegistrarReposicionEnfermeria() {
               <label>Estado
                 <select value={filtros.estado} onChange={(e) => setFiltros({ ...filtros, estado: e.target.value })}>
                   <option value="">Todos</option>
-                  {ESTADOS_FILTRO.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
+                  {ESTADOS_FILTRO.map((estado) => <option key={estado} value={estado}>{etiquetaEstado(estado)}</option>)}
                 </select>
               </label>
               <label>Prioridad
@@ -626,11 +628,12 @@ export default function RegistrarReposicionEnfermeria() {
                         <div className="internal-requisition-actions">
                           <Button
                             size="sm"
+                            variant={!esAdmin && ESTADOS_REABASTECIBLES.includes(request.estado) ? 'secondary' : 'primary'}
                             className="internal-requisition-action"
                             type="button"
                             onClick={() => setModalSolicitud({ id: request.id, modo: 'detalle' })}
                           >
-                            <span aria-hidden="true">👁</span> Detalle
+                            Detalle
                           </Button>
                           {!esAdmin && ESTADOS_REABASTECIBLES.includes(request.estado) && (
                             <Button
@@ -639,38 +642,40 @@ export default function RegistrarReposicionEnfermeria() {
                               type="button"
                               onClick={() => setModalSolicitud({ id: request.id, modo: 'reabastecer' })}
                             >
-                              <span aria-hidden="true">📦</span> Reabastecer
+                              Reabastecer
                             </Button>
                           )}
                           <Button
                             size="sm"
+                            variant="ghost"
                             className="internal-requisition-action"
                             type="button"
                             disabled={descargando}
                             onClick={() => descargarPdf(request.id)}
                           >
-                            {descargandoId === request.id ? 'Preparando…' : <><span aria-hidden="true">📄</span> PDF</>}
+                            {descargandoId === request.id ? 'Preparando…' : 'PDF'}
                           </Button>
                           {!esAdmin && estaEnVentanaDeEdicion(request) && (
                             <Button
                               size="sm"
+                              variant="ghost"
                               className="internal-requisition-action"
                               type="button"
                               onClick={() => abrirEdicion(request)}
                             >
-                              <span aria-hidden="true">✏️</span> Editar
+                              Editar
                             </Button>
                           )}
                           {!esAdmin && (
                           <Button
                             size="sm"
-                            variant="danger"
+                            variant="ghost"
                             className="internal-requisition-action"
                             type="button"
                             disabled={actualizandoArchivoId === request.id}
                             onClick={() => alternarArchivo(request)}
                           >
-                            {actualizandoArchivoId === request.id ? 'Archivando…' : <><span aria-hidden="true">🗄</span> Archivar</>}
+                            {actualizandoArchivoId === request.id ? 'Archivando…' : 'Archivar'}
                           </Button>
                           )}
                         </div>
@@ -691,7 +696,7 @@ export default function RegistrarReposicionEnfermeria() {
             onClose={() => setModalSolicitud(null)}
             onReabastecida={async (data) => {
               setModalSolicitud(null);
-              setMensajeExito(`Solicitud #${data.id}: ingreso registrado en el depósito central (estado ${data.estado}).`);
+              setMensajeExito(`Solicitud #${data.id}: ingreso registrado en el depósito central (estado: ${etiquetaEstado(data.estado).toLowerCase()}).`);
               setHistorial((anteriores) => anteriores.map((request) => (request.id === data.id ? data : request)));
               await cargarHistorial();
             }}
@@ -699,13 +704,7 @@ export default function RegistrarReposicionEnfermeria() {
         )}
 
         {solicitudEditando && (
-          <div className="internal-requisition-modal-backdrop" role="presentation">
-            <section
-              className="internal-requisition-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="internal-edit-title"
-            >
+          <Modal open sinMarco onClose={() => setSolicitudEditando(null)} panelClassName="internal-requisition-modal" etiquetadoPor="internal-edit-title">
               <header className="internal-requisition-modal-header">
                 <div>
                   <h2 id="internal-edit-title">Editar solicitud #{solicitudEditando.id}</h2>
@@ -777,24 +776,11 @@ export default function RegistrarReposicionEnfermeria() {
                   </Button>
                 </footer>
               </form>
-            </section>
-          </div>
+            </Modal>
         )}
 
         {mostrarArchivadas && (
-          <div
-            className="internal-requisition-modal-backdrop"
-            role="presentation"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) setMostrarArchivadas(false);
-            }}
-          >
-            <section
-              className="internal-requisition-modal internal-requisition-archived-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="internal-archived-title"
-            >
+          <Modal open sinMarco onClose={() => setMostrarArchivadas(false)} cerrarAlClickFuera panelClassName="internal-requisition-modal internal-requisition-archived-modal" etiquetadoPor="internal-archived-title">
               <header className="internal-requisition-modal-header">
                 <div>
                   <h2 id="internal-archived-title">Solicitudes archivadas</h2>
@@ -871,8 +857,7 @@ export default function RegistrarReposicionEnfermeria() {
                   </table>
                 </div>
               )}
-            </section>
-          </div>
+            </Modal>
         )}
       </main>
     </div>

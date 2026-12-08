@@ -172,3 +172,10 @@ textarea.campo-invalido {
 @media (max-width: 640px) {
   .sigem-main { padding: 1rem 0.85rem 1.5rem; }
 }
+
+/* Celdas numéricas: alineadas a la derecha y con cifras del mismo ancho */
+.celda-num,
+th.celda-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

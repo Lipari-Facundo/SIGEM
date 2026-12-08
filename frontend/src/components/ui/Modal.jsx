@@ -8,6 +8,10 @@ const ENFOCABLES = 'a[href], button:not([disabled]), input:not([disabled]), sele
  * Modal accesible: se cierra con Escape (y con clic afuera si `cerrarAlClickFuera`),
  * mantiene el foco adentro y lo devuelve al elemento que lo abrió.
  * size: sm | md | lg. En móvil se muestra como hoja inferior.
+ *
+ * `sinMarco`: para modales que ya tienen su propio diseño. Solo aporta overlay, rol de
+ * diálogo, Escape y manejo del foco; el contenido y el panel (`panelClassName`/`panelStyle`)
+ * los define la pantalla. `etiqueta` nombra el diálogo para lectores de pantalla.
  */
 export default function Modal({
   open,
@@ -17,6 +21,11 @@ export default function Modal({
   footer,
   cerrarAlClickFuera = false,
   className = '',
+  sinMarco = false,
+  panelClassName = '',
+  panelStyle,
+  etiqueta,
+  etiquetadoPor,
   children,
 }) {
   const panelRef = useRef(null);
@@ -55,6 +64,29 @@ export default function Modal({
   }, [open]);
 
   if (!open) return null;
+
+  if (sinMarco) {
+    return createPortal(
+      <div
+        className={`ui-modal-overlay ${className}`.trim()}
+        onMouseDown={(e) => { if (cerrarAlClickFuera && e.target === e.currentTarget) onClose?.(); }}
+      >
+        <div
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={etiquetadoPor ? undefined : etiqueta}
+          aria-labelledby={etiquetadoPor}
+          tabIndex={-1}
+          className={`ui-modal-panel ${panelClassName}`.trim()}
+          style={panelStyle}
+        >
+          {children}
+        </div>
+      </div>,
+      document.body,
+    );
+  }
 
   return createPortal(
     <div

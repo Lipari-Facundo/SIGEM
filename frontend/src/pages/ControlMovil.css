@@ -101,7 +101,7 @@
 
 .controlCategoryPanel {
   position: sticky;
-  top: 12px;
+  top: calc(var(--sigem-topbar-h, 0px) + 12px);
   display: flex;
   max-height: calc(100vh - 24px);
   min-height: 250px;
@@ -184,7 +184,7 @@
 
 .controlCategoryStatus {
   grid-column: 2 / -1;
-  font-size: 0.68rem;
+  font-size: var(--font-size-xxs);
   line-height: 1.15;
 }
 
@@ -311,7 +311,7 @@
   padding: 2px 6px;
   border-radius: 999px;
   background: var(--color-surface-muted);
-  font-size: 0.66rem !important;
+  font-size: var(--font-size-xxs) !important;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -385,7 +385,7 @@
 }
 
 .controlPage .controlFieldLabel {
-  font-size: 0.68rem !important;
+  font-size: var(--font-size-xxs) !important;
 }
 
 .controlPage .reasonBlock {
@@ -580,7 +580,7 @@
 .controlHistoryEyebrow {
   margin: 0 0 4px;
   color: var(--color-primary-strong);
-  font-size: 0.68rem;
+  font-size: var(--font-size-xxs);
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -649,7 +649,7 @@
 
 .controlHistoryMeta > span > strong {
   color: var(--color-text-muted);
-  font-size: 0.64rem;
+  font-size: var(--font-size-xxs);
   font-weight: 700;
 }
 
@@ -788,7 +788,7 @@
   justify-self: start;
   padding: 2px 6px;
   border-radius: 999px;
-  font-size: 0.66rem;
+  font-size: var(--font-size-xxs);
   font-weight: 800;
   white-space: nowrap;
 }
@@ -809,7 +809,7 @@
   justify-content: flex-end;
   gap: 4px 8px;
   color: var(--color-warning);
-  font-size: 0.67rem;
+  font-size: var(--font-size-xxs);
   font-weight: 700;
 }
 
@@ -847,7 +847,7 @@
   padding: 7px 9px;
   background: var(--color-surface-hover);
   color: var(--color-text-secondary);
-  font-size: 0.67rem;
+  font-size: var(--font-size-xxs);
   font-weight: 800;
   text-align: left;
 }
@@ -877,7 +877,7 @@
   display: block;
   margin-top: 2px;
   color: var(--color-text-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-xxs);
 }
 
 .controlHistoryItemNote {
@@ -1017,7 +1017,7 @@
     margin-bottom: 2px;
     color: var(--color-text-muted);
     content: attr(data-label);
-    font-size: 0.63rem;
+    font-size: var(--font-size-xxs);
     font-weight: 800;
   }
 

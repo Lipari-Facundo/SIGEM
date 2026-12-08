@@ -260,3 +260,11 @@ textarea.ui-input { min-height: 5.5rem; resize: vertical; }
 @media (hover: hover) {
   .ui-password__ojo:hover { background: var(--color-surface-muted); color: var(--color-text-primary); }
 }
+
+/* Panel de un modal con diseño propio (Modal sinMarco) */
+.ui-modal-panel {
+  max-height: calc(100dvh - 2.5rem);
+  overflow-y: auto;
+  animation: ui-modal-entrar var(--duration-ui) var(--ease-out);
+}
+.ui-modal-panel:focus { outline: none; }

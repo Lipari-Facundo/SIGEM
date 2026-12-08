@@ -253,23 +253,23 @@ function Field({ label, value, onChange, type = 'text', placeholder = '', span =
 }
 
 const S = {
-  page: { display: 'flex', minHeight: '100vh', background: '#F0F7F7', fontFamily: "'Inter', system-ui, sans-serif", overflowX: 'clip' },
+  page: { display: 'flex', minHeight: '100vh', background: 'var(--color-surface-hover)', fontFamily: "'Inter', system-ui, sans-serif", overflowX: 'clip' },
   main: { flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflowX: 'clip' },
   container: { padding: '12px 16px 18px', maxWidth: '1320px', margin: '0 auto', width: '100%', boxSizing: 'border-box' },
 
   // Hero Dinámico
-  hero: { display: 'flex', alignItems: 'center', gap: '14px', padding: '12px 18px', marginBottom: '12px', borderRadius: '18px', border: '1px solid #E8F2F5', boxShadow: '0 12px 24px rgba(15,42,42,0.06)' },
+  hero: { display: 'flex', alignItems: 'center', gap: '14px', padding: '12px 18px', marginBottom: '12px', borderRadius: '18px', border: '1px solid var(--color-surface-muted)', boxShadow: '0 12px 24px rgba(15,42,42,0.06)' },
   avatarWrap: { position: 'relative', display: 'inline-block' },
-  avatarImg: { width: '78px', height: '78px', borderRadius: '50%', objectFit: 'cover', border: '3px solid #fff', boxShadow: '0 8px 18px rgba(0,0,0,0.12)' },
-  avatarPlaceholder: { width: '78px', height: '78px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '3px solid #fff', boxShadow: '0 8px 18px rgba(0,0,0,0.12)' },
-  initials: { color: '#ffffff', fontSize: '28px', fontWeight: '800' },
-  cameraBtn: { position: 'absolute', bottom: '-1px', right: '-1px', width: '30px', height: '30px', borderRadius: '50%', border: '3px solid #fff', background: '#1B6B6B', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' },
+  avatarImg: { width: '78px', height: '78px', borderRadius: '50%', objectFit: 'cover', border: '3px solid var(--color-surface)', boxShadow: '0 8px 18px rgba(0,0,0,0.12)' },
+  avatarPlaceholder: { width: '78px', height: '78px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '3px solid var(--color-surface)', boxShadow: '0 8px 18px rgba(0,0,0,0.12)' },
+  initials: { color: 'var(--color-surface)', fontSize: '28px', fontWeight: '800' },
+  cameraBtn: { position: 'absolute', bottom: '-1px', right: '-1px', width: '30px', height: '30px', borderRadius: '50%', border: '3px solid var(--color-surface)', background: 'var(--color-primary)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-surface)' },
   
   heroInfo: { flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' },
-  heroName: { fontSize: 'clamp(1.4rem, 4vw, 1.85rem)', fontWeight: '800', color: '#0F2A2A', margin: '0 0 6px' },
+  heroName: { fontSize: 'clamp(1.4rem, 4vw, 1.85rem)', fontWeight: '800', color: 'var(--color-text-primary)', margin: '0 0 6px' },
   heroBadges: { display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' },
   badge: { padding: '6px 14px', borderRadius: '999px', fontSize: '13px', fontWeight: '700' },
-  badgeUser: { color: '#1A1A1A', fontSize: '14px', fontWeight: '600', border: '1px solid #E2E8F2', padding: '6px 14px', borderRadius: '999px', background: '#F7F9FA' }, 
+  badgeUser: { color: 'var(--color-text-primary)', fontSize: '14px', fontWeight: '600', border: '1px solid var(--color-info-soft)', padding: '6px 14px', borderRadius: '999px', background: 'var(--color-surface-alt)' }, 
 
   // Grid Simétrico
   grid: { 
@@ -281,26 +281,26 @@ const S = {
     alignItems: 'stretch'
   },
   card: { 
-    background: '#fff', 
+    background: 'var(--color-surface)', 
     borderRadius: '18px', 
     padding: '16px', 
     boxShadow: '0 14px 30px rgba(15,42,42,0.06)',
     display: 'flex',
     flexDirection: 'column',
     height: '100%',
-    border: '1px solid #E8F2F5'
+    border: '1px solid var(--color-surface-muted)'
   },
-  cardTitle: { fontSize: '15px', fontWeight: '700', color: '#134E4A', margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: '10px' },
+  cardTitle: { fontSize: '15px', fontWeight: '700', color: 'var(--color-primary-strong)', margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: '10px' },
   cardIcon: { display: 'inline-grid', placeItems: 'center', width: '30px', height: '30px', borderRadius: 'var(--radius-sm)', background: 'var(--color-primary-soft)', color: 'var(--color-primary-strong)' },
-  cardHint: { color: '#4C5B65', fontSize: '13px', marginBottom: '12px', marginTop: '0' },
+  cardHint: { color: 'var(--color-text-secondary)', fontSize: '13px', marginBottom: '12px', marginTop: '0' },
 
   formGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' },
   label: { fontSize: '12px', fontWeight: '700', color: '#3B4A54', textTransform: 'uppercase', letterSpacing: '0.75px' },
-  input: { padding: '12px 14px', borderRadius: '14px', border: '1px solid #D8E3EA', fontSize: '14px', background: '#FCFEFF', color: '#111111', width: '100%', boxSizing: 'border-box', minHeight: '48px' },
+  input: { padding: '12px 14px', borderRadius: '14px', border: '1px solid var(--color-border)', fontSize: '14px', background: 'var(--color-surface)', color: '#111111', width: '100%', boxSizing: 'border-box', minHeight: '48px' },
 
-  readOnly: { display: 'flex', justifyContent: 'space-between', padding: '12px 0', borderTop: '1px solid #E5EDF0' },
+  readOnly: { display: 'flex', justifyContent: 'space-between', padding: '12px 0', borderTop: '1px solid var(--color-surface-muted)' },
   readLabel: { fontSize: '12px', color: '#3B4A54', fontWeight: '700' },
-  readValue: { fontSize: '14px', fontWeight: '700', color: '#1A1A1A' },
+  readValue: { fontSize: '14px', fontWeight: '700', color: 'var(--color-text-primary)' },
 
   actions: { marginTop: '14px', display: 'flex', justifyContent: 'flex-end' },
   msgOk: { background: 'var(--color-success-soft)', color: 'var(--color-success-strong)', padding: '14px 16px', borderRadius: '12px', marginBottom: '18px', fontWeight: '600', textAlign: 'center' },

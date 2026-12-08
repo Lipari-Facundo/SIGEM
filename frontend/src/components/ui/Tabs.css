@@ -79,5 +79,5 @@
   border-radius: 10px;
   background: var(--color-primary-soft);
   color: var(--color-primary-strong);
-  font-size: 0.69rem;
+  font-size: var(--font-size-xxs);
 }

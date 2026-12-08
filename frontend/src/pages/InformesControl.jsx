@@ -150,7 +150,7 @@ export default function InformesControl() {
           </div>
         </header>
 
-        {error && <div style={S.error}>{error}</div>}
+        {error && <div role="alert" style={S.error}>{error}</div>}
 
         <div style={S.controlsBar}>
           <div style={S.filterHeading}>

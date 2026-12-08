@@ -540,3 +540,9 @@
     gap: var(--spacing-2);
   }
 }
+
+/* Objetivo táctil mínimo de 44px en pantallas táctiles */
+@media (pointer: coarse) {
+  .central-stock-archive,
+  .central-stock-edit { min-width: 44px; min-height: 44px; }
+}

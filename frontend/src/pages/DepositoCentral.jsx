@@ -9,6 +9,8 @@ import { depositoCentralService } from '../services/api';
 import './DepositoCentral.css';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
 import { fechaServidor } from '../utils/fechas';
+import Modal from '../components/ui/Modal';
+import useConfirm from '../hooks/useConfirm';
 
 const CATEGORIAS_DEPOSITO = {
   MEDICACION: { label: 'Medicación', icon: '💊' },
@@ -42,6 +44,7 @@ function cantidadSugerida(item) {
 }
 
 export default function DepositoCentral() {
+  const confirmar = useConfirm();
   const navigate = useNavigate();
   const { user } = useAuth();
   const [stock, setStock] = useState([]);
@@ -210,7 +213,7 @@ export default function DepositoCentral() {
   };
 
   const archivarInsumo = async (item) => {
-    if (!window.confirm(`¿Archivar ${item.nombre} del depósito? El historial de movimientos se conserva.`)) return;
+    if (!(await confirmar({ titulo: 'Archivar insumo', mensaje: `¿Archivar ${item.nombre} del depósito? El historial de movimientos se conserva.`, textoConfirmar: 'Archivar' }))) return;
     setGuardando(true);
     setError('');
     try {
@@ -323,7 +326,7 @@ export default function DepositoCentral() {
               </div>
             )}
             {vista === 'stock' && bajoMinimo > 0 && (
-              <div className={`central-stock-alert${sinStock ? ' is-critical' : ''}`} role="alert">
+              <div className={`central-stock-alert${sinStock ? ' is-critical' : ''}`} role="status">
                 <span className="central-stock-alert-icon" aria-hidden="true">⚠️</span>
                 <div className="central-stock-alert-text">
                   <strong>
@@ -597,8 +600,7 @@ export default function DepositoCentral() {
       </main>
 
       {modalAlta && (
-        <div style={S.overlay} onMouseDown={() => !guardando && setModalAlta(false)}>
-          <section style={S.modal} onMouseDown={event => event.stopPropagation()}>
+        <Modal open sinMarco onClose={() => !guardando && setModalAlta(false)} panelStyle={S.modal}>
             <div style={S.modalHeader}><div><p style={S.overline}>Alta al depósito</p><h2 style={S.modalTitle}>Alta Insumo</h2></div><button type="button" style={S.close} onClick={() => setModalAlta(false)} aria-label="Cerrar">×</button></div>
             {error && <div style={S.error} role="alert">{error}</div>}
             <label style={S.field}>
@@ -659,8 +661,7 @@ export default function DepositoCentral() {
                 {guardando ? 'Guardando...' : 'Crear y agregar'}
               </Button>
             </div>
-          </section>
-        </div>
+          </Modal>
       )}
 
 

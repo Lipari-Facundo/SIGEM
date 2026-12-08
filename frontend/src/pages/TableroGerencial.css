@@ -3,10 +3,10 @@
 .tablero-header { background: var(--color-page-bg); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
 .tablero-header__titulo { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .tablero-header h1 { margin: 2px 0; font-size: 1.35rem; font-weight: 800; color: var(--color-text-primary); }
-.tablero-overline { margin: 0; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--color-primary); }
+.tablero-overline { margin: 0; font-size: var(--font-size-xxs); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--color-primary); }
 .tablero-subtitulo { margin: 0; font-size: 13px; color: var(--color-text-secondary); }
 .tablero-filtro { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
-.tablero-filtro label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 700; color: var(--color-text-secondary); }
+.tablero-filtro label { display: flex; flex-direction: column; gap: 4px; font-size: var(--font-size-xxs); font-weight: 700; color: var(--color-text-secondary); }
 .tablero-filtro input { padding: 7px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--color-surface); color: #0F172A; font-size: 13px; }
 .tablero-filtro__presets { display: flex; flex-wrap: wrap; gap: 6px; }
 .tablero-filtro .campo-error { flex-basis: 100%; }

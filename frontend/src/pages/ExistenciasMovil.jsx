@@ -5,6 +5,7 @@ import EmptyState from '../components/ui/EmptyState';
 import { existenciasMovilService } from '../services/api';
 import './ExistenciasMovil.css';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
+import Modal from '../components/ui/Modal';
 
 const CATEGORIAS = [
   { key: 'MEDICACION', label: 'Medicación', icon: '💊' },
@@ -321,14 +322,7 @@ export default function ExistenciasMovil() {
       </main>
 
       {modalAbierto && (
-        <div className="existencias-overlay" onMouseDown={() => !guardando && setModalAbierto(false)}>
-          <section
-            className="existencias-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="existencias-form-title"
-            onMouseDown={event => event.stopPropagation()}
-          >
+        <Modal open sinMarco onClose={() => !guardando && setModalAbierto(false)} panelClassName="existencias-modal" etiquetadoPor="existencias-form-title">
             <header className="existencias-modal-header">
               <div>
                 <p className="existencias-modal-eyebrow">{editandoId ? 'Editar estándar' : 'Nueva existencia'}</p>
@@ -375,19 +369,11 @@ export default function ExistenciasMovil() {
                 <Button type="submit" disabled={guardando}>{guardando ? 'Guardando...' : 'Guardar'}</Button>
               </footer>
             </form>
-          </section>
-        </div>
+          </Modal>
       )}
 
       {modalArchivadosAbierto && (
-        <div className="existencias-overlay" onMouseDown={() => setModalArchivadosAbierto(false)}>
-          <section
-            className="existencias-modal existencias-archive-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="existencias-archived-title"
-            onMouseDown={event => event.stopPropagation()}
-          >
+        <Modal open sinMarco onClose={() => setModalArchivadosAbierto(false)} cerrarAlClickFuera panelClassName="existencias-modal existencias-archive-modal" etiquetadoPor="existencias-archived-title">
             <header className="existencias-modal-header">
               <div>
                 <p className="existencias-modal-eyebrow">Existencias del móvil</p>
@@ -415,8 +401,7 @@ export default function ExistenciasMovil() {
                 ))}
               </div>
             )}
-          </section>
-        </div>
+          </Modal>
       )}
     </div>
   );

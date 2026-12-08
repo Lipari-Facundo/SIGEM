@@ -413,3 +413,8 @@
     flex-direction: column;
   }
 }
+
+/* Objetivo táctil mínimo de 44px en pantallas táctiles */
+@media (pointer: coarse) {
+  .existencias-icon-button { min-width: 44px; min-height: 44px; }
+}

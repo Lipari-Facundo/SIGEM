@@ -125,7 +125,7 @@ export default function MetricasUGL({ desde = '', hasta = '' }) {
   return (
         <div style={S.content}>
 
-          {error && <div style={S.error}>{error}</div>}
+          {error && <div role="alert" style={S.error}>{error}</div>}
 
           <section style={S.metricsGrid}>
             <KpiCard
@@ -306,10 +306,10 @@ const S = {
   metricsGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' },
   
   // Card Filtros
-  filterCard: { background: 'var(--color-surface, #fff)', borderRadius: '1rem', padding: '1.5rem', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.1))', display: 'flex', flexDirection: 'column', gap: '1rem' },
+  filterCard: { background: 'var(--color-surface, var(--color-surface))', borderRadius: '1rem', padding: '1.5rem', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.1))', display: 'flex', flexDirection: 'column', gap: '1rem' },
   filterCardTitle: { margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--color-text-primary)' },
   filtrosHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' },
-  searchInput: { padding: '0.65rem 1rem', borderRadius: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.9rem', outline: 'none', background: 'var(--color-surface, #fff)', color: 'var(--color-text-primary)', width: '100%', boxSizing: 'border-box' },
+  searchInput: { padding: '0.65rem 1rem', borderRadius: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.9rem', outline: 'none', background: 'var(--color-surface, var(--color-surface))', color: 'var(--color-text-primary)', width: '100%', boxSizing: 'border-box' },
   filtrosRow: { display: 'flex', flexDirection: 'column', gap: '0.75rem' },
   filtroGroup: { display: 'flex', flexDirection: 'column', gap: '0.4rem' },
   filtroLabel: { fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' },

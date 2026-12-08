@@ -9,6 +9,7 @@ import './SolicitudesReposicion.css';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
 import { comoLista } from '../utils/listas';
 import { fechaServidor } from '../utils/fechas';
+import useConfirm from '../hooks/useConfirm';
 
 const ESTADOS = {
   PENDIENTE: 'Pendiente',
@@ -31,6 +32,7 @@ const ABIERTOS = ['PENDIENTE'];
 const esEquipoReutilizable = item => item.tipo === 'REUTILIZABLE' || Boolean(item.motivoCambio);
 
 export default function SolicitudesReposicion() {
+  const confirmar = useConfirm();
   const { user } = useAuth();
   const navigate = useNavigate();
   const { solicitudId } = useParams();
@@ -143,9 +145,7 @@ export default function SolicitudesReposicion() {
   }
 
   async function archivarSolicitud(solicitud) {
-    const confirmado = window.confirm(
-      `¿Archivar la solicitud #${solicitud.id}? Se moverá a "Archivados" y podrás desarchivarla cuando quieras.`
-    );
+    const confirmado = await confirmar({ titulo: 'Archivar solicitud', mensaje: `¿Archivar la solicitud #${solicitud.id}? Se moverá a "Archivados" y podés desarchivarla cuando quieras.`, textoConfirmar: 'Archivar' });
     if (!confirmado) return;
 
     setArchivandoId(solicitud.id);
@@ -305,6 +305,13 @@ export default function SolicitudesReposicion() {
       setError('El motivo del rechazo es obligatorio.');
       return;
     }
+    const confirmado = await confirmar({
+      titulo: `Rechazar solicitud #${solicitudSeleccionada.id}`,
+      mensaje: `El móvil va a ver el motivo:\n“${motivo}”\n\nEl rechazo no se puede deshacer.`,
+      textoConfirmar: 'Rechazar solicitud',
+      tono: 'danger',
+    });
+    if (!confirmado) return;
     setProcesandoId(solicitudSeleccionada.id);
     setError('');
     try {

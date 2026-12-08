@@ -17,6 +17,7 @@ import Sidebar from '../components/Sidebar';
 import { usuarioService } from '../services/api';
 import Tabs from '../components/ui/Tabs';
 import { reglas, validar, hayErrores, MENSAJE_REVISAR } from '../utils/validaciones';
+import useConfirm from '../hooks/useConfirm';
 
 // ─── Constantes de dominio ────────────────────────────────────────────────────
 
@@ -82,6 +83,7 @@ const EMPTY_FORM = {
 // ─── Componente principal ─────────────────────────────────────────────────────
 
 export default function Usuarios() {
+  const confirmar = useConfirm();
   const [lista, setLista]         = useState([]);
   const [busqueda, setBusqueda]   = useState('');
   const [tabActivo, setTabActivo] = useState('TODOS');
@@ -213,7 +215,7 @@ export default function Usuarios() {
   };
 
   const reenviarCredenciales = async (u) => {
-    if (!window.confirm(`Se generará una nueva contraseña temporal para ${u.username} y se enviará a ${u.email}. La contraseña actual dejará de funcionar. ¿Continuar?`)) return;
+    if (!(await confirmar({ titulo: 'Reenviar credenciales', mensaje: `Se genera una contraseña temporal nueva para ${u.username} y se envía a ${u.email}. La contraseña actual deja de funcionar.`, textoConfirmar: 'Reenviar' }))) return;
     try {
       const res = await usuarioService.reenviarCredenciales(u.id);
       avisarEnvioCredenciales(res.data, 'Credenciales regeneradas');
@@ -785,68 +787,68 @@ function Field({ label, error, children }) {
 
 const S = {
   page:        { display: 'flex', minHeight: '100vh', fontFamily: "'Segoe UI', sans-serif" },
-  main:        { flex: 1, background: '#F0F7F7', padding: '24px', minWidth: 0 },
+  main:        { flex: 1, background: 'var(--color-surface-hover)', padding: '24px', minWidth: 0 },
   header:      { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' },
-  h1:          { fontSize: '26px', fontWeight: '700', color: '#0F2A2A', margin: 0 },
-  sub:         { color: '#888', margin: '4px 0 0', fontSize: '13px' },
+  h1:          { fontSize: '26px', fontWeight: '700', color: 'var(--color-text-primary)', margin: 0 },
+  sub:         { color: 'var(--color-border-input)', margin: '4px 0 0', fontSize: '13px' },
 
   // Tabs + PDF row
   tabsRow:        { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', gap: '12px', flexWrap: 'wrap' },
 
   // Búsqueda
   searchRow:   { display: 'flex', gap: '8px', marginBottom: '16px' },
-  searchInput: { flex: 1, padding: '11px 16px', borderRadius: '8px', border: '1.5px solid #B2DFDB', fontSize: '14px', outline: 'none', background: '#fff' },
-  btnLimpiar:  { padding: '11px 18px', borderRadius: '8px', border: '1.5px solid #B2DFDB', background: '#fff', cursor: 'pointer', fontSize: '14px', color: '#555' },
+  searchInput: { flex: 1, padding: '11px 16px', borderRadius: '8px', border: '1.5px solid var(--color-primary-soft)', fontSize: '14px', outline: 'none', background: 'var(--color-surface)' },
+  btnLimpiar:  { padding: '11px 18px', borderRadius: '8px', border: '1.5px solid var(--color-primary-soft)', background: 'var(--color-surface)', cursor: 'pointer', fontSize: '14px', color: '#555' },
 
   // Mensajes
-  msgBar:      { background: '#E8F5E9', border: '1px solid #A5D6A7', color: '#2E7D32', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },
-  errorBar:    { background: '#FFEBEE', border: '1px solid #EF9A9A', color: '#C62828', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },
+  msgBar:      { background: 'var(--color-success-soft)', border: '1px solid #A5D6A7', color: 'var(--color-success)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },
+  errorBar:    { background: 'var(--color-danger-soft)', border: '1px solid #EF9A9A', color: 'var(--color-danger)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },
 
   // Tabla
-  tableCard:   { background: '#fff', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)', overflow: 'hidden' },
+  tableCard:   { background: 'var(--color-surface)', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)', overflow: 'hidden' },
   tableScrollWrapper: { width: '100%', display: 'block', overflowX: 'auto', WebkitOverflowScrolling: 'touch' },
   table:       { width: '100%', minWidth: '1100px', borderCollapse: 'collapse', tableLayout: 'auto' },
-  tableHead:   { background: '#1B6B6B' },
-  th:          { color: '#fff', padding: '13px 14px', textAlign: 'left', fontSize: '13px', fontWeight: '600', whiteSpace: 'nowrap' },
+  tableHead:   { background: 'var(--color-primary)' },
+  th:          { color: 'var(--color-surface)', padding: '13px 14px', textAlign: 'left', fontSize: '13px', fontWeight: '600', whiteSpace: 'nowrap' },
   thNoWrap:    { whiteSpace: 'nowrap' },
-  tr:          { borderBottom: '1px solid #F0F7F7' },
-  td:          { padding: '12px 14px', fontSize: '13px', color: '#333', verticalAlign: 'middle', whiteSpace: 'nowrap', wordBreak: 'normal' },
-  empty:       { textAlign: 'center', padding: '48px', color: '#999', fontSize: '14px' },
+  tr:          { borderBottom: '1px solid var(--color-surface-hover)' },
+  td:          { padding: '12px 14px', fontSize: '13px', color: 'var(--color-text-primary)', verticalAlign: 'middle', whiteSpace: 'nowrap', wordBreak: 'normal' },
+  empty:       { textAlign: 'center', padding: '48px', color: 'var(--color-border-input)', fontSize: '14px' },
 
   // Separadores de grupo de rol
   groupRow:    {},
-  groupCell:   { padding: '6px 14px', fontSize: '11px', fontWeight: '700', letterSpacing: '0.5px', textTransform: 'uppercase', border: 'none' },
+  groupCell:   { padding: '6px 14px', fontSize: 'var(--font-size-xxs)', fontWeight: '700', letterSpacing: '0.5px', textTransform: 'uppercase', border: 'none' },
   groupLabel:  { display: 'flex', alignItems: 'center', gap: '8px' },
-  groupCount:  { background: 'rgba(0,0,0,0.1)', borderRadius: '20px', padding: '1px 8px', fontSize: '11px', fontWeight: '700' },
+  groupCount:  { background: 'rgba(0,0,0,0.1)', borderRadius: '20px', padding: '1px 8px', fontSize: 'var(--font-size-xxs)', fontWeight: '700' },
 
   // Badges
   rolBadge:    { padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: '600', whiteSpace: 'nowrap' },
 
   // Toggle
   toggle:      { width: '40px', height: '22px', borderRadius: '11px', position: 'relative', flexShrink: 0, transition: 'background 0.2s' },
-  toggleThumb: { position: 'absolute', top: '3px', width: '16px', height: '16px', borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.3)', transition: 'transform 0.2s' },
+  toggleThumb: { position: 'absolute', top: '3px', width: '16px', height: '16px', borderRadius: '50%', background: 'var(--color-surface)', boxShadow: '0 1px 3px rgba(0,0,0,0.3)', transition: 'transform 0.2s' },
 
   // Botones de acciones en tabla
   actions:     { display: 'flex', gap: '6px', flexWrap: 'nowrap', whiteSpace: 'nowrap' },
-  notaCredenciales: { gridColumn: '1 / -1', margin: 0, padding: '10px 12px', background: '#F0F7F7', border: '1px solid #CFE3E3', borderRadius: '8px', color: '#1B4F4F', fontSize: '13px', lineHeight: 1.5 },
-  btnEdit:     { background: '#E3F2FD', color: '#1565C0', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
-  btnDanger:   { background: '#FFEBEE', color: '#C62828', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
+  notaCredenciales: { gridColumn: '1 / -1', margin: 0, padding: '10px 12px', background: 'var(--color-surface-hover)', border: '1px solid var(--color-border)', borderRadius: '8px', color: 'var(--color-primary-strong)', fontSize: '13px', lineHeight: 1.5 },
+  btnEdit:     { background: 'var(--color-info-soft)', color: '#1565C0', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
+  btnDanger:   { background: 'var(--color-danger-soft)', color: 'var(--color-danger)', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
 
   // Botones principales
-  btnPrimary:  { background: 'linear-gradient(135deg, #1B6B6B, #2A9090)', color: '#fff', border: 'none', borderRadius: '8px', padding: '10px 20px', cursor: 'pointer', fontSize: '14px', fontWeight: '600' },
-  btnSecondary:{ background: '#F0F7F7', color: '#1B6B6B', border: '1.5px solid #1B6B6B', borderRadius: '8px', padding: '10px 20px', cursor: 'pointer', fontSize: '14px' },
-  btnPDF:         { background: '#fff', color: '#1B6B6B', border: '1.5px solid #1B6B6B', borderRadius: '8px', padding: '10px 18px', cursor: 'pointer', fontSize: '14px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' },
-  btnPDFDisabled: { background: '#F9FAFB', color: '#9CA3AF', border: '1.5px solid #E5E7EB', cursor: 'not-allowed' },
-  exportSelector: { display: 'flex', gap: '6px', background: '#fff', border: '1.5px solid #B2DFDB', borderRadius: '999px', padding: '4px' },
-  exportOption:   { border: 'none', background: 'transparent', color: '#4B5563', padding: '7px 12px', borderRadius: '999px', cursor: 'pointer', fontSize: '13px', fontWeight: '600' },
-  exportOptionActive: { background: '#1B6B6B', color: '#fff' },
+  btnPrimary:  { background: 'linear-gradient(135deg, var(--color-primary), #2A9090)', color: 'var(--color-surface)', border: 'none', borderRadius: '8px', padding: '10px 20px', cursor: 'pointer', fontSize: '14px', fontWeight: '600' },
+  btnSecondary:{ background: 'var(--color-surface-hover)', color: 'var(--color-primary)', border: '1.5px solid var(--color-primary)', borderRadius: '8px', padding: '10px 20px', cursor: 'pointer', fontSize: '14px' },
+  btnPDF:         { background: 'var(--color-surface)', color: 'var(--color-primary)', border: '1.5px solid var(--color-primary)', borderRadius: '8px', padding: '10px 18px', cursor: 'pointer', fontSize: '14px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' },
+  btnPDFDisabled: { background: 'var(--color-surface-alt)', color: 'var(--color-border-input)', border: '1.5px solid var(--color-surface-muted)', cursor: 'not-allowed' },
+  exportSelector: { display: 'flex', gap: '6px', background: 'var(--color-surface)', border: '1.5px solid var(--color-primary-soft)', borderRadius: '999px', padding: '4px' },
+  exportOption:   { border: 'none', background: 'transparent', color: 'var(--color-text-secondary)', padding: '7px 12px', borderRadius: '999px', cursor: 'pointer', fontSize: '13px', fontWeight: '600' },
+  exportOptionActive: { background: 'var(--color-primary)', color: 'var(--color-surface)' },
 
   // Modal
   overlay:     { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' },
-  modal:       { background: '#fff', borderRadius: '16px', padding: '24px', width: '100%', maxWidth: '660px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' },
-  modalTitle:  { color: '#0F2A2A', fontSize: '20px', fontWeight: '700', marginBottom: '18px', marginTop: 0, display: 'flex', alignItems: 'center', gap: '8px' },
-  sectionLabel:{ fontSize: '11px', fontWeight: '700', color: '#1B6B6B', textTransform: 'uppercase', letterSpacing: '1px', margin: '0 0 12px', borderBottom: '1px solid #E0F2F1', paddingBottom: '6px' },
+  modal:       { background: 'var(--color-surface)', borderRadius: '16px', padding: '24px', width: '100%', maxWidth: '660px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' },
+  modalTitle:  { color: 'var(--color-text-primary)', fontSize: '20px', fontWeight: '700', marginBottom: '18px', marginTop: 0, display: 'flex', alignItems: 'center', gap: '8px' },
+  sectionLabel:{ fontSize: 'var(--font-size-xxs)', fontWeight: '700', color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '1px', margin: '0 0 12px', borderBottom: '1px solid var(--color-primary-soft)', paddingBottom: '6px' },
   grid2:       { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '16px' },
-  input:       { padding: '10px 12px', borderRadius: '8px', border: '1.5px solid #B2DFDB', fontSize: '14px', outline: 'none', background: '#fff', color: '#333', width: '100%', boxSizing: 'border-box' },
+  input:       { padding: '10px 12px', borderRadius: '8px', border: '1.5px solid var(--color-primary-soft)', fontSize: '14px', outline: 'none', background: 'var(--color-surface)', color: 'var(--color-text-primary)', width: '100%', boxSizing: 'border-box' },
   modalActions:{ display: 'flex', gap: '12px', justifyContent: 'flex-end', marginTop: '24px' },
 };
