@@ -260,7 +260,7 @@ export default function Guardias() {
                             Finalizar
                           </button>
                         ) : (
-                          <span style={{ color: 'var(--color-border-strong)', fontSize: '12px' }}>Sin acción</span>
+                          <span style={{ color: 'var(--color-text-muted)', fontSize: '12px' }}>Sin acción</span>
                         )}
                       </td>
                     </tr>
@@ -298,12 +298,12 @@ const S = {
   warnBar:     { background: 'var(--color-warning-soft)', border: '1px solid var(--color-warning-soft)', color: 'var(--color-warning)', borderRadius: '12px', padding: '12px 16px', marginBottom: '16px' },
   infoBar:     { background: 'var(--color-info-soft)', border: '1px solid var(--color-border-strong)', color: 'var(--color-info-strong)', borderRadius: '12px', padding: '12px 16px', marginBottom: '16px' },
   input:       { width: '100%', border: '1.5px solid var(--color-border)', borderRadius: '10px', padding: '10px 12px', fontSize: '13px', color: 'var(--color-text-primary)', outline: 'none', background: 'var(--color-surface)', boxSizing: 'border-box' },
-  btnPrimary:  { background: 'var(--color-primary-strong)', color: 'var(--color-surface)', border: 'none', borderRadius: '10px', padding: '10px 20px', cursor: 'pointer', fontWeight: '700', fontSize: '13px' },
+  btnPrimary:  { background: 'var(--color-primary-strong)', color: 'var(--color-on-primary)', border: 'none', borderRadius: '10px', padding: '10px 20px', cursor: 'pointer', fontWeight: '700', fontSize: '13px' },
   btnSecondary:{ background: 'var(--color-surface-hover)', color: 'var(--color-primary-strong)', border: '1px solid var(--color-border)', borderRadius: '10px', padding: '7px 12px', cursor: 'pointer', fontSize: '12px' },
   table:       { width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' },
   th:          { textAlign: 'left', padding: '11px 12px', borderBottom: '2px solid var(--color-page-bg)', color: 'var(--color-primary-strong)', fontSize: '13px', fontWeight: '700', whiteSpace: 'normal' },
   td:          { padding: '11px 12px', borderBottom: '1px solid var(--color-page-bg)', color: 'var(--color-primary-strong)', fontSize: '13px', verticalAlign: 'middle', whiteSpace: 'normal', wordBreak: 'break-word' },
-  empty:       { padding: '28px', color: 'var(--color-border-input)', textAlign: 'center' },
+  empty:       { padding: '28px', color: 'var(--color-text-muted)', textAlign: 'center' },
   badge:       { display: 'inline-flex', padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: '600' },
   msgBar:      { background: 'var(--color-success-soft)', border: '1px solid var(--color-success-soft)', color: 'var(--color-success-strong)', borderRadius: '12px', padding: '12px 16px', marginBottom: '16px' },
   errorBar:    { background: 'var(--color-danger-soft)', border: '1px solid var(--color-danger-soft)', color: 'var(--color-danger-strong)', borderRadius: '12px', padding: '12px 16px', marginBottom: '16px' },

@@ -19,10 +19,10 @@ import BarChart from './BarChart';
 import { incidenteService, movilService } from '../../services/api';
 import { filtrarIncidentes, hayFiltrosActivos, serieDesdeIncidentes } from '../../utils/tableroFiltros';
 import { diaLocalServidor, enRangoDias } from '../../utils/fechas';
-import { CHART, COLOR_ESTADO, colorDe } from '../../utils/chartColors';
+import { paletaGrafico } from '../../utils/chartColors';
+import { useTema } from '../../context/TemaContext';
 import { etiquetaEstado } from '../../utils/estados';
 
-const TEAL = CHART.primario;
 
 function CustomTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
@@ -39,17 +39,18 @@ function CustomTooltip({ active, payload }) {
 }
 
 function HorizontalBarChart({ data, ariaLabel }) {
+  const C = paletaGrafico(useTema().tema);
   return (
     <div style={S.responsiveChart} role="img" aria-label={ariaLabel}>
       <ResponsiveContainer width="100%" height={250}>
         <RechartsBarChart data={data} layout="vertical" margin={{ top: 8, right: 12, left: 4, bottom: 8 }}>
-          <CartesianGrid horizontal={false} vertical stroke={CHART.grilla} />
+          <CartesianGrid horizontal={false} vertical stroke={C.grilla} />
           <XAxis
             type="number"
             allowDecimals={false}
             axisLine={false}
             tickLine={false}
-            tick={{ fill: CHART.eje, fontSize: 11 }}
+            tick={{ fill: C.eje, fontSize: 11 }}
           />
           <YAxis
             type="category"
@@ -57,12 +58,12 @@ function HorizontalBarChart({ data, ariaLabel }) {
             width={124}
             axisLine={false}
             tickLine={false}
-            tick={{ fill: CHART.texto, fontSize: 11 }}
+            tick={{ fill: C.texto, fontSize: 11 }}
           />
-          <Tooltip content={<CustomTooltip />} cursor={{ fill: CHART.cursor }} />
+          <Tooltip content={<CustomTooltip />} cursor={{ fill: C.cursor }} />
           <Bar dataKey="value" radius={[0, 5, 5, 0]} barSize={18}>
             {data.map((entry) => (
-              <Cell key={entry.label} fill={CHART.primario} />
+              <Cell key={entry.label} fill={C.primario} />
             ))}
           </Bar>
         </RechartsBarChart>
@@ -72,13 +73,14 @@ function HorizontalBarChart({ data, ariaLabel }) {
 }
 
 function DoughnutChart({ data, ariaLabel }) {
+  const C = paletaGrafico(useTema().tema);
   return (
     <div style={S.doughnutChart} role="img" aria-label={ariaLabel}>
       <ResponsiveContainer width="100%" height={250}>
         <PieChart>
           <Pie data={data} dataKey="value" nameKey="name" innerRadius="52%" outerRadius="78%" paddingAngle={3}>
             {data.map((entry, index) => (
-              <Cell key={entry.name} fill={colorDe(entry.clave, index)} />
+              <Cell key={entry.name} fill={C.colorDe(entry.clave, index)} />
             ))}
           </Pie>
           <Tooltip content={<CustomTooltip />} />
@@ -87,7 +89,7 @@ function DoughnutChart({ data, ariaLabel }) {
       <div style={S.doughnutLegend} aria-label="Referencias del gráfico">
         {data.map((entry, index) => (
           <span key={entry.name} style={S.legendItem}>
-            <span style={{ ...S.legendDot, background: colorDe(entry.clave, index) }} />
+            <span style={{ ...S.legendDot, background: C.colorDe(entry.clave, index) }} />
             {entry.name}
           </span>
         ))}
@@ -102,6 +104,7 @@ function SkeletonCard() {
 
 /** Gráficos de incidentes del Tablero gerencial. El rango ("YYYY-MM-DD", vacío = sin límite) lo maneja el tablero. */
 export default function IncidentCharts({ startDate = '', endDate = '', filtros = {} }) {
+  const C = paletaGrafico(useTema().tema);
   const [series, setSeries] = useState(null);
   const [fleetStatus, setFleetStatus] = useState({});
   const [incidents, setIncidents] = useState([]);
@@ -296,14 +299,14 @@ export default function IncidentCharts({ startDate = '', endDate = '', filtros =
               <div style={S.rechartsFrame}>
                 <ResponsiveContainer width="100%" height={260}>
                   <RechartsBarChart data={incidentsByPriority} margin={{ top: 8, right: 12, left: -12, bottom: 8 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={CHART.grilla} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={C.grilla} />
                     <XAxis dataKey="label" tick={{ fontSize: 11 }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                     <Tooltip content={<CustomTooltip />} />
                     <Legend wrapperStyle={S.legend} />
-                    <Bar dataKey="ALTA" name="Alta" stackId="priority" fill={COLOR_ESTADO.ALTA} />
-                    <Bar dataKey="MEDIA" name="Media" stackId="priority" fill={COLOR_ESTADO.MEDIA} />
-                    <Bar dataKey="BAJA" name="Baja" stackId="priority" fill={COLOR_ESTADO.BAJA} radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="ALTA" name="Alta" stackId="priority" fill={C.estado.ALTA} />
+                    <Bar dataKey="MEDIA" name="Media" stackId="priority" fill={C.estado.MEDIA} />
+                    <Bar dataKey="BAJA" name="Baja" stackId="priority" fill={C.estado.BAJA} radius={[4, 4, 0, 0]} />
                   </RechartsBarChart>
                 </ResponsiveContainer>
               </div>

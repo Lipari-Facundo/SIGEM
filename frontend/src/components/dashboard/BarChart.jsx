@@ -1,7 +1,7 @@
 import { CHART } from '../../utils/chartColors';
 
 // Una sola serie: un solo color (antes cada barra tenía uno distinto, sin significado)
-const COLOR_BARRA = CHART.primario;
+const COLOR_BARRA = 'var(--chart-1)'; // HTML, no SVG: sigue al tema solo
 
 export default function BarChart({ data = [], ariaLabel = 'Gráfico de barras horizontales', height = 120, vertical = false, xAxisTitle = '', yAxisTitle = '' }) {
   const maxValue = Math.max(...data.map((item) => item.value), 1);
@@ -49,7 +49,7 @@ export default function BarChart({ data = [], ariaLabel = 'Gráfico de barras ho
                 <div key={item.label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', flex: '1 1 0', minWidth: 28 }}>
                   <div style={{ width: '100%', display: 'flex', alignItems: 'flex-end', height: '100%', justifyContent: 'center' }}>
                     <div style={{ width: '70%', height: `${h}%`, background: COLOR_BARRA, borderRadius: '6px 6px 2px 2px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', boxShadow: 'inset 0 -6px 8px rgba(0,0,0,0.06)' }} title={`${item.label}: ${item.value}`}>
-                      <div style={{ fontSize: '11px', color: 'var(--color-surface)', padding: '2px 4px', borderRadius: '4px', marginBottom: 4, background: 'rgba(0,0,0,0.18)', display: item.value > 0 ? 'block' : 'none' }}>{item.value}</div>
+                      <div style={{ fontSize: '11px', color: 'var(--color-on-primary)', padding: '2px 4px', borderRadius: '4px', marginBottom: 4, background: 'rgba(0,0,0,0.18)', display: item.value > 0 ? 'block' : 'none' }}>{item.value}</div>
                     </div>
                   </div>
                   <div style={S.xLabel}>{showLabel ? item.label : ''}</div>

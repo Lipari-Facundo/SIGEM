@@ -42,7 +42,7 @@ const ROL_LABELS = {
 };
 
 const ROL_COLORS = {
-  ADM: { bg: 'var(--color-info-soft)', color: '#5B21B6' },
+  ADM: { bg: 'var(--color-info-soft)', color: 'var(--color-accent)' },
   DES: { bg: 'var(--color-info-soft)', color: 'var(--color-info)' },
   ENF: { bg: 'var(--color-success-soft)', color: 'var(--color-success-strong)' },
   JEF: { bg: 'var(--color-warning-soft)', color: 'var(--color-warning-strong)' },
@@ -760,7 +760,7 @@ const S = {
   main:        { flex: 1, background: 'var(--color-surface-hover)', padding: '24px', minWidth: 0 },
   header:      { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' },
   h1:          { fontSize: '26px', fontWeight: '700', color: 'var(--color-text-primary)', margin: 0 },
-  sub:         { color: 'var(--color-border-input)', margin: '4px 0 0', fontSize: '13px' },
+  sub:         { color: 'var(--color-text-muted)', margin: '4px 0 0', fontSize: '13px' },
 
   // Tabs + PDF row
   tabsRow:        { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', gap: '12px', flexWrap: 'wrap' },
@@ -772,24 +772,24 @@ const S = {
 
   // Mensajes
   msgBar:      { background: 'var(--color-success-soft)', border: '1px solid var(--color-success-soft)', color: 'var(--color-success)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },
-  errorBar:    { background: 'var(--color-danger-soft)', border: '1px solid #EF9A9A', color: 'var(--color-danger)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },
+  errorBar:    { background: 'var(--color-danger-soft)', border: '1px solid color-mix(in srgb, var(--color-danger) 35%, var(--color-border))', color: 'var(--color-danger)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },
 
   // Tabla
   tableCard:   { background: 'var(--color-surface)', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)', overflow: 'hidden' },
   tableScrollWrapper: { width: '100%', display: 'block', overflowX: 'auto', WebkitOverflowScrolling: 'touch' },
   table:       { width: '100%', minWidth: '1100px', borderCollapse: 'collapse', tableLayout: 'auto' },
-  tableHead:   { background: 'var(--color-primary)' },
-  th:          { color: 'var(--color-surface)', padding: '13px 14px', textAlign: 'left', fontSize: '13px', fontWeight: '600', whiteSpace: 'nowrap' },
+  tableHead:   { background: 'var(--color-hero)' },
+  th:          { color: 'var(--color-on-hero)', padding: '13px 14px', textAlign: 'left', fontSize: '13px', fontWeight: '600', whiteSpace: 'nowrap' },
   thNoWrap:    { whiteSpace: 'nowrap' },
   tr:          { borderBottom: '1px solid var(--color-surface-hover)' },
   td:          { padding: '12px 14px', fontSize: '13px', color: 'var(--color-text-primary)', verticalAlign: 'middle', whiteSpace: 'nowrap', wordBreak: 'normal' },
-  empty:       { textAlign: 'center', padding: '48px', color: 'var(--color-border-input)', fontSize: '14px' },
+  empty:       { textAlign: 'center', padding: '48px', color: 'var(--color-text-muted)', fontSize: '14px' },
 
   // Separadores de grupo de rol
   groupRow:    {},
   groupCell:   { padding: '6px 14px', fontSize: 'var(--font-size-xxs)', fontWeight: '700', letterSpacing: '0.5px', textTransform: 'uppercase', border: 'none' },
   groupLabel:  { display: 'flex', alignItems: 'center', gap: '8px' },
-  groupCount:  { background: 'rgba(0,0,0,0.1)', borderRadius: '20px', padding: '1px 8px', fontSize: 'var(--font-size-xxs)', fontWeight: '700' },
+  groupCount:  { background: 'color-mix(in srgb, currentColor 14%, transparent)', borderRadius: '20px', padding: '1px 8px', fontSize: 'var(--font-size-xxs)', fontWeight: '700' },
 
   // Badges
   rolBadge:    { padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: '600', whiteSpace: 'nowrap' },
@@ -805,13 +805,13 @@ const S = {
   btnDanger:   { background: 'var(--color-danger-soft)', color: 'var(--color-danger)', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
 
   // Botones principales
-  btnPrimary:  { background: 'linear-gradient(135deg, var(--color-primary), #2A9090)', color: 'var(--color-surface)', border: 'none', borderRadius: '8px', padding: '10px 20px', cursor: 'pointer', fontSize: '14px', fontWeight: '600' },
+  btnPrimary:  { background: 'linear-gradient(135deg, var(--color-primary), var(--color-primary-strong))', color: 'var(--color-on-primary)', border: 'none', borderRadius: '8px', padding: '10px 20px', cursor: 'pointer', fontSize: '14px', fontWeight: '600' },
   btnSecondary:{ background: 'var(--color-surface-hover)', color: 'var(--color-primary)', border: '1.5px solid var(--color-primary)', borderRadius: '8px', padding: '10px 20px', cursor: 'pointer', fontSize: '14px' },
   btnPDF:         { background: 'var(--color-surface)', color: 'var(--color-primary)', border: '1.5px solid var(--color-primary)', borderRadius: '8px', padding: '10px 18px', cursor: 'pointer', fontSize: '14px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' },
   btnPDFDisabled: { background: 'var(--color-surface-alt)', color: 'var(--color-border-input)', border: '1.5px solid var(--color-surface-muted)', cursor: 'not-allowed' },
   exportSelector: { display: 'flex', gap: '6px', background: 'var(--color-surface)', border: '1.5px solid var(--color-primary-soft)', borderRadius: '999px', padding: '4px' },
   exportOption:   { border: 'none', background: 'transparent', color: 'var(--color-text-secondary)', padding: '7px 12px', borderRadius: '999px', cursor: 'pointer', fontSize: '13px', fontWeight: '600' },
-  exportOptionActive: { background: 'var(--color-primary)', color: 'var(--color-surface)' },
+  exportOptionActive: { background: 'var(--color-primary)', color: 'var(--color-on-primary)' },
 
   // Modal
   overlay:     { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' },

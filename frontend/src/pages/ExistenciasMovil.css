@@ -23,8 +23,8 @@
   flex-wrap: wrap;
   gap: var(--spacing-4);
   padding: var(--spacing-5);
-  color: var(--color-on-primary);
-  background: var(--color-primary);
+  color: var(--color-on-hero);
+  background: var(--color-hero);
   border-radius: var(--radius-lg);
 }
 
@@ -35,14 +35,14 @@
 
 .existencias-movil-header > div:first-child > p:last-child {
   margin: var(--spacing-1) 0 0;
-  color: rgba(255, 255, 255, 0.88);
+  color: color-mix(in srgb, var(--color-on-hero) 88%, transparent);
   font-size: var(--font-size-sm);
 }
 
 .existencias-movil-eyebrow,
 .existencias-modal-eyebrow {
   margin: 0 0 var(--spacing-1);
-  color: rgba(255, 255, 255, 0.82);
+  color: color-mix(in srgb, var(--color-on-hero) 82%, transparent);
   font-size: var(--font-size-xs);
   font-weight: 700;
   text-transform: uppercase;
@@ -138,7 +138,7 @@
   justify-content: space-between;
   gap: var(--spacing-3);
   padding: 0.75rem 1rem;
-  background: rgba(248, 250, 252, 0.85);
+  background: color-mix(in srgb, var(--color-surface-alt) 85%, transparent);
   border-bottom: 1px solid var(--color-border);
 }
 

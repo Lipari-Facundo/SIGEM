@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   /* Spacing scale */
   --spacing-0: 0rem;
   --spacing-1: 0.2rem;
@@ -58,6 +59,14 @@
   --color-background: var(--color-page-bg);
   --color-border-input: #7f969b; /* 3.12:1, mínimo para bordes de controles */
   --color-overlay: rgba(15, 42, 48, 0.45);
+
+  /* Encabezados destacados (banda de color con texto blanco): en oscuro siguen oscuros */
+  --color-hero: #1b6b6b;
+  --color-hero-strong: #0f4f55;
+  --color-hero-deep: #0f2a30;
+  --color-on-hero: #ffffff;
+  /* Acento para roles DIR/ADM */
+  --color-accent: #6a1b9a;
 
   /* Foco de teclado */
   --focus-ring: 0 0 0 3px rgba(27, 107, 107, 0.35);
@@ -129,4 +138,65 @@
 @keyframes notificationPulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.03); }
+}
+
+/* ─── Modo oscuro ──────────────────────────────────────────────────────────
+   Mismos tokens, otros valores. Los colores de estado se aclaran para leerse sobre
+   fondo oscuro y el texto sobre botones de color pasa a ser oscuro (--color-on-primary).
+   Contrastes verificados (AA): texto 13.8, secundario 8.7, atenuado 6.9, primario 6.8,
+   estados ≥ 5.7 sobre la superficie; on-primary ≥ 6 sobre cualquier color de estado. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-page-bg: #0c1719;
+  --color-surface: #132326;
+  --color-surface-alt: #172a2e;
+  --color-surface-muted: #1a2f33;
+  --color-surface-hover: #1d3539;
+  --color-border: #27444a;
+  --color-border-strong: #36575e;
+  --color-border-input: #64868d;
+  --color-text-primary: #e3eff0;
+  --color-text-secondary: #aac3c7;
+  --color-text-muted: #91aeb3;
+
+  --color-primary: #4cb8ac;
+  --color-primary-soft: #16393a;
+  --color-primary-strong: #8adcd1;
+  --color-on-primary: #06201e;
+
+  --color-success: #4cbb78;
+  --color-success-soft: #13301f;
+  --color-success-strong: #93deb0;
+  --color-warning: #e0a23c;
+  --color-warning-soft: #35280e;
+  --color-warning-strong: #f3c97f;
+  --color-danger: #f0736b;
+  --color-danger-soft: #3b1718;
+  --color-danger-strong: #ffb0aa;
+  --color-info: #5aa9e6;
+  --color-info-soft: #102b40;
+  --color-info-strong: #a8d2f5;
+  --color-accent: #c9a2f0;
+
+  --color-hero: #17504f;
+  --color-hero-strong: #0f3a3b;
+  --color-hero-deep: #071416;
+  --color-on-hero: #f2fbfa;
+
+  --color-overlay: rgba(0, 0, 0, 0.6);
+  --focus-ring: 0 0 0 3px rgba(76, 184, 172, 0.45);
+  --focus-ring-danger: 0 0 0 3px rgba(240, 115, 107, 0.4);
+
+  --chart-1: #4cb8ac;
+  --chart-2: #7fd1c4;
+  --chart-3: #5aa9e6;
+  --chart-4: #e0a23c;
+  --chart-5: #b494e0;
+  --chart-6: #f0736b;
+
+  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 18px 50px rgba(0, 0, 0, 0.5);
+  --shadow-panel: 0 12px 30px rgba(0, 0, 0, 0.4);
 }

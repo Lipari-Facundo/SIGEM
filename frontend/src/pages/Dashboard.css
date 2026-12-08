@@ -13,8 +13,8 @@
   border-radius: var(--radius-lg);
   background:
     radial-gradient(600px 200px at 90% 0%, rgba(255, 255, 255, 0.12), transparent 70%),
-    linear-gradient(135deg, var(--color-primary-strong), var(--color-primary));
-  color: var(--color-on-primary);
+    linear-gradient(135deg, var(--color-hero-strong), var(--color-hero));
+  color: var(--color-on-hero);
   box-shadow: var(--shadow-md);
 }
 

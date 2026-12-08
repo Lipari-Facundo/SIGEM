@@ -7,12 +7,12 @@ import { fechaServidor, diaLocalServidor, enRangoDias } from '../utils/fechas';
 
 const PRIORIDAD_COLORS = {
   ALTA:  { background: 'var(--color-danger-soft)', color: 'var(--color-danger)' },
-  MEDIA: { background: 'var(--color-warning-soft)', color: '#F57F17' },
+  MEDIA: { background: 'var(--color-warning-soft)', color: 'var(--color-warning-strong)' },
   BAJA:  { background: 'var(--color-success-soft)', color: 'var(--color-success)' },
 };
 
 const ESTADO_COLORS = {
-  PENDIENTE:  { background: 'var(--color-warning-soft)', color: '#F57F17' },
+  PENDIENTE:  { background: 'var(--color-warning-soft)', color: 'var(--color-warning-strong)' },
   PENDIENTE_REASIGNACION: { background: 'var(--color-danger-soft)', color: 'var(--color-danger)' },
   EN_PROCESO: { background: 'var(--color-info-soft)', color: 'var(--color-info)' },
   RECHAZADO:  { background: 'var(--color-danger-soft)', color: 'var(--color-danger)' },
@@ -177,7 +177,7 @@ export default function MetricasUGL({ desde = '', hasta = '', filtros }) {
                         onClick={() => setFiltroPrioridad(p)}
                         style={{
                           ...S.chip,
-                          background: activo ? col : 'var(--color-surface, #fff)',
+                          background: activo ? col : 'var(--color-surface)',
                           color: activo ? 'var(--color-surface)' : 'var(--color-text-secondary)',
                           borderColor: activo ? col : 'var(--color-border)',
                         }}
@@ -202,7 +202,7 @@ export default function MetricasUGL({ desde = '', hasta = '', filtros }) {
                         onClick={() => setFiltroEstado(e)}
                         style={{
                           ...S.chip,
-                          background: activo ? col : 'var(--color-surface, #fff)',
+                          background: activo ? col : 'var(--color-surface)',
                           color: activo ? 'var(--color-surface)' : 'var(--color-text-secondary)',
                           borderColor: activo ? col : 'var(--color-border)',
                         }}

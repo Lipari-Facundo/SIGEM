@@ -362,7 +362,7 @@
 
 .internal-requisition-table th {
   padding: 0.75rem;
-  color: var(--color-surface);
+  color: var(--color-on-primary);
   background: var(--color-primary);
   font-size: 0.8rem;
 }
@@ -377,7 +377,7 @@
 .internal-requisition-table td:first-child small {
   display: block;
   margin-top: 0.2rem;
-  color: var(--color-border-input);
+  color: var(--color-text-muted);
 }
 
 .internal-requisition-table input {

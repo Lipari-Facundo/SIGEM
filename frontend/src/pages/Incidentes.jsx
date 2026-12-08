@@ -717,7 +717,7 @@ function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading
           )}
           {acciones.includes('EN_PROCESO') && (
             <button
-              style={{ ...SC.btn, background: 'var(--color-info)', color: 'var(--color-surface)' }}
+              style={{ ...SC.btn, background: 'var(--color-info)', color: 'var(--color-on-primary)' }}
               disabled={loading}
               onClick={() => onAccion(inc.id, 'EN_PROCESO')}
             >
@@ -735,7 +735,7 @@ function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading
           )}
           {acciones.includes('FINALIZADO') && (
             <button
-              style={{ ...SC.btn, background: 'var(--color-success)', color: 'var(--color-surface)' }}
+              style={{ ...SC.btn, background: 'var(--color-success)', color: 'var(--color-on-primary)' }}
               disabled={loading}
               onClick={() => onAccion(inc.id, 'FINALIZADO')}
             >
@@ -957,10 +957,10 @@ const S = {
   sub:        { color: 'var(--color-text-muted)', marginTop: '6px', fontSize: '14px' },
   card:       { background: 'var(--color-surface)', borderRadius: '16px', padding: '20px', marginBottom: '18px', boxShadow: '0 4px 16px rgba(0,0,0,0.06)' },
   sectionTitle:{ fontSize: '16px', fontWeight: '700', marginBottom: '18px', color: 'var(--color-primary-strong)', display: 'flex', alignItems: 'center', gap: '10px' },
-  countBadge: { background: 'var(--color-primary)', color: 'var(--color-surface)', borderRadius: '20px', padding: '2px 10px', fontSize: '13px', fontWeight: '700' },
+  countBadge: { background: 'var(--color-primary)', color: 'var(--color-on-primary)', borderRadius: '20px', padding: '2px 10px', fontSize: '13px', fontWeight: '700' },
   grid2:      { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' },
   input:      { width: '100%', border: '1.5px solid var(--color-border)', borderRadius: '10px', padding: '11px 14px', fontSize: '14px', color: 'var(--color-text-primary)', outline: 'none', background: 'var(--color-surface)', boxSizing: 'border-box' },
-  btnPrimary: { background: 'var(--color-primary-strong)', color: 'var(--color-surface)', border: 'none', borderRadius: '10px', padding: '12px 24px', cursor: 'pointer', fontWeight: '700', fontSize: '14px' },
+  btnPrimary: { background: 'var(--color-primary-strong)', color: 'var(--color-on-primary)', border: 'none', borderRadius: '10px', padding: '12px 24px', cursor: 'pointer', fontWeight: '700', fontSize: '14px' },
   btnSecondary: { borderRadius: '10px', padding: '12px 24px', cursor: 'pointer', fontWeight: '700', fontSize: '14px' },
   table:      { width: '100%', minWidth: '960px', borderCollapse: 'collapse' },
   accionesFila: { display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '6px' },
@@ -973,10 +973,10 @@ const S = {
   cardGrid:   { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', gap: '16px' },
   urgentSection: { background: 'var(--color-danger-soft)', border: '2px solid var(--color-danger)', borderRadius: '12px', padding: '14px', marginBottom: '18px' },
   urgentTitle: { color: 'var(--color-danger)', margin: '0 0 12px', fontSize: '16px' },
-  urgentItem: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '14px', padding: '12px', background: 'var(--color-surface)', borderRadius: '8px', marginTop: '8px', color: '#4a1c1c' },
-  btnUrgent: { background: 'var(--color-danger)', color: 'var(--color-surface)', border: 'none', borderRadius: '8px', padding: '9px 14px', cursor: 'pointer', fontWeight: '700', whiteSpace: 'nowrap' },
-  btnSmall: { background: 'var(--color-primary)', color: 'var(--color-surface)', border: 'none', borderRadius: '7px', padding: '8px 16px', cursor: 'pointer', fontSize: '12px', fontWeight: '700' },
-  btnSmallDanger: { background: 'var(--color-danger)', color: 'var(--color-surface)' },
+  urgentItem: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '14px', padding: '12px', background: 'var(--color-surface)', borderRadius: '8px', marginTop: '8px', color: 'var(--color-danger-strong)' },
+  btnUrgent: { background: 'var(--color-danger)', color: 'var(--color-on-primary)', border: 'none', borderRadius: '8px', padding: '9px 14px', cursor: 'pointer', fontWeight: '700', whiteSpace: 'nowrap' },
+  btnSmall: { background: 'var(--color-primary)', color: 'var(--color-on-primary)', border: 'none', borderRadius: '7px', padding: '8px 16px', cursor: 'pointer', fontSize: '12px', fontWeight: '700' },
+  btnSmallDanger: { background: 'var(--color-danger)', color: 'var(--color-on-primary)' },
   btnSmallDisabled: { background: 'var(--color-surface-muted)', color: 'var(--color-text-muted)', border: '1px solid var(--color-border)', borderRadius: '7px', padding: '6px 9px', cursor: 'not-allowed', fontSize: '12px', fontWeight: '700' },
   overlay: { position: 'fixed', inset: 0, zIndex: 'var(--z-modal)', background: 'rgba(15, 42, 48, 0.5)', display: 'grid', placeItems: 'center', padding: '1rem' },
   modal: { width: 'min(32rem, 100%)', background: 'var(--color-surface)', borderRadius: 'var(--radius-lg)', padding: '1.4rem', boxShadow: 'var(--shadow-lg)' },
@@ -984,7 +984,7 @@ const S = {
   modalText: { color: 'var(--color-text-secondary)', fontSize: '0.9rem' },
   modalActions: { display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '1rem' },
   btnCancel: { background: 'var(--color-surface-muted)', color: 'var(--color-text-primary)', border: 'none', borderRadius: '8px', padding: '10px 15px', cursor: 'pointer', fontWeight: '700' },
-  btnDanger: { background: 'var(--color-danger)', color: 'var(--color-surface)', border: 'none', borderRadius: '8px', padding: '10px 15px', cursor: 'pointer', fontWeight: '700' },
+  btnDanger: { background: 'var(--color-danger)', color: 'var(--color-on-primary)', border: 'none', borderRadius: '8px', padding: '10px 15px', cursor: 'pointer', fontWeight: '700' },
 };
 
 // ─── Estilos tarjeta de incidente ─────────────────────────────────────────────

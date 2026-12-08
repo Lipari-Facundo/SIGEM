@@ -65,7 +65,7 @@
   justify-content: space-between;
   gap: var(--spacing-3);
   padding: 0.75rem 1rem;
-  background: rgba(248, 250, 252, 0.85);
+  background: color-mix(in srgb, var(--color-surface-alt) 85%, transparent);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -173,7 +173,7 @@
 }
 
 .central-stock-row.is-low {
-  border-inline-start: 5px solid #d97706;
+  border-inline-start: 5px solid var(--color-warning);
   background: var(--color-warning-soft);
 }
 
@@ -198,7 +198,7 @@
 }
 
 .central-stock-summary-low {
-  color: #b45309;
+  color: var(--color-warning-strong);
 }
 
 .central-stock-alert {
@@ -207,7 +207,7 @@
   gap: var(--spacing-3);
   flex-wrap: wrap;
   padding: var(--spacing-3) var(--spacing-4);
-  border: 1px solid #f59e0b;
+  border: 1px solid var(--color-warning);
   border-inline-start-width: 6px;
   border-radius: var(--radius-md);
   background: var(--color-warning-soft);
@@ -278,7 +278,7 @@
   display: grid;
   gap: 2px;
   padding: 0.5rem 0.6rem;
-  border: 1px solid #fcd34d;
+  border: 1px solid var(--color-warning);
   border-radius: var(--radius-md);
   background: var(--color-warning-soft);
   color: var(--color-text-primary);

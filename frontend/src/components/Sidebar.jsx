@@ -1,5 +1,6 @@
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTema } from '../context/TemaContext';
 import NotificationBell from './NotificationBell';
 import { guardiaService } from '../services/api';
 import { useEffect, useState } from 'react';
@@ -13,6 +14,8 @@ export default function Sidebar() {
   const navigate  = useNavigate();
   const location  = useLocation();
   const { user, logout } = useAuth();
+  const { tema, alternarTema } = useTema();
+  const textoTema = tema === 'oscuro' ? 'Usar modo claro' : 'Usar modo oscuro';
   const { controlPendiente } = useControlMovilEstado();
   const [guardiaCentralActiva, setGuardiaCentralActiva] = useState(false);
 
@@ -137,6 +140,11 @@ export default function Sidebar() {
             </p>
           )}
         </nav>
+
+        <button type="button" onClick={alternarTema} className="sigem-sidebar__tema" aria-label={textoTema}>
+          <Icono nombre={tema === 'oscuro' ? 'sol' : 'luna'} tamano={18} />
+          <span>{tema === 'oscuro' ? 'Modo claro' : 'Modo oscuro'}</span>
+        </button>
 
         <div className="sigem-sidebar__usuario">
           <div className="sigem-sidebar__avatar" aria-hidden="true">

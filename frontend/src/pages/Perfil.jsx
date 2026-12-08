@@ -12,7 +12,7 @@ const ROL_LABEL = {
 
 const ROL_COLOR = {
   ADM: 'var(--color-primary)', ENF: 'var(--color-success)', JEF: 'var(--color-info)',
-  DES: 'var(--color-danger)', DIR: '#6A1B9A',
+  DES: 'var(--color-danger)', DIR: 'var(--color-accent)',
 };
 
 // Versión translúcida de un color (sirve igual para tokens var(--...) y para hex)
@@ -152,7 +152,7 @@ export default function Perfil() {
               </div>
             )}
             <button type="button" style={S.cameraBtn} onClick={() => fileRef.current.click()} title="Cambiar foto" aria-label="Cambiar foto de perfil">
-              <span aria-hidden="true" style={{ color: 'var(--color-surface)', fontSize: '0.8rem', lineHeight: 1 }}>✎</span>
+              <span aria-hidden="true" style={{ color: 'var(--color-on-primary)', fontSize: '0.8rem', lineHeight: 1 }}>✎</span>
             </button>
             <input
               ref={fileRef}
@@ -268,8 +268,8 @@ const S = {
   avatarWrap: { position: 'relative', display: 'inline-block' },
   avatarImg: { width: '78px', height: '78px', borderRadius: '50%', objectFit: 'cover', border: '3px solid var(--color-surface)', boxShadow: '0 8px 18px rgba(0,0,0,0.12)' },
   avatarPlaceholder: { width: '78px', height: '78px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '3px solid var(--color-surface)', boxShadow: '0 8px 18px rgba(0,0,0,0.12)' },
-  initials: { color: 'var(--color-surface)', fontSize: '28px', fontWeight: '800' },
-  cameraBtn: { position: 'absolute', bottom: '-1px', right: '-1px', width: '30px', height: '30px', borderRadius: '50%', border: '3px solid var(--color-surface)', background: 'var(--color-primary)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-surface)' },
+  initials: { color: 'var(--color-on-primary)', fontSize: '28px', fontWeight: '800' },
+  cameraBtn: { position: 'absolute', bottom: '-1px', right: '-1px', width: '30px', height: '30px', borderRadius: '50%', border: '3px solid var(--color-surface)', background: 'var(--color-primary)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-on-primary)' },
   
   heroInfo: { flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' },
   heroName: { fontSize: 'clamp(1.4rem, 4vw, 1.85rem)', fontWeight: '800', color: 'var(--color-text-primary)', margin: '0 0 6px' },

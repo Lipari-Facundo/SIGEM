@@ -22,8 +22,8 @@
   margin-bottom: var(--spacing-5);
   padding: var(--spacing-5) var(--spacing-6);
   border-radius: var(--radius-xl);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+  background: var(--color-hero);
+  color: var(--color-on-hero);
   box-shadow: var(--shadow-md);
 }
 
@@ -34,13 +34,13 @@
 
 .reposiciones-header p:last-child {
   margin: var(--spacing-2) 0 0;
-  color: rgba(255, 255, 255, 0.86);
+  color: color-mix(in srgb, var(--color-on-hero) 86%, transparent);
   font-size: var(--font-size-sm);
 }
 
 .reposiciones-overline {
   margin: 0 0 var(--spacing-1);
-  color: rgba(255, 255, 255, 0.72);
+  color: color-mix(in srgb, var(--color-on-hero) 72%, transparent);
   font-size: var(--font-size-xs);
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -601,7 +601,7 @@
 }
 
 .reposiciones-reject-block {
-  border-color: #f0caca;
+  border-color: color-mix(in srgb, var(--color-danger) 35%, var(--color-border));
 }
 
 .reposiciones-equipment-callout,

@@ -317,7 +317,7 @@
 }
 
 .control-item-status.is-pending {
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
 }
 
 .control-item-status.is-complete {
@@ -426,7 +426,7 @@
   padding: 8px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.96);
+  background: color-mix(in srgb, var(--color-surface) 96%, transparent);
   box-shadow: var(--shadow-sm);
   backdrop-filter: blur(8px);
 }
@@ -754,7 +754,7 @@
 }
 
 .controlHistoryCategory.has-issues {
-  border-left: 3px solid #d5a548;
+  border-left: 3px solid var(--color-warning);
 }
 
 .controlHistoryCategory > summary {
@@ -870,7 +870,7 @@
 }
 
 .controlHistoryTable tbody tr.has-issues td:first-child {
-  box-shadow: inset 2px 0 #e0b558;
+  box-shadow: inset 2px 0 var(--color-warning);
 }
 
 .controlHistoryItemMeta {
