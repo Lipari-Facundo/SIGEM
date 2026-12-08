@@ -2,7 +2,7 @@ export default function KpiCard({ label, value, meta, icon, trend, style, ...pro
   return (
     <article style={{ ...S.card, ...style }} {...props}>
       <div style={S.topRow}>
-        <div style={S.icon}>{icon}</div>
+        {icon ? <div style={S.icon}>{icon}</div> : <span />}
         <div style={S.meta}>{meta}</div>
       </div>
       <div style={S.value}>{value}</div>

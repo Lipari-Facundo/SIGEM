@@ -227,6 +227,7 @@
 .medical-row-actions button,
 .medical-danger-link { padding: 3px 0; border: 0; background: none; color: #117d79; font: inherit; font-size: 0.73rem; font-weight: 700; cursor: pointer; }
 .medical-row-actions .medical-danger-link { color: #ab5149; }
+.medical-row-actions .medical-primary-link { padding: 3px 8px; border-radius: 6px; background: #e7f2f1; color: #075e5a; }
 .medical-empty { padding: 30px !important; color: #829396 !important; text-align: center; }
 .medical-loading { padding: 18px; color: #6a8083; text-align: center; font-size: 0.82rem; }
 
@@ -279,3 +280,23 @@
   .medical-form-note { grid-column: auto; }
   .medical-table { min-width: 890px; }
 }
+
+/* Equipo fijo en el modal de recepción (abierto desde la fila del equipo) */
+.medical-equipo-fijo { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: #F0F7F7; border: 1px solid #CFE3E3; border-radius: 8px; }
+.medical-equipo-fijo span { font-size: 12px; font-weight: 600; color: #47525D; }
+.medical-equipo-fijo strong { color: #0F2A2A; }
+
+/* Acciones de fila: botones cortos con ícono */
+.medical-row-actions .medical-action { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border: 1px solid #cfe3e3; border-radius: 6px; background: #fff; color: #117d79; }
+.medical-row-actions .medical-action:hover { background: #e7f2f1; }
+.medical-row-actions .medical-action--primary { background: #e7f2f1; color: #075e5a; border-color: #b9dcda; }
+.medical-row-actions .medical-action--danger { color: #ab5149; border-color: #efd3d0; }
+.medical-row-actions .medical-action--danger:hover { background: #fbeeed; }
+/* Elegir tipo de mantenimiento */
+.medical-modal--chico { max-width: 460px; }
+.medical-elegir { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px 20px 20px; }
+.medical-elegir button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px; border: 1px solid #cfe3e3; border-radius: 10px; background: #f7fbfb; text-align: left; cursor: pointer; font: inherit; }
+.medical-elegir button:hover { border-color: #117d79; background: #e7f2f1; }
+.medical-elegir span { font-size: 1.4rem; }
+.medical-elegir strong { color: #0f2a2a; }
+.medical-elegir small { color: #5c6f72; font-size: 0.75rem; }

@@ -5,7 +5,7 @@
 }
 
 .internal-requisition-main {
-  width: min(1120px, 100%);
+  width: min(1400px, 100%);
   margin: 0 auto;
   padding: clamp(1.25rem, 3vw, 2.5rem);
 }
@@ -73,28 +73,23 @@
 }
 
 .internal-requisition-history-table .history-col-date {
-  width: 15%;
+  width: 16%;
 }
 
-.internal-requisition-history-table .history-col-status,
+.internal-requisition-history-table .history-col-status {
+  width: 13%;
+}
+
 .internal-requisition-history-table .history-col-priority {
-  width: 10%;
+  width: 12%;
 }
 
 .internal-requisition-history-table .history-col-requester {
-  width: 15%;
-}
-
-.internal-requisition-history-table .history-col-supplies {
-  width: 20%;
-}
-
-.internal-requisition-history-table .history-col-quantity {
-  width: 10%;
+  width: 27%;
 }
 
 .internal-requisition-history-table .history-col-actions {
-  width: 20%;
+  width: 32%;
 }
 
 .internal-requisition-history-table th,
@@ -515,3 +510,62 @@
     width: 100%;
   }
 }
+
+/* Filtros del historial (vista de auditoría del administrador) */
+.internal-requisition-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.internal-requisition-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.internal-requisition-filters input,
+.internal-requisition-filters select {
+  min-width: 9rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--color-border, #d6e4e3);
+  border-radius: 0.5rem;
+  font: inherit;
+  font-weight: 400;
+}
+
+.internal-requisition-archived-tag {
+  margin-left: 0.35rem;
+}
+
+.internal-requisition-field-error {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-danger);
+  font-size: 0.72rem;
+}
+
+.internal-requisition-table input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.internal-requisition-help {
+  margin: 0 0 0.75rem;
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+}
+
+/* Ver detalle */
+.internal-requisition-detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; color: #47525D; font-size: 0.8rem; }
+.internal-requisition-detail-gestion { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 12px 0 0; padding: 10px 12px; background: #F7FAFA; border: 1px solid #E3EEEE; border-radius: 8px; font-size: 0.82rem; }
+.internal-requisition-detail-gestion dt { font-weight: 700; color: #1B4F4F; }
+.internal-requisition-detail-gestion dd { margin: 0; color: #333; }
+.internal-requisition-table tfoot td { border-top: 2px solid #CFE3E3; }
+
+/* Historial: acciones en grilla */
+.history-cell-actions .internal-requisition-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.history-cell-actions .internal-requisition-action { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-width: 0; padding: 0.4rem 0.5rem !important; font-size: 0.74rem !important; white-space: nowrap; }

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import Sidebar from '../components/Sidebar';
 import { incidenteService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { fechaServidor } from '../utils/fechas';
+import { reglas, validar, hayErrores, MENSAJE_REVISAR } from '../utils/validaciones';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -35,6 +37,9 @@ const PRIORIDADES = [
   { value: 'BAJA',  label: '🟢 Baja' },
 ];
 
+// La edición no cambia a quién está asignado (eso se hace con "Reasignar").
+const CAMPOS_EDITABLES = ['prioridad', 'ubicacion', 'motivo', 'pacienteNombre', 'pacienteDni', 'descripcion'];
+
 const EMPTY_FORM = {
   guardiaId:      '',
   ubicacion:      '',
@@ -47,12 +52,23 @@ const EMPTY_FORM = {
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 
+const ESQUEMA_INCIDENTE = {
+  guardiaId:      [reglas.requerido('Elegí a quién asignar el incidente.')],
+  prioridad:      [reglas.requerido('Elegí la prioridad.')],
+  ubicacion:      [reglas.requerido('La ubicación es obligatoria.'), reglas.largoMaximo(255)],
+  motivo:         [reglas.requerido('El motivo es obligatorio.'), reglas.largoMaximo(255)],
+  pacienteNombre: [reglas.largoMaximo(255)],
+  pacienteDni:    [reglas.dni],
+  descripcion:    [reglas.largoMaximo(2000)],
+};
+
 export default function Incidentes() {
   const { user } = useAuth();
   const [incidentes, setIncidentes]     = useState([]);
   const [guardias, setGuardias]         = useState([]);
   const [atencionesDia, setAtencionesDia] = useState([]);
   const [form, setForm]                 = useState(EMPTY_FORM);
+  const [erroresCampo, setErroresCampo] = useState({});
   const [loading, setLoading]           = useState(false);
   const [msg, setMsg]                   = useState('');
   const [error, setError]               = useState('');
@@ -63,6 +79,10 @@ export default function Incidentes() {
   const [guardiaReasignacion, setGuardiaReasignacion] = useState('');
   const [incidenteCancelar, setIncidenteCancelar] = useState(null);
   const [motivoCancelacion, setMotivoCancelacion] = useState('');
+  const [filtros, setFiltros] = useState(FILTROS_VACIOS);
+  const [incidenteEditar, setIncidenteEditar] = useState(null);
+  const [formEdicion, setFormEdicion] = useState({});
+  const [erroresEdicion, setErroresEdicion] = useState({});
 
   useEffect(() => { cargarDatos(); }, [user]);
 
@@ -70,18 +90,20 @@ export default function Incidentes() {
 
   const cargarDatos = async () => {
     if (user?.rol === 'DES') {
-      try {
-        const [gRes, sRes] = await Promise.all([
-          incidenteService.listarGuardias(),
-          incidenteService.listarSeguimiento(),
-        ]);
-        setGuardias(gRes.data);
-        setIncidentes(sRes.data);
-        const pendientesRes = await incidenteService.pendientesReasignacion();
-        setPendientesReasignacion(pendientesRes.data);
-      } catch {
-        mostrarError('No se pudieron cargar los datos. Intentá de nuevo.');
-      }
+      // Cada bloque se carga por separado: si uno falla, el resto de la pantalla sigue funcionando.
+      const [gRes, sRes, pRes] = await Promise.allSettled([
+        incidenteService.listarGuardias(),
+        incidenteService.listarSeguimiento(),
+        incidenteService.pendientesReasignacion(),
+      ]);
+      const fallas = [];
+      if (gRes.status === 'fulfilled') setGuardias(Array.isArray(gRes.value.data) ? gRes.value.data : []);
+      else fallas.push('las guardias disponibles');
+      if (sRes.status === 'fulfilled') setIncidentes(Array.isArray(sRes.value.data) ? sRes.value.data : []);
+      else fallas.push('el seguimiento de incidentes');
+      if (pRes.status === 'fulfilled') setPendientesReasignacion(Array.isArray(pRes.value.data) ? pRes.value.data : []);
+      else fallas.push('los pendientes de reasignación');
+      if (fallas.length) mostrarError(`No se pudieron cargar ${fallas.join(', ')}. Intentá de nuevo.`);
       return;
     }
 
@@ -91,8 +113,8 @@ export default function Incidentes() {
         incidenteService.listarAsignados(),
         incidenteService.atencionesDel(),
       ]);
-      setIncidentes(asigRes.data);
-      setAtencionesDia(diaRes.data);
+      setIncidentes(Array.isArray(asigRes.data) ? asigRes.data : []);
+      setAtencionesDia(Array.isArray(diaRes.data) ? diaRes.data : []);
     } catch {
       mostrarError('No se pudieron cargar los incidentes.');
     }
@@ -103,18 +125,11 @@ export default function Incidentes() {
 
   // ─── Crear incidente (DES) ───────────────────────────────────
 
-  const validarFormulario = () => {
-    if (!form.guardiaId)         return 'Debe seleccionar a quién asignar el incidente';
-    if (!form.ubicacion?.trim()) return 'La ubicación es obligatoria';
-    if (!form.motivo?.trim())    return 'El motivo es obligatorio';
-    if (!form.prioridad)         return 'La prioridad es obligatoria';
-    return null;
-  };
-
   const crearIncidente = async () => {
     setError('');
-    const err = validarFormulario();
-    if (err) { mostrarError(err); return; }
+    const errores = validar(form, ESQUEMA_INCIDENTE);
+    setErroresCampo(errores);
+    if (hayErrores(errores)) { mostrarError(MENSAJE_REVISAR); return; }
 
     setLoading(true);
     try {
@@ -124,6 +139,7 @@ export default function Incidentes() {
       });
       mostrarMsg('✅ Incidente creado y asignado correctamente');
       setForm(EMPTY_FORM);
+      setErroresCampo({});
       await cargarDatos();
     } catch (e) {
       mostrarError(e.response?.data?.message || 'Error al crear el incidente');
@@ -212,6 +228,39 @@ export default function Incidentes() {
     setMotivoCancelacion('');
   };
 
+  const abrirEdicion = (inc) => {
+    setIncidenteEditar(inc);
+    setErroresEdicion({});
+    setFormEdicion(Object.fromEntries(CAMPOS_EDITABLES.map(c => [c, inc[c] ?? ''])));
+  };
+
+  const guardarEdicion = async () => {
+    const esquema = Object.fromEntries(CAMPOS_EDITABLES.map(c => [c, ESQUEMA_INCIDENTE[c]]));
+    const errores = validar(formEdicion, esquema);
+    setErroresEdicion(errores);
+    if (hayErrores(errores)) {
+      mostrarError(MENSAJE_REVISAR);
+      return;
+    }
+    setLoading(true);
+    try {
+      await incidenteService.editar(incidenteEditar.id, {
+        ...formEdicion,
+        ubicacion: formEdicion.ubicacion.trim(),
+        motivo: formEdicion.motivo.trim(),
+        pacienteNombre: formEdicion.pacienteNombre.trim(),
+        pacienteDni: formEdicion.pacienteDni.trim(),
+      });
+      mostrarMsg(`Incidente #${incidenteEditar.id} actualizado.`);
+      setIncidenteEditar(null);
+      await cargarDatos();
+    } catch (e) {
+      mostrarError(e.response?.data?.message || 'No se pudo editar el incidente.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const cancelarIncidente = async () => {
     const motivo = motivoCancelacion.trim();
     if (!motivo) {
@@ -247,7 +296,7 @@ export default function Incidentes() {
       <Sidebar />
       <main style={S.main}>
 
-        <header style={S.header}>
+        <header className="sigem-sticky-top" style={S.header}>
           <div>
             <h1 style={S.h1}>
               {user?.rol === 'DES' ? 'Gestión de Incidentes' : 'Mis Incidentes'}
@@ -275,9 +324,11 @@ export default function Incidentes() {
               <div style={S.grid2}>
 
                 {/* Asignar a (guardia activa) */}
-                <Field label="Asignar a: *">
+                <Field label="Asignar a: *" error={erroresCampo.guardiaId}>
                   <select
                     style={S.input}
+                    className={erroresCampo.guardiaId ? 'campo-invalido' : undefined}
+                    aria-invalid={Boolean(erroresCampo.guardiaId)}
                     value={form.guardiaId}
                     onChange={e => setForm({ ...form, guardiaId: e.target.value })}
                   >
@@ -291,9 +342,11 @@ export default function Incidentes() {
                 </Field>
 
                 {/* Prioridad */}
-                <Field label="Prioridad *">
+                <Field label="Prioridad *" error={erroresCampo.prioridad}>
                   <select
                     style={S.input}
+                    className={erroresCampo.prioridad ? 'campo-invalido' : undefined}
+                    aria-invalid={Boolean(erroresCampo.prioridad)}
                     value={form.prioridad}
                     onChange={e => setForm({ ...form, prioridad: e.target.value })}
                   >
@@ -304,9 +357,11 @@ export default function Incidentes() {
                 </Field>
 
                 {/* Ubicación */}
-                <Field label="Ubicación *">
+                <Field label="Ubicación *" error={erroresCampo.ubicacion}>
                   <input
                     style={S.input}
+                    className={erroresCampo.ubicacion ? 'campo-invalido' : undefined}
+                    aria-invalid={Boolean(erroresCampo.ubicacion)}
                     value={form.ubicacion}
                     onChange={e => setForm({ ...form, ubicacion: e.target.value })}
                     placeholder="Ej: Av. Córdoba 1234"
@@ -314,9 +369,11 @@ export default function Incidentes() {
                 </Field>
 
                 {/* Motivo */}
-                <Field label="Motivo *">
+                <Field label="Motivo *" error={erroresCampo.motivo}>
                   <input
                     style={S.input}
+                    className={erroresCampo.motivo ? 'campo-invalido' : undefined}
+                    aria-invalid={Boolean(erroresCampo.motivo)}
                     value={form.motivo}
                     onChange={e => setForm({ ...form, motivo: e.target.value })}
                     placeholder="Ej: Dolor torácico"
@@ -324,9 +381,11 @@ export default function Incidentes() {
                 </Field>
 
                 {/* Nombre del paciente */}
-                <Field label="Nombre del paciente">
+                <Field label="Nombre del paciente" error={erroresCampo.pacienteNombre}>
                   <input
                     style={S.input}
+                    className={erroresCampo.pacienteNombre ? 'campo-invalido' : undefined}
+                    aria-invalid={Boolean(erroresCampo.pacienteNombre)}
                     value={form.pacienteNombre}
                     onChange={e => setForm({ ...form, pacienteNombre: e.target.value })}
                     placeholder="Ej: Juan Pérez"
@@ -334,9 +393,11 @@ export default function Incidentes() {
                 </Field>
 
                 {/* DNI del paciente */}
-                <Field label="DNI del paciente">
+                <Field label="DNI del paciente" error={erroresCampo.pacienteDni}>
                   <input
                     style={S.input}
+                    className={erroresCampo.pacienteDni ? 'campo-invalido' : undefined}
+                    aria-invalid={Boolean(erroresCampo.pacienteDni)}
                     value={form.pacienteDni}
                     onChange={e => setForm({ ...form, pacienteDni: e.target.value })}
                     placeholder="Ej: 12345678"
@@ -346,9 +407,11 @@ export default function Incidentes() {
               </div>
 
               {/* Detalles ubicación (no obligatorio) */}
-              <Field label="Detalles ubicación">
+              <Field label="Detalles ubicación" error={erroresCampo.descripcion}>
                 <textarea
                   style={{ ...S.input, minHeight: '80px', resize: 'vertical' }}
+                  className={erroresCampo.descripcion ? 'campo-invalido' : undefined}
+                  aria-invalid={Boolean(erroresCampo.descripcion)}
                   value={form.descripcion}
                   onChange={e => setForm({ ...form, descripcion: e.target.value })}
                   placeholder="Referencias, piso, detalles del lugar..."
@@ -382,7 +445,8 @@ export default function Incidentes() {
                   ))}
                 </section>
               )}
-              <TableSeguimiento incidentes={incidentes} onReasignar={abrirReasignacion} onCancelar={abrirCancelacion} />
+              <FiltrosSeguimiento incidentes={incidentes} filtros={filtros} onChange={setFiltros} />
+              <TableSeguimiento incidentes={filtrarSeguimiento(incidentes, filtros)} onEditar={abrirEdicion} onReasignar={abrirReasignacion} onCancelar={abrirCancelacion} />
             </section>
           </>
         )}
@@ -459,7 +523,7 @@ export default function Incidentes() {
                               </span>
                             </td>
                             <td style={S.td}>
-                              {new Date(inc.fechaAsignacion).toLocaleTimeString('es-AR', {
+                              {fechaServidor(inc.fechaAsignacion).toLocaleTimeString('es-AR', {
                                 hour: '2-digit', minute: '2-digit'
                               })}
                             </td>
@@ -515,6 +579,55 @@ export default function Incidentes() {
               <button style={S.btnPrimary} disabled={loading || !guardiaReasignacion} onClick={reasignarIncidente}>
                 Confirmar reasignación
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {incidenteEditar && (
+        <div style={S.overlay}>
+          <div style={{ ...S.modal, width: 'min(40rem, 100%)' }} role="dialog" aria-modal="true" aria-labelledby="titulo-editar-incidente">
+            <h2 id="titulo-editar-incidente" style={S.modalTitle}>Editar incidente #{incidenteEditar.id}</h2>
+            <p style={S.modalText}>La asignación no cambia: para asignarlo a otro móvil usá "Reasignar".</p>
+            <div style={S.grid2}>
+              <Field label="Prioridad *" error={erroresEdicion.prioridad}>
+                <select
+                  style={S.input}
+                  className={erroresEdicion.prioridad ? 'campo-invalido' : undefined}
+                  value={formEdicion.prioridad}
+                  onChange={e => setFormEdicion({ ...formEdicion, prioridad: e.target.value })}
+                >
+                  {PRIORIDADES.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
+                </select>
+              </Field>
+              {[
+                ['ubicacion', 'Ubicación *'],
+                ['motivo', 'Motivo *'],
+                ['pacienteNombre', 'Nombre del paciente'],
+                ['pacienteDni', 'DNI del paciente'],
+              ].map(([campo, etiqueta]) => (
+                <Field key={campo} label={etiqueta} error={erroresEdicion[campo]}>
+                  <input
+                    style={S.input}
+                    className={erroresEdicion[campo] ? 'campo-invalido' : undefined}
+                    aria-invalid={Boolean(erroresEdicion[campo])}
+                    value={formEdicion[campo]}
+                    onChange={e => setFormEdicion({ ...formEdicion, [campo]: e.target.value })}
+                  />
+                </Field>
+              ))}
+            </div>
+            <Field label="Detalles ubicación" error={erroresEdicion.descripcion}>
+              <textarea
+                style={{ ...S.input, minHeight: '80px', resize: 'vertical' }}
+                className={erroresEdicion.descripcion ? 'campo-invalido' : undefined}
+                value={formEdicion.descripcion}
+                onChange={e => setFormEdicion({ ...formEdicion, descripcion: e.target.value })}
+              />
+            </Field>
+            <div style={S.modalActions}>
+              <button style={S.btnCancel} onClick={() => setIncidenteEditar(null)}>Volver</button>
+              <button style={S.btnPrimary} disabled={loading} onClick={guardarEdicion}>Guardar cambios</button>
             </div>
           </div>
         </div>
@@ -643,9 +756,76 @@ function DataRow({ icon, label, value }) {
 
 // ─── Sub-componente: tabla de seguimiento (DES) ───────────────────────────────
 
-function TableSeguimiento({ incidentes, onReasignar, onCancelar }) {
+const FILTROS_VACIOS = { estado: '', prioridad: '', asignado: '', movil: '' };
+const ESTADOS_ACTIVOS = ['PENDIENTE', 'PENDIENTE_REASIGNACION', 'EN_PROCESO'];
+const esCerrado = (inc) => inc.estado === 'FINALIZADO' || inc.estado === 'CANCELADO';
+
+function filtrarSeguimiento(incidentes, filtros) {
+  return incidentes.filter(inc =>
+    (!filtros.estado
+      || (filtros.estado === 'ACTIVOS' ? ESTADOS_ACTIVOS.includes(inc.estado) : inc.estado === filtros.estado))
+    && (!filtros.prioridad || inc.prioridad === filtros.prioridad)
+    && (!filtros.asignado || String(inc.asignadoA?.id ?? '') === filtros.asignado)
+    && (!filtros.movil || String(inc.movil?.id ?? '') === filtros.movil));
+}
+
+function opcionesUnicas(incidentes, obtener) {
+  const mapa = new Map();
+  incidentes.forEach(inc => {
+    const opcion = obtener(inc);
+    if (opcion && !mapa.has(opcion.value)) mapa.set(opcion.value, opcion);
+  });
+  return [...mapa.values()].sort((a, b) => a.label.localeCompare(b.label, 'es'));
+}
+
+function FiltrosSeguimiento({ incidentes, filtros, onChange }) {
+  const asignados = opcionesUnicas(incidentes, inc => inc.asignadoA && {
+    value: String(inc.asignadoA.id), label: `${inc.asignadoA.nombre} ${inc.asignadoA.apellido}`,
+  });
+  const moviles = opcionesUnicas(incidentes, inc => inc.movil && {
+    value: String(inc.movil.id), label: `${inc.movil.patente} (${inc.movil.numeroInterno})`,
+  });
+  const activos = Object.values(filtros).some(Boolean);
+  const cambiar = (campo) => (e) => onChange({ ...filtros, [campo]: e.target.value });
+  return (
+    <div style={S.filtrosBar} role="search" aria-label="Filtros de seguimiento">
+      <label style={S.filtroCampo}>Estado
+        <select style={S.filtroSelect} value={filtros.estado} onChange={cambiar('estado')}>
+          <option value="">Todos</option>
+          <option value="ACTIVOS">Activos (sin cerrar)</option>
+          {Object.entries(ESTADO_LABELS).map(([valor, etiqueta]) => <option key={valor} value={valor}>{etiqueta}</option>)}
+        </select>
+      </label>
+      <label style={S.filtroCampo}>Prioridad
+        <select style={S.filtroSelect} value={filtros.prioridad} onChange={cambiar('prioridad')}>
+          <option value="">Todas</option>
+          <option value="ALTA">Alta</option>
+          <option value="MEDIA">Media</option>
+          <option value="BAJA">Baja</option>
+        </select>
+      </label>
+      <label style={S.filtroCampo}>Asignado a
+        <select style={S.filtroSelect} value={filtros.asignado} onChange={cambiar('asignado')}>
+          <option value="">Todos</option>
+          {asignados.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      </label>
+      <label style={S.filtroCampo}>Móvil
+        <select style={S.filtroSelect} value={filtros.movil} onChange={cambiar('movil')}>
+          <option value="">Todos</option>
+          {moviles.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      </label>
+      <button type="button" style={S.filtroLimpiar} onClick={() => onChange(FILTROS_VACIOS)} disabled={!activos}>
+        Limpiar filtros
+      </button>
+    </div>
+  );
+}
+
+function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar }) {
   if (incidentes.length === 0) {
-    return <p style={S.emptyText}>No hay incidentes registrados todavía.</p>;
+    return <p style={S.emptyText}>No hay incidentes que coincidan con los filtros.</p>;
   }
   return (
     <div style={{ overflowX: 'auto' }}>
@@ -706,10 +886,15 @@ function TableSeguimiento({ incidentes, onReasignar, onCancelar }) {
                 </td>
                 <td className="text-center align-middle px-4 py-3" style={S.td}>{inc.pacienteNombre || '-'}</td>
                 <td className="text-center align-middle px-4 py-3" style={S.td}>
-                  {new Date(inc.fechaAsignacion).toLocaleString('es-AR')}
+                  {fechaServidor(inc.fechaAsignacion).toLocaleString('es-AR')}
                 </td>
                 <td className="text-center align-middle px-4 py-3" style={{ ...S.td, textAlign: 'center' }}>
                   <div className="flex flex-col items-center justify-center gap-2">
+                  {!esCerrado(inc) && (
+                    <button style={S.btnSmall} title="Editar los datos del incidente" onClick={() => onEditar(inc)}>
+                      ✏️ Editar
+                    </button>
+                  )}
                   {(inc.estado === 'PENDIENTE'
                     || inc.estado === 'PENDIENTE_REASIGNACION'
                     || inc.estado === 'EN_PROCESO') && (
@@ -747,11 +932,12 @@ function TableSeguimiento({ incidentes, onReasignar, onCancelar }) {
 
 // ─── Sub-componente Field ─────────────────────────────────────────────────────
 
-function Field({ label, children }) {
+function Field({ label, error, children }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
       <label style={{ fontSize: '13px', fontWeight: '600', color: '#333' }}>{label}</label>
       {children}
+      {error && <small className="campo-error" role="alert">{error}</small>}
     </div>
   );
 }
@@ -759,6 +945,10 @@ function Field({ label, children }) {
 // ─── Estilos principales ──────────────────────────────────────────────────────
 
 const S = {
+  filtrosBar:   { display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: "12px", marginBottom: "14px" },
+  filtroCampo:  { display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px", fontWeight: "600", color: "#3A4A4C" },
+  filtroSelect: { minWidth: "160px", border: "1.5px solid #D6E4E3", borderRadius: "8px", padding: "7px 10px", fontSize: "13px", background: "#fff" },
+  filtroLimpiar:{ background: "#F0F7F6", color: "#0F5C68", border: "1px solid #D6E4E3", borderRadius: "8px", padding: "8px 12px", cursor: "pointer", fontSize: "12px" },
   page:       { display: 'flex', minHeight: '100vh', fontFamily: "'Segoe UI', sans-serif" },
   main:       { flex: 1, background: '#F3F8F9', padding: '20px' },
   header:     { marginBottom: '16px' },

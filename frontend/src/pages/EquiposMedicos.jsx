@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Sidebar from '../components/Sidebar';
 import { equipoMedicoService } from '../services/api';
 import './EquiposMedicos.css';
+import useMensajeTemporal from '../hooks/useMensajeTemporal';
+import { comoLista } from '../utils/listas';
+import { fechaServidor } from '../utils/fechas';
+import { hoyIso } from '../utils/validaciones';
 
 const TABS = [
   { id: 'inventario', label: 'Inventario' },
@@ -35,12 +39,17 @@ const initialForm = {
   equipoEntranteId: '',
   movilId: '',
   responsableId: '',
-  fechaRealizacion: new Date().toISOString().slice(0, 10),
+  fechaRealizacion: hoyIso(),
   motivo: '',
   observaciones: '',
+  // true cuando el modal se abre desde la fila de un equipo: operación y equipo quedan fijos
+  bloqueado: false,
 };
 
 const getError = (error) => error.response?.data?.message || error.message || 'No se pudo completar la operación.';
+
+/** EN_MANTENIMIENTO es el estado vigente; MANTENIMIENTO es el valor histórico equivalente. */
+const ESTADOS_EN_MANTENIMIENTO = ['EN_MANTENIMIENTO', 'MANTENIMIENTO'];
 
 function StatusBadge({ value }) {
   const slug = String(value || 'SIN_ESTADO').toLowerCase().replaceAll('_', '-');
@@ -67,7 +76,7 @@ export default function EquiposMedicos() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useMensajeTemporal();
 
   const loadReferences = useCallback(async () => {
     const [typesResponse, mobilesResponse, responsibleResponse, insumosResponse] = await Promise.all([
@@ -76,10 +85,10 @@ export default function EquiposMedicos() {
       equipoMedicoService.responsables(),
       equipoMedicoService.insumosReutilizables(),
     ]);
-    setTipos(typesResponse.data.filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.codigo)));
-    setMoviles(mobilesResponse.data);
-    setResponsables(responsibleResponse.data);
-    setInsumosReutilizables(insumosResponse.data);
+    setTipos(comoLista(typesResponse.data).filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.codigo)));
+    setMoviles(comoLista(mobilesResponse.data));
+    setResponsables(comoLista(responsibleResponse.data));
+    setInsumosReutilizables(comoLista(insumosResponse.data));
   }, []);
 
   const loadInventory = useCallback(async () => {
@@ -88,8 +97,8 @@ export default function EquiposMedicos() {
       equipoMedicoService.inventario(params),
       equipoMedicoService.inventario(),
     ]);
-    setEquipos(filteredResponse.data.filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipo)));
-    setTodosEquipos(allResponse.data.filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipo)));
+    setEquipos(comoLista(filteredResponse.data).filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipo)));
+    setTodosEquipos(comoLista(allResponse.data).filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipo)));
   }, [filtros]);
 
   const loadSecondary = useCallback(async () => {
@@ -97,10 +106,10 @@ export default function EquiposMedicos() {
       equipoMedicoService.historial(),
       equipoMedicoService.operativos(),
     ]);
-    setHistorial(historyResponse.data.filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipoEquipo)));
-    setOperativos(operatingResponse.data.map((movil) => ({
+    setHistorial(comoLista(historyResponse.data).filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipoEquipo)));
+    setOperativos(comoLista(operatingResponse.data).map((movil) => ({
       ...movil,
-      equipos: movil.equipos.filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipo)),
+      equipos: comoLista(movil.equipos).filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipo)),
     })));
   }, []);
 
@@ -195,7 +204,8 @@ export default function EquiposMedicos() {
             await equipoMedicoService.recibirCorrectivo({
               equipoId: Number(form.equipoId),
               fechaRealizacion: form.fechaRealizacion,
-              responsableId: Number(form.responsableId),
+              // Opcional al recibir: si no se elige, queda registrado el coordinador que recibe.
+              responsableId: form.responsableId ? Number(form.responsableId) : null,
               observaciones: form.observaciones.trim() || null,
             });
             break;
@@ -215,8 +225,30 @@ export default function EquiposMedicos() {
     }
   };
 
-  const openAction = (action) => {
-    setForm({ ...initialForm, action });
+  const abrirVinculo = () => {
+    const tipo = tipos[0];
+    setMapping({ tipo: tipo?.codigo || '', insumoId: tipo?.insumoId ? String(tipo.insumoId) : '' });
+    setModal('mapping');
+    setError('');
+  };
+
+  // Un solo botón "Mantenimiento" por fila: primero se elige preventivo o correctivo.
+  const [equipoMantenimiento, setEquipoMantenimiento] = useState(null);
+  const elegirMantenimiento = (item) => {
+    setEquipoMantenimiento(item);
+    setError('');
+    setModal('elegir-mantenimiento');
+  };
+
+  const openAction = (action, equipoId = '') => {
+    setForm({
+      ...initialForm,
+      action,
+      equipoId: equipoId ? String(equipoId) : '',
+      fechaRealizacion: hoyIso(),
+      // Abierto desde la fila de un equipo: operación y equipo quedan fijos.
+      bloqueado: ['RECEPCION', 'PREVENTIVO', 'ENVIO'].includes(action) && Boolean(equipoId),
+    });
     setError('');
     setModal('movimiento');
   };
@@ -231,24 +263,27 @@ export default function EquiposMedicos() {
   ));
   const needsEquipment = ['RETIRO', 'ENVIO', 'PREVENTIVO', 'RECEPCION'].includes(form.action);
   const equipmentOptions = form.action === 'RECEPCION'
-    ? todosEquipos.filter((item) => item.estado === 'EN_MANTENIMIENTO')
+    ? todosEquipos.filter((item) => ESTADOS_EN_MANTENIMIENTO.includes(item.estado))
     : form.action === 'PREVENTIVO'
     ? todosEquipos.filter((item) => item.estado !== 'BAJA')
     : form.action === 'ENVIO'
-      ? todosEquipos.filter((item) => !['BAJA', 'EN_MANTENIMIENTO'].includes(item.estado))
+      ? todosEquipos.filter((item) => item.estado !== 'BAJA' && !ESTADOS_EN_MANTENIMIENTO.includes(item.estado))
       : assignedEquipment;
 
   return (
     <div className="medical-layout">
       <Sidebar />
       <main className="medical-page">
-        <header className="medical-header">
+        <header className="medical-header sigem-sticky-top">
           <div>
             <p className="medical-eyebrow">Gestión de activos clínicos</p>
             <h1>Equipos médicos</h1>
             <p>Inventario, asignaciones y mantenimiento de ECG, cardiodesfibriladores y respiradores.</p>
           </div>
           <div className="medical-header-actions">
+            <button type="button" className="medical-button medical-button--secondary" onClick={abrirVinculo}>
+              Vincular elemento de control
+            </button>
             <button type="button" className="medical-button medical-button--secondary" onClick={() => openAction('ASIGNACION')}>
               Registrar movimiento
             </button>
@@ -279,17 +314,6 @@ export default function EquiposMedicos() {
           <section className="medical-panel">
             <div className="medical-panel-heading">
               <div><h2>Inventario</h2><p>{equipos.length} equipos registrados</p></div>
-              <button type="button" className="medical-button medical-button--secondary" onClick={() => openAction('PREVENTIVO')}>
-                Registrar mantenimiento
-              </button>
-              <button type="button" className="medical-button medical-button--secondary" onClick={() => {
-                const tipo = tipos[0];
-                setMapping({ tipo: tipo?.codigo || '', insumoId: tipo?.insumoId ? String(tipo.insumoId) : '' });
-                setModal('mapping');
-                setError('');
-              }}>
-                Vincular elemento de control
-              </button>
             </div>
             <div className="medical-filters">
               <label>Tipo
@@ -339,20 +363,34 @@ export default function EquiposMedicos() {
                       <td>{item.proximoVencimiento || '—'}</td>
                       <td>
                         <div className="medical-row-actions">
-                          {!item.tipo && <button type="button" onClick={() => {
+                          {!item.tipo && <button type="button" className="medical-action" title="Asignar el tipo de equipo" onClick={() => {
                             setClasificacion({ equipoId: item.id, tipo: tipos[0]?.codigo || '', observaciones: '' });
                             setModal('clasificacion');
                             setError('');
                           }}>Clasificar</button>}
+                          {ESTADOS_EN_MANTENIMIENTO.includes(item.estado) && (
+                            <button
+                              type="button"
+                              className="medical-action medical-action--primary"
+                              title="Registrar que el equipo volvió de reparación y está funcionando"
+                              onClick={() => openAction('RECEPCION', item.id)}
+                            ><span aria-hidden="true">↩</span> Recibir</button>
+                          )}
+                          {item.estado !== 'BAJA' && !ESTADOS_EN_MANTENIMIENTO.includes(item.estado) && (
+                            <button
+                              type="button"
+                              className="medical-action"
+                              title="Registrar mantenimiento preventivo o enviar a reparación"
+                              onClick={() => elegirMantenimiento(item)}
+                            ><span aria-hidden="true">🔧</span> Mantenimiento</button>
+                          )}
                           {item.estado !== 'BAJA' && (
-                            <>
-                              <button type="button" onClick={() => openAction('PREVENTIVO')}>Mant.</button>
-                              <button
-                                type="button"
-                                className="medical-danger-link"
-                                onClick={() => { setEquipoBaja(item); setBaja({ motivo: '', observaciones: '' }); setModal('baja'); setError(''); }}
-                              >Baja</button>
-                            </>
+                            <button
+                              type="button"
+                              className="medical-action medical-action--danger"
+                              title="Dar de baja el equipo"
+                              onClick={() => { setEquipoBaja(item); setBaja({ motivo: '', observaciones: '' }); setModal('baja'); setError(''); }}
+                            ><span aria-hidden="true">⛔</span> Baja</button>
                           )}
                         </div>
                       </td>
@@ -374,7 +412,7 @@ export default function EquiposMedicos() {
                 <tbody>
                   {historial.map((item) => (
                     <tr key={`${item.tipoEvento}-${item.id}`}>
-                      <td>{item.fechaHora ? new Date(item.fechaHora).toLocaleString() : item.fechaRealizacion}</td>
+                      <td>{item.fechaHora ? fechaServidor(item.fechaHora).toLocaleString() : item.fechaRealizacion}</td>
                       <td><StatusBadge value={item.tipoEvento} /></td>
                       <td>
                         <strong>{item.tipoEquipo || 'Equipo'}</strong>
@@ -419,7 +457,29 @@ export default function EquiposMedicos() {
         {loading && <div className="medical-loading">Cargando datos del módulo…</div>}
       </main>
 
-      {modal && (
+      {modal === 'elegir-mantenimiento' && equipoMantenimiento && (
+        <div className="medical-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setModal('')}>
+          <section className="medical-modal medical-modal--chico" role="dialog" aria-modal="true" aria-labelledby="medical-elegir-title">
+            <header><div><p className="medical-eyebrow">Mantenimiento</p><h2 id="medical-elegir-title">
+              {equipoMantenimiento.tipoNombre || 'Equipo'} · N° {equipoMantenimiento.numeroSerie}
+            </h2></div><button type="button" className="medical-close" onClick={() => setModal('')} aria-label="Cerrar">×</button></header>
+            <div className="medical-elegir">
+              <button type="button" onClick={() => openAction('PREVENTIVO', equipoMantenimiento.id)}>
+                <span aria-hidden="true">🗓</span>
+                <strong>Preventivo</strong>
+                <small>Control programado. El equipo sigue en uso.</small>
+              </button>
+              <button type="button" onClick={() => openAction('ENVIO', equipoMantenimiento.id)}>
+                <span aria-hidden="true">🛠</span>
+                <strong>Correctivo</strong>
+                <small>Falla o avería. Se envía a reparación.</small>
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {modal && modal !== 'elegir-mantenimiento' && (
         <div className="medical-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setModal('')}>
           <section className="medical-modal" role="dialog" aria-modal="true" aria-labelledby="medical-modal-title">
             <header><div><p className="medical-eyebrow">Gestión de activos</p><h2 id="medical-modal-title">
@@ -483,7 +543,7 @@ export default function EquiposMedicos() {
               {modal === 'movimiento' && (
                 <div className="medical-form-grid">
                   <label className="medical-span-two">Operación
-                    <select value={form.action} onChange={(event) => setForm({ ...initialForm, action: event.target.value })}>
+                    <select value={form.action} disabled={form.bloqueado} onChange={(event) => setForm({ ...initialForm, action: event.target.value })}>
                       {MOVEMENT_ACTIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
                     </select>
                   </label>
@@ -520,24 +580,32 @@ export default function EquiposMedicos() {
                       </label>
                     </>
                   )}
-                  {needsEquipment && (
+                  {needsEquipment && form.bloqueado && (
+                    <div className="medical-span-two medical-equipo-fijo">
+                      <span>{form.action === 'RECEPCION' ? 'Equipo que se recibe' : form.action === 'ENVIO' ? 'Equipo que se envía a reparación' : 'Equipo'}</span>
+                      {(() => {
+                        const equipo = todosEquipos.find((item) => String(item.id) === form.equipoId);
+                        return equipo
+                          ? <strong>{equipo.tipoNombre} · N° de serie {equipo.numeroSerie}{equipo.marca ? ` · ${equipo.marca}` : ''}{equipo.modelo ? ` ${equipo.modelo}` : ''}</strong>
+                          : <strong>Equipo #{form.equipoId}</strong>;
+                      })()}
+                    </div>
+                  )}
+                  {needsEquipment && !form.bloqueado && (
                     <label>{form.action === 'RECEPCION' ? 'Equipo en reparación' : 'Equipo'}
                       <select required value={form.equipoId} onChange={(event) => setForm({ ...form, equipoId: event.target.value })}>
                         <option value="">Seleccionar equipo</option>{equipmentOptions.map((item) => <option key={item.id} value={item.id}>{item.tipoNombre} · {item.numeroSerie}</option>)}
                       </select>
                     </label>
                   )}
-                  {['RETIRO', 'ENVIO'].includes(form.action) && (
-                    <label className="medical-span-two">Motivo<input required maxLength="500" value={form.motivo} onChange={(event) => setForm({ ...form, motivo: event.target.value })} /></label>
-                  )}
                   {['PREVENTIVO', 'RECEPCION'].includes(form.action) && (
-                    <label>Fecha de realización<input required type="date" max={new Date().toISOString().slice(0, 10)} value={form.fechaRealizacion} onChange={(event) => setForm({ ...form, fechaRealizacion: event.target.value })} /></label>
+                    <label>{form.action === 'RECEPCION' ? 'Fecha de recepción' : 'Fecha de realización'}<input required type="date" max={hoyIso()} value={form.fechaRealizacion} onChange={(event) => setForm({ ...form, fechaRealizacion: event.target.value })} /></label>
                   )}
                   {['ASIGNACION', 'RETIRO', 'ENVIO'].includes(form.action) && (
                     <label className="medical-span-two">Motivo<input required maxLength="500" value={form.motivo} onChange={(event) => setForm({ ...form, motivo: event.target.value })} /></label>
                   )}
-                  <label>Responsable enfermero{['PREVENTIVO', 'RECEPCION'].includes(form.action) ? '' : ' (opcional)'}
-                    <select required={['PREVENTIVO', 'RECEPCION'].includes(form.action)} value={form.responsableId} onChange={(event) => setForm({ ...form, responsableId: event.target.value })}>
+                  <label>Responsable enfermero{form.action === 'PREVENTIVO' ? '' : ' (opcional)'}
+                    <select required={form.action === 'PREVENTIVO'} value={form.responsableId} onChange={(event) => setForm({ ...form, responsableId: event.target.value })}>
                         <option value="">Seleccionar responsable</option>{responsables.map((item) => <option key={item.id} value={item.id}>{item.nombre}</option>)}
                     </select>
                   </label>

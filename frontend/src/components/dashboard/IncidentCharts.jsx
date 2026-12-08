@@ -13,11 +13,11 @@ import {
   YAxis,
 } from 'recharts';
 import './IncidentCharts.css';
-import DashboardHeader from './DashboardHeader';
 import ChartCard from './ChartCard';
 import KpiSummary from './KpiSummary';
 import BarChart from './BarChart';
 import { incidenteService, movilService } from '../../services/api';
+import { diaLocalServidor, enRangoDias } from '../../utils/fechas';
 
 const TEAL = '#1B6B6B';
 const DONUT_COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#FF6B6B'];
@@ -98,18 +98,13 @@ function SkeletonCard() {
   return <div style={S.skeletonCard} />;
 }
 
-export default function IncidentCharts() {
+/** Gráficos de incidentes del Tablero gerencial. El rango ("YYYY-MM-DD", vacío = sin límite) lo maneja el tablero. */
+export default function IncidentCharts({ startDate = '', endDate = '' }) {
   const [series, setSeries] = useState(null);
   const [fleetStatus, setFleetStatus] = useState({});
   const [incidents, setIncidents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [startDate, setStartDate] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 30);
-    return d.toISOString().slice(0, 10);
-  });
-  const [endDate, setEndDate] = useState(() => new Date().toISOString().slice(0, 10));
 
   useEffect(() => {
     let mounted = true;
@@ -117,7 +112,9 @@ export default function IncidentCharts() {
       setError('');
       setLoading(true);
       try {
-        const params = { startDate, endDate };
+        const params = {};
+        if (startDate) params.startDate = startDate;
+        if (endDate) params.endDate = endDate;
         const [dashboardRes, fleetRes, incidentsRes] = await Promise.all([
           incidenteService.dashboard(params),
           movilService.metricasEstado(),
@@ -128,7 +125,7 @@ export default function IncidentCharts() {
           setFleetStatus(fleetRes.data || {});
           setIncidents(incidentsRes.data || []);
         }
-      } catch (e) {
+      } catch {
         if (mounted) setError('No se pudieron cargar los datos del dashboard.');
       } finally {
         if (mounted) setLoading(false);
@@ -139,14 +136,6 @@ export default function IncidentCharts() {
       mounted = false;
     };
   }, [startDate, endDate]);
-
-  function applyPreset(days) {
-    const end = new Date();
-    const start = new Date();
-    start.setDate(end.getDate() - days + 1);
-    setStartDate(start.toISOString().slice(0, 10));
-    setEndDate(end.toISOString().slice(0, 10));
-  }
 
   const kpis = useMemo(() => {
     if (!series) return [];
@@ -213,8 +202,8 @@ export default function IncidentCharts() {
   const incidentsByPriority = useMemo(() => {
     const grouped = new Map();
     incidents.forEach((incident) => {
-      const date = String(incident.fechaAsignacion || '').slice(0, 10);
-      if (!date || (startDate && date < startDate) || (endDate && date > endDate)) return;
+      const date = diaLocalServidor(incident.fechaAsignacion);
+      if (!date || !enRangoDias(date, startDate, endDate)) return;
       if (!grouped.has(date)) grouped.set(date, { date, ALTA: 0, MEDIA: 0, BAJA: 0 });
       const priority = incident.prioridad;
       if (priority && priority in grouped.get(date)) grouped.get(date)[priority] += 1;
@@ -227,14 +216,6 @@ export default function IncidentCharts() {
 
   return (
     <div style={S.container}>
-      <DashboardHeader
-        startDate={startDate}
-        endDate={endDate}
-        onStartChange={(e) => setStartDate(e.target.value)}
-        onEndChange={(e) => setEndDate(e.target.value)}
-        onPreset={applyPreset}
-      />
-
       {error ? <div style={S.errorBanner}>{error}</div> : null}
 
       <section className="col-span-1 xl:col-span-12 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 kpi-summary-wrapper" aria-label="Resumen de indicadores">

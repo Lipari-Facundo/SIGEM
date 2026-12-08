@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -44,5 +45,153 @@ class IncidenteServiceTest {
         verify(incidenteRepository).findByIdAndAsignadoAUsername(31L, "enfermero-1");
         verify(incidenteRepository).save(incidente);
         verifyNoInteractions(guardiaRepository, notificacionService, historialRepository);
+    }
+
+    private Incidente incidenteEn(EstadoIncidente estado, IncidenteRepository repo) {
+        Incidente incidente = new Incidente();
+        incidente.setEstado(estado);
+        when(repo.findByIdAndAsignadoAUsername(40L, "enfermero-1")).thenReturn(Optional.of(incidente));
+        return incidente;
+    }
+
+    private IncidenteService serviceCon(IncidenteRepository repo) {
+        return new IncidenteService(repo, mock(GuardiaRepository.class), mock(NotificacionService.class),
+                mock(IncidenteHistorialAsignacionRepository.class));
+    }
+
+    private Usuario enfermero() {
+        Usuario enfermero = new Usuario();
+        enfermero.setUsername("enfermero-1");
+        return enfermero;
+    }
+
+    @Test
+    void noSePuedeFinalizarUnIncidenteQueTodaviaNoFueAceptado() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        incidenteEn(EstadoIncidente.PENDIENTE, repo);
+
+        assertThrows(com.sigem.backend.exception.ResourceConflictException.class,
+                () -> serviceCon(repo).actualizarEstado(40L, enfermero(), "FINALIZADO"));
+        verify(repo, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void unIncidenteCanceladoNoPuedeVolverAEnProceso() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        incidenteEn(EstadoIncidente.CANCELADO, repo);
+
+        assertThrows(com.sigem.backend.exception.ResourceConflictException.class,
+                () -> serviceCon(repo).actualizarEstado(40L, enfermero(), "EN_PROCESO"));
+    }
+
+    @Test
+    void finalizarDesdeEnProcesoRegistraLaFechaDeCierre() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        Incidente incidente = incidenteEn(EstadoIncidente.EN_PROCESO, repo);
+        when(repo.save(incidente)).thenReturn(incidente);
+
+        serviceCon(repo).actualizarEstado(40L, enfermero(), "FINALIZADO");
+
+        assertEquals(EstadoIncidente.FINALIZADO, incidente.getEstado());
+        org.junit.jupiter.api.Assertions.assertNotNull(incidente.getFechaCierre());
+    }
+
+    @Test
+    void unEstadoDesconocidoEsUnErrorDeValidacion() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        incidenteEn(EstadoIncidente.PENDIENTE, repo);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> serviceCon(repo).actualizarEstado(40L, enfermero(), "VOLANDO"));
+    }
+
+    @Test
+    void alIniciarGuardiaElEnfermeroNoVeIncidentesActivosDeGuardiasAnteriores() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        GuardiaRepository guardias = mock(GuardiaRepository.class);
+        IncidenteService service = new IncidenteService(repo, guardias, mock(NotificacionService.class),
+                mock(IncidenteHistorialAsignacionRepository.class));
+        java.time.LocalDateTime inicio = java.time.LocalDateTime.of(2026, 12, 7, 10, 0);
+        com.sigem.backend.model.Guardia guardia = new com.sigem.backend.model.Guardia();
+        guardia.setFechaInicio(inicio);
+        when(guardias.findByEnfermeroUsernameAndEstado("enfermero-1", com.sigem.backend.model.GuardiaEstado.ACTIVA))
+                .thenReturn(Optional.of(guardia));
+
+        Incidente viejoActivo = new Incidente();
+        viejoActivo.setEstado(EstadoIncidente.EN_PROCESO);
+        viejoActivo.setFechaAsignacion(inicio.minusDays(40));
+        Incidente viejoCerrado = new Incidente();
+        viejoCerrado.setEstado(EstadoIncidente.FINALIZADO);
+        viejoCerrado.setFechaAsignacion(inicio.minusDays(40));
+        Incidente nuevo = new Incidente();
+        nuevo.setEstado(EstadoIncidente.PENDIENTE);
+        nuevo.setFechaAsignacion(inicio.plusMinutes(30));
+        when(repo.findByAsignadoAUsernameOrderByFechaAsignacionDesc("enfermero-1"))
+                .thenReturn(java.util.List.of(nuevo, viejoActivo, viejoCerrado));
+
+        assertEquals(java.util.List.of(nuevo, viejoCerrado), service.listarAsignados(enfermero()));
+    }
+
+    private com.sigem.backend.dto.IncidenteEdicionDTO edicion() {
+        com.sigem.backend.dto.IncidenteEdicionDTO dto = new com.sigem.backend.dto.IncidenteEdicionDTO();
+        dto.setTitulo("Caída en vía pública");
+        dto.setUbicacion("Av. Colón 1200");
+        dto.setMotivo("Traumatismo");
+        dto.setPacienteDni("30111222");
+        dto.setPrioridad(com.sigem.backend.model.PrioridadIncidente.ALTA);
+        return dto;
+    }
+
+    @Test
+    void editarActualizaLosDatosDeUnIncidenteAbiertoSinTocarSuAsignacion() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        Incidente incidente = new Incidente();
+        incidente.setEstado(EstadoIncidente.PENDIENTE);
+        incidente.setUbicacion("Vieja");
+        Usuario enfermero = enfermero();
+        incidente.setAsignadoA(enfermero);
+        when(repo.findById(50L)).thenReturn(Optional.of(incidente));
+        when(repo.save(incidente)).thenReturn(incidente);
+
+        Incidente editado = serviceCon(repo).editar(50L, edicion());
+
+        assertEquals("Av. Colón 1200", editado.getUbicacion());
+        assertEquals(com.sigem.backend.model.PrioridadIncidente.ALTA, editado.getPrioridad());
+        assertSame(enfermero, editado.getAsignadoA());
+        assertEquals(EstadoIncidente.PENDIENTE, editado.getEstado());
+    }
+
+    @Test
+    void unIncidenteFinalizadoNoSePuedeEditar() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        Incidente incidente = new Incidente();
+        incidente.setEstado(EstadoIncidente.FINALIZADO);
+        when(repo.findById(51L)).thenReturn(Optional.of(incidente));
+
+        assertThrows(com.sigem.backend.exception.ResourceConflictException.class,
+                () -> serviceCon(repo).editar(51L, edicion()));
+    }
+
+    @Test
+    void elSeguimientoIncluyeLosIncidentesDeTodosLosDespachadores() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        Incidente deOtro = new Incidente();
+        when(repo.listarParaSeguimiento()).thenReturn(java.util.List.of(deOtro));
+
+        assertEquals(java.util.List.of(deOtro), serviceCon(repo).listarSeguimiento());
+    }
+
+    @Test
+    void editarSinTituloConservaElTituloQueYaTenia() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        Incidente incidente = new Incidente();
+        incidente.setEstado(EstadoIncidente.PENDIENTE);
+        incidente.setTitulo("Paro cardíaco");
+        when(repo.findById(52L)).thenReturn(Optional.of(incidente));
+        when(repo.save(incidente)).thenReturn(incidente);
+        com.sigem.backend.dto.IncidenteEdicionDTO dto = edicion();
+        dto.setTitulo(null);
+
+        assertEquals("Paro cardíaco", serviceCon(repo).editar(52L, dto).getTitulo());
     }
 }

@@ -43,13 +43,31 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !isLoginRequest) {
       localStorage.clear();
       window.location.href = '/login';
+    } else if (error.response?.status === 403 && error.response?.data?.debeCambiarPassword
+        && window.location.pathname !== '/cambiar-password') {
+      // Contraseña temporal pendiente (p. ej. el admin reenvió credenciales con la sesión abierta):
+      // se marca en el usuario guardado para que /cambiar-password no lo devuelva al dashboard.
+      try {
+        const guardado = JSON.parse(localStorage.getItem('user') || 'null');
+        if (guardado) localStorage.setItem('user', JSON.stringify({ ...guardado, debeCambiarPassword: true }));
+      } catch {
+        localStorage.clear();
+      }
+      window.location.href = localStorage.getItem('user') ? '/cambiar-password' : '/login';
     }
     return Promise.reject(error);
   }
 );
 
+export const tableroService = {
+  resumen: (params) => api.get('/tablero/resumen', { params }),
+};
+
 export const authService = {
   login: (credentials) => api.post('/auth/login', credentials),
+  cambiarPassword: (data) => api.post('/auth/cambiar-password', data),
+  recuperarPassword: (data) => api.post('/auth/recuperar-password', data),
+  restablecerPassword: (data) => api.post('/auth/restablecer-password', data),
 };
 
 export const usuarioService = {
@@ -57,6 +75,7 @@ export const usuarioService = {
   miPerfil:          ()          => api.get('/usuarios/me'),
   actualizarMiPerfil:(data)      => api.put('/usuarios/me', data),
   crear:             (data)      => api.post('/usuarios', data),
+  reenviarCredenciales: (id)     => api.post(`/usuarios/${id}/reenviar-credenciales`),
   modificar:         (id, data)  => api.put(`/usuarios/${id}`, data),
   cambiarEstado:     (id, activo)=> api.put(`/usuarios/${id}/estado`, { activo }),
   eliminar:          (id)        => api.delete(`/usuarios/${id}`),
@@ -89,6 +108,11 @@ export const inventarioService = {
   solicitudesPendientes: ()   => api.get('/inventario/reposicion/pendientes'),
   historialReposiciones: ()   => api.get('/inventario/reposicion/historial'),
   archivarReposicion: (id) => api.patch(`/inventario/reposicion/${id}/archivar`),
+  desarchivarReposicion: (id) => api.patch(`/inventario/reposicion/${id}/desarchivar`),
+  reposicionesArchivadas: () => api.get('/inventario/reposicion/archivadas'),
+  misReposiciones:   (archivadas) => api.get('/inventario/reposicion/mias', { params: { archivadas } }),
+  archivarMiReposicion:    (id) => api.patch(`/inventario/reposicion/mias/${id}/archivar`),
+  desarchivarMiReposicion: (id) => api.patch(`/inventario/reposicion/mias/${id}/desarchivar`),
   catalogoEdicionSolicitud: (id) => api.get(`/inventario/reposicion/${id}/catalogo-edicion`),
   modificarReposicion: (id, data) => api.put(`/inventario/reposicion/${id}`, data),
   entregarReposicion: (id, data) => api.post(`/inventario/reposicion/${id}/entregas`, data),
@@ -100,9 +124,12 @@ export const reposicionInternaService = {
   crear: (data) => api.post('/inventario/reposicion-interna', data),
   historial: () => api.get('/inventario/reposicion-interna'),
   archivadas: () => api.get('/inventario/reposicion-interna/archivadas'),
+  historialCompleto: () => api.get('/inventario/reposicion-interna/historial-completo'),
   alternarArchivo: (id) => api.patch(`/inventario/reposicion-interna/${id}/toggle-archivo`),
   actualizar: (id, data) => api.put(`/inventario/reposicion-interna/${id}`, data),
   exportarPdf: (id) => api.get(`/inventario/reposicion-interna/${id}/export/pdf`, { responseType: 'blob' }),
+  detalle: (id) => api.get(`/inventario/reposicion-interna/${id}`),
+  reabastecer: (id, data) => api.post(`/inventario/reposicion-interna/${id}/reabastecer`, data),
 };
 
 export const depositoCentralService = {
@@ -191,6 +218,8 @@ export const guardiaService = {
   listar:    ()       => api.get('/guardias/mias'),
   iniciar:   (data)   => api.post('/guardias', data),
   finalizar: (id)     => api.put(`/guardias/${id}/finalizar`),
+  turnos:    ()       => api.get('/guardias/turnos'),
+  panelEnfermeros: () => api.get('/guardias/panel-enfermeros'),
 };
 
 export const notificacionService = {
@@ -202,6 +231,7 @@ export const notificacionService = {
 export const incidenteService = {
   listarAsignados:   ()       => api.get('/incidentes/asignados'),
   listarSeguimiento: ()       => api.get('/incidentes/seguimiento'),
+  editar:            (id, data) => api.put(`/incidentes/${id}`, data),
   listarGuardias:    ()       => api.get('/incidentes/guardias-disponibles'),
   listarTodos:       ()       => api.get('/incidentes'),
   metricasUGL:       ()       => api.get('/incidentes/metricas-ugl'),

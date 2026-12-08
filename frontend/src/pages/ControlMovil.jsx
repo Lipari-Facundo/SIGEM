@@ -3,10 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
+import Tabs from '../components/ui/Tabs';
 import { controlService, guardiaService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useControlMovilEstado } from '../context/ControlMovilEstadoContext';
 import './ControlMovil.css';
+import useMensajeTemporal from '../hooks/useMensajeTemporal';
+import { fechaServidor } from '../utils/fechas';
 
 const CATEGORIAS = [
   { key: 'MEDICACION', label: 'Medicación', icon: '💊' },
@@ -42,7 +45,7 @@ export default function ControlMovil() {
   const [loading, setLoading] = useState(true);
   const [guardiaActiva, setGuardiaActiva] = useState(true);
   const [error, setError] = useState('');
-  const [mensaje, setMensaje] = useState('');
+  const [mensaje, setMensaje] = useMensajeTemporal();
   const [observaciones, setObservaciones] = useState('');
   const [cantidadPorInsumo, setCantidadPorInsumo] = useState({});
   const [estadoPorInsumo, setEstadoPorInsumo] = useState({});
@@ -840,7 +843,7 @@ export default function ControlMovil() {
     <div className="controlPage" style={S.page}>
       <Sidebar />
       <main className="controlMain" style={S.main}>
-        <header style={S.header}>
+        <header className="sigem-sticky-top" style={S.header}>
           <div className="control-heading">
             <p style={S.overline}>Control de móvil</p>
             <h1 style={S.h1}>Control del móvil asignado</h1>
@@ -850,7 +853,7 @@ export default function ControlMovil() {
               )}
               {user && <span><strong>Responsable</strong> {user.nombre} {user.apellido}</span>}
               {guardiaActual?.fechaInicio && (
-                <span><strong>Guardia desde</strong> {new Date(guardiaActual.fechaInicio).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</span>
+                <span><strong>Guardia desde</strong> {fechaServidor(guardiaActual.fechaInicio).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</span>
               )}
             </div>
           </div>
@@ -871,10 +874,15 @@ export default function ControlMovil() {
           </div>
         )}
 
-        <div style={S.tabs}>
-          <button style={{ ...S.tab, ...(tab === 'nuevo' ? S.tabActive : {}) }} onClick={() => setTab('nuevo')}>Nuevo control</button>
-          <button style={{ ...S.tab, ...(tab === 'mis' ? S.tabActive : {}) }} onClick={() => setTab('mis')}>Mis controles</button>
-        </div>
+        <Tabs
+          ariaLabel="Secciones del control del móvil"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { id: 'nuevo', label: 'Nuevo control' },
+            { id: 'mis', label: 'Mis controles' },
+          ]}
+        />
 
         {tab === 'nuevo' && controlCompletado ? (
           <section className="controlAlreadyCompleted" style={S.resultCard} role="status">
@@ -994,7 +1002,7 @@ export default function ControlMovil() {
                       <div style={S.controlCardMain}>
                         <div style={S.controlHeader}>
                           <div>
-                            <strong>{new Date(control.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</strong>
+                            <strong>{fechaServidor(control.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</strong>
                             <div style={S.meta}>Móvil {control.movilNumeroInterno} · {control.movilPatente}</div>
                           </div>
                           <span style={resultBadge(control.resultado)}>{control.resultado}</span>
@@ -1028,7 +1036,7 @@ export default function ControlMovil() {
                 </div>
                 <button className="controlHistoryClose" type="button" aria-label="Cerrar informe" onClick={() => setDetalleSeleccionado(null)}>×</button>
                 <div className="controlHistoryMeta">
-                  <span><strong>Fecha y hora</strong>{new Date(detalleSeleccionado.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</span>
+                  <span><strong>Fecha y hora</strong>{fechaServidor(detalleSeleccionado.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</span>
                   {detalleSeleccionado.enfermeroNombre && (
                     <span><strong>Enfermero responsable</strong>{detalleSeleccionado.enfermeroNombre}</span>
                   )}
@@ -1332,7 +1340,7 @@ const S = {
     background: 'var(--color-surface)', border: '1px solid var(--color-border-strong)',
     borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontWeight: 700,
   },
-  choiceActive: { color: 'var(--color-on-primary)', background: 'var(--color-primary)', borderColor: 'var(--color-primary)' },
+  choiceActive: { color: 'var(--color-on-primary)', background: 'var(--color-primary)', border: '1px solid var(--color-primary)' },
   select: {
     minWidth: '9rem', minHeight: '42px', padding: '0.55rem 0.7rem', color: 'var(--color-text-primary)',
     background: 'var(--color-surface)', border: '1px solid var(--color-border-strong)', borderRadius: 'var(--radius-sm)',
@@ -1353,7 +1361,7 @@ const S = {
     background: 'var(--color-surface)', border: '1px solid var(--color-border-strong)',
     borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontWeight: 700,
   },
-  segmentActive: { color: 'var(--color-on-primary)', background: 'var(--color-primary)', borderColor: 'var(--color-primary)' },
+  segmentActive: { color: 'var(--color-on-primary)', background: 'var(--color-primary)', border: '1px solid var(--color-primary)' },
   serialInput: {
     width: 'min(100%, 18rem)', minHeight: '42px', boxSizing: 'border-box', padding: '0.55rem 0.7rem',
     color: 'var(--color-text-primary)', background: 'var(--color-surface)', border: '1px solid var(--color-border-strong)',
@@ -1366,37 +1374,11 @@ const S = {
     background: 'var(--color-warning-soft)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)',
     cursor: 'pointer', fontWeight: 700,
   },
-  reasonActive: { borderColor: 'var(--color-warning)', boxShadow: 'inset 0 0 0 1px var(--color-warning)' },
+  reasonActive: { border: '1px solid var(--color-warning)', boxShadow: 'inset 0 0 0 1px var(--color-warning)' },
   noteToggle: { minHeight: '40px', padding: '0.4rem 0.7rem', color: 'var(--color-primary-strong)', background: 'transparent', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontWeight: 700 },
   noteInput: { width: '100%', minHeight: '42px', boxSizing: 'border-box', padding: '0.55rem 0.7rem', border: '1px solid var(--color-border-strong)', borderRadius: 'var(--radius-sm)', background: 'var(--color-surface)', color: 'var(--color-text-primary)' },
   pendingList: { display: 'grid', gap: '0.5rem', padding: '0.85rem', color: 'var(--color-warning-strong)', background: 'var(--color-warning-soft)', border: '1px solid var(--color-warning)', borderRadius: 'var(--radius-sm)' },
   pendingRow: { display: 'grid', gridTemplateColumns: 'minmax(7rem, auto) minmax(0, 1fr)', gap: '0.5rem', color: 'var(--color-text-primary)' },
-  tabs: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 'var(--spacing-2)',
-    marginBottom: 0,
-    borderBottom: '1px solid var(--color-border)',
-    overflowX: 'auto',
-    flexShrink: 0,
-  },
-  tab: {
-    flex: '0 0 auto',
-    minHeight: '44px',
-    padding: '0.8rem 1rem',
-    color: 'var(--color-text-secondary)',
-    background: 'transparent',
-    border: 'none',
-    borderBottom: '3px solid transparent',
-    cursor: 'pointer',
-    fontWeight: 700,
-    lineHeight: 1,
-    whiteSpace: 'nowrap',
-  },
-  tabActive: {
-    color: 'var(--color-primary-strong)',
-    borderBottomColor: 'var(--color-primary)',
-  },
   panel: {
     background: 'var(--color-surface)',
     border: '1px solid var(--color-border)',

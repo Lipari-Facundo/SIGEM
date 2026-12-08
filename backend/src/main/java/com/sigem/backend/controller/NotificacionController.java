@@ -21,20 +21,20 @@ public class NotificacionController {
     }
 
     @GetMapping("/mias")
-    @PreAuthorize("hasAnyRole('ENF', 'JEF')")
+    @PreAuthorize("hasAnyRole('ENF', 'JEF', 'DES')")
     public ResponseEntity<List<NotificacionDTO>> misNotificaciones(
             @AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.ok(notificacionService.listarMias(usuario));
     }
 
     @GetMapping("/mias/no-leidas/count")
-    @PreAuthorize("hasAnyRole('ENF', 'JEF')")
+    @PreAuthorize("hasAnyRole('ENF', 'JEF', 'DES')")
     public ResponseEntity<Long> contarNoLeidas(@AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.ok(notificacionService.contarNoLeidas(usuario));
     }
 
     @PutMapping("/{id}/leer")
-    @PreAuthorize("hasAnyRole('ENF', 'JEF')")
+    @PreAuthorize("hasAnyRole('ENF', 'JEF', 'DES')")
     public ResponseEntity<NotificacionDTO> marcarComoLeida(
             @PathVariable Long id, @AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.ok(notificacionService.marcarComoLeida(id, usuario));

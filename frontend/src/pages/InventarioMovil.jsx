@@ -3,9 +3,12 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import EmptyState from '../components/ui/EmptyState';
 import Button from '../components/ui/Button';
+import Tabs from '../components/ui/Tabs';
 import { incidenteService, inventarioService } from '../services/api';
 import { useControlMovilEstado } from '../context/ControlMovilEstadoContext';
 import './InventarioMovil.css';
+import useMensajeTemporal from '../hooks/useMensajeTemporal';
+import { fechaServidor } from '../utils/fechas';
 
 const CATEGORIAS = [
   { key: 'MEDICACION', label: 'Medicación', icon: '💊' },
@@ -51,7 +54,7 @@ export default function InventarioMovil() {
   const [incidenteId, setIncidenteId] = useState('');
   const [observacionesConsumo, setObservacionesConsumo] = useState('');
   const [guardando, setGuardando] = useState(false);
-  const [mensaje, setMensaje] = useState('');
+  const [mensaje, setMensaje] = useMensajeTemporal();
   const [error, setError] = useState('');
   const [solicitudes, setSolicitudes] = useState([]);
   const [loadingSolicitudes, setLoadingSolicitudes] = useState(false);
@@ -432,7 +435,7 @@ export default function InventarioMovil() {
     <div style={S.page}>
       <Sidebar />
       <main style={S.main}>
-        <header style={S.header}>
+        <header className="sigem-sticky-top" style={S.header}>
           <div>
             <p style={S.overline}>Operación del móvil</p>
             <h1 style={S.h1}>Inventario móvil</h1>
@@ -506,11 +509,16 @@ export default function InventarioMovil() {
 
         {!loading && guardiaActiva && (
           <>
-            <div style={S.tabs}>
-              <button style={{ ...S.tab, ...(vista === 'inventario' ? S.tabActive : {}) }} onClick={() => setVista('inventario')}>Stock actual</button>
-              <button style={{ ...S.tab, ...(vista === 'historial' ? S.tabActive : {}) }} onClick={() => setVista('historial')}>Historial de uso</button>
-              <button style={{ ...S.tab, ...(vista === 'solicitudes' ? S.tabActive : {}) }} onClick={() => setVista('solicitudes')}>Solicitudes de reposición</button>
-            </div>
+            <Tabs
+              ariaLabel="Secciones del inventario del móvil"
+              value={vista}
+              onChange={setVista}
+              items={[
+                { id: 'inventario', label: 'Stock actual' },
+                { id: 'historial', label: 'Historial de uso' },
+                { id: 'solicitudes', label: 'Solicitudes de reposición' },
+              ]}
+            />
 
             {vista === 'inventario' && (
               <>
@@ -1051,7 +1059,7 @@ export default function InventarioMovil() {
                 <thead><tr><th>Insumo</th><th>Solicitado</th><th>Entregado</th><th>Pendiente</th></tr></thead>
                 <tbody>{(solicitudDetalle.items || []).map(item => {
                   const reutilizable = item.tipo === 'REUTILIZABLE' || item.motivoCambio;
-                  const solicitudAbierta = ['PENDIENTE', 'PARCIAL'].includes(solicitudDetalle.estado);
+                  const solicitudAbierta = solicitudDetalle.estado === 'PENDIENTE';
                   return (
                     <tr key={item.id}>
                       <td>
@@ -1154,15 +1162,15 @@ function nombreEquipoCanonico(nombre) {
 }
 
 function formatearFecha(fecha) {
-  return new Date(fecha).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
+  return fechaServidor(fecha).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 function formatearDia(fecha) {
-  return new Date(fecha).toLocaleDateString('es-AR', { dateStyle: 'medium' });
+  return fechaServidor(fecha).toLocaleDateString('es-AR', { dateStyle: 'medium' });
 }
 
 function formatearHora(fecha) {
-  return new Date(fecha).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  return fechaServidor(fecha).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
 }
 
 const S = {
@@ -1179,13 +1187,10 @@ const S = {
   success: { marginBottom: 'var(--spacing-5)', padding: 'var(--spacing-4) var(--spacing-5)', color: 'var(--color-success)', background: '#eaf7ef', border: '1px solid #b9e4c8', borderRadius: 'var(--radius-md)' },
   error: { marginBottom: 'var(--spacing-4)', padding: 'var(--spacing-4) var(--spacing-5)', color: 'var(--color-danger)', background: '#fff0f0', border: '1px solid #f1c6c6', borderRadius: 'var(--radius-md)' },
   status: { padding: 'var(--spacing-7)', textAlign: 'center', color: 'var(--color-text-secondary)' },
-  tabs: { display: 'flex', gap: 'var(--spacing-2)', marginBottom: 'var(--spacing-5)', borderBottom: '1px solid var(--color-border)' },
   controlNotice: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(13rem, 0.42fr)', gap: 'var(--spacing-3)', alignItems: 'center', marginBottom: 'var(--spacing-4)', padding: 'var(--spacing-3) var(--spacing-4)', background: '#fff8e8', border: '1px solid var(--color-warning)', borderRadius: 'var(--radius-md)', color: 'var(--color-text-primary)' },
   controlNoticeText: { margin: '0.2rem 0 0', color: 'var(--color-text-secondary)', fontSize: 'var(--font-size-sm)' },
   exceptionToggle: { display: 'flex', alignItems: 'center', gap: 'var(--spacing-2)', fontSize: 'var(--font-size-sm)', fontWeight: 700 },
   exceptionInput: { gridColumn: '1 / -1', width: '100%', boxSizing: 'border-box', resize: 'vertical', padding: '0.55rem 0.7rem', border: '1px solid var(--color-border-strong)', borderRadius: 'var(--radius-sm)', font: 'inherit' },
-  tab: { padding: '0.8rem 1rem', color: 'var(--color-text-secondary)', background: 'transparent', border: 'none', borderBottom: '3px solid transparent', cursor: 'pointer', fontWeight: 700 },
-  tabActive: { color: 'var(--color-primary-strong)', borderBottomColor: 'var(--color-primary)' },
   categoryGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(19rem, 1fr))', gap: 'var(--spacing-5)' },
   category: { overflow: 'hidden', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', boxShadow: 'var(--shadow-sm)' },
   categoryHeader: { display: 'flex', alignItems: 'center', gap: 'var(--spacing-3)', padding: 'var(--spacing-4) var(--spacing-5)', background: 'var(--color-surface-alt)', borderBottom: '1px solid var(--color-border)' },
@@ -1255,7 +1260,7 @@ const S = {
   changeReasonLabel: { color: 'var(--color-text-secondary)', fontSize: 'var(--font-size-xs)', fontWeight: 700 },
   changeReasonChoices: { display: 'flex', flexWrap: 'wrap', gap: 'var(--spacing-2)' },
   changeReasonChip: { minHeight: '40px', padding: '0.45rem 0.7rem', color: 'var(--color-text-primary)', background: 'var(--color-surface)', border: '1px solid var(--color-border-strong)', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontWeight: 700 },
-  changeReasonChipActive: { color: 'var(--color-on-primary)', background: 'var(--color-primary)', borderColor: 'var(--color-primary)' },
+  changeReasonChipActive: { color: 'var(--color-on-primary)', background: 'var(--color-primary)', border: '1px solid var(--color-primary)' },
   changeReasonNote: { width: '100%', minHeight: '42px', boxSizing: 'border-box', padding: '0.6rem', color: 'var(--color-text-primary)', background: 'var(--color-surface)', border: '1px solid var(--color-border-strong)', borderRadius: 'var(--radius-sm)' },
   requestReason: { display: 'block', marginTop: '0.2rem', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-xs)' },
   consumableList: { display: 'grid', gap: 'var(--spacing-2)', maxHeight: '22rem', overflowY: 'auto', marginBottom: 'var(--spacing-5)' },
@@ -1275,7 +1280,7 @@ const S = {
   consumptionItemInfo: { minWidth: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 'var(--spacing-2)', flexWrap: 'wrap' },
   consumptionChoices: { display: 'flex', gap: '0.35rem', flexWrap: 'wrap' },
   consumptionChoice: { minWidth: '40px', minHeight: '40px', padding: '0.35rem', color: 'var(--color-text-primary)', background: 'var(--color-surface)', border: '1px solid var(--color-border-strong)', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontWeight: 700 },
-  consumptionChoiceActive: { color: 'var(--color-on-primary)', background: 'var(--color-primary)', borderColor: 'var(--color-primary)' },
+  consumptionChoiceActive: { color: 'var(--color-on-primary)', background: 'var(--color-primary)', border: '1px solid var(--color-primary)' },
   consumptionSelect: { width: '100%', minHeight: '42px', padding: '0.5rem 0.7rem', color: 'var(--color-text-primary)', background: 'var(--color-surface)', border: '1px solid var(--color-border-strong)', borderRadius: 'var(--radius-sm)' },
   consumptionActions: { position: 'sticky', bottom: '-1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--spacing-3)', flexWrap: 'wrap', margin: '0 calc(-1 * var(--spacing-6)) calc(-1 * var(--spacing-6))', padding: 'var(--spacing-3) var(--spacing-6)', background: 'var(--color-surface)', borderTop: '1px solid var(--color-border)' },
   consumptionFooterMeta: { color: 'var(--color-text-secondary)', fontSize: 'var(--font-size-sm)' },

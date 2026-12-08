@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import Button from '../components/ui/Button';
 import { reposicionInternaService } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import './RegistrarReposicionEnfermeria.css';
+import { fechaServidor } from '../utils/fechas';
+import useMensajeTemporal from '../hooks/useMensajeTemporal';
+import SolicitudInternaModal, { ESTADOS_REABASTECIBLES, ESTADO_BADGE_CLASSES, PRIORIDAD_BADGE_CLASSES, etiquetaEnum } from './SolicitudInternaModal';
 
 const PRIORIDADES = [
   { value: 'URGENTE', label: 'Urgente' },
@@ -10,22 +15,6 @@ const PRIORIDADES = [
   { value: 'PROGRAMADA', label: 'Programada' },
 ];
 
-const ESTADO_BADGE_CLASSES = {
-  PENDIENTE: 'is-pending',
-  EN_PROCESO: 'is-processing',
-  PARCIAL: 'is-pending',
-  APROBADA: 'is-completed',
-  COMPLETADA: 'is-completed',
-  ENTREGADA: 'is-completed',
-  RECHAZADA: 'is-rejected',
-  CANCELADA: 'is-neutral',
-};
-
-const PRIORIDAD_BADGE_CLASSES = {
-  URGENTE: 'is-urgent',
-  NORMAL: 'is-normal',
-  PROGRAMADA: 'is-scheduled',
-};
 
 const parseRequestDate = (value) => {
   if (!value) return null;
@@ -44,7 +33,37 @@ const getRequestTimestamp = (request) => {
   return parseRequestDate(request.fechaEmision || request.fecha)?.getTime() ?? null;
 };
 
+const ESTADOS_FILTRO = ['PENDIENTE', 'EN_PROCESO', 'PARCIAL', 'COMPLETADA', 'RECHAZADA', 'CANCELADA'];
+const FILTROS_VACIOS = { desde: '', hasta: '', solicitante: '', estado: '', prioridad: '' };
+
+const fechaLocalIso = (timestamp) => {
+  const fecha = new Date(timestamp);
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+  const dia = String(fecha.getDate()).padStart(2, '0');
+  return `${fecha.getFullYear()}-${mes}-${dia}`;
+};
+
+function filtrarHistorial(solicitudes, filtros) {
+  const texto = filtros.solicitante.trim().toLocaleLowerCase('es-AR');
+  return solicitudes.filter((request) => {
+    const timestamp = getRequestTimestamp(request);
+    const dia = timestamp !== null ? fechaLocalIso(timestamp) : '';
+    const solicitante = (request.solicitanteNombre || request.enfermeroNombre || '').toLocaleLowerCase('es-AR');
+    return (!filtros.desde || (dia && dia >= filtros.desde))
+      && (!filtros.hasta || (dia && dia <= filtros.hasta))
+      && (!texto || solicitante.includes(texto))
+      && (!filtros.estado || request.estado === filtros.estado)
+      && (!filtros.prioridad || request.prioridad === filtros.prioridad);
+  });
+}
+
 export default function RegistrarReposicionEnfermeria() {
+  const { user } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // El administrador audita: ve activas y archivadas, sin crear, editar ni archivar.
+  const esAdmin = user?.rol === 'ADM';
+  const [filtros, setFiltros] = useState(FILTROS_VACIOS);
   const [catalogo, setCatalogo] = useState([]);
   const [busqueda, setBusqueda] = useState('');
   const [insumoSeleccionado, setInsumoSeleccionado] = useState('');
@@ -70,12 +89,37 @@ export default function RegistrarReposicionEnfermeria() {
   const [cargandoArchivadas, setCargandoArchivadas] = useState(false);
   const [errorArchivadas, setErrorArchivadas] = useState('');
   const [actualizandoArchivoId, setActualizandoArchivoId] = useState(null);
+  const [modalSolicitud, setModalSolicitud] = useState(null); // { id, modo: 'detalle' | 'reabastecer' }
+  const [mensajeExito, setMensajeExito] = useMensajeTemporal(5000);
 
   useEffect(() => {
     let vigente = true;
+    if (esAdmin) {
+      setCargando(false);
+      return () => { vigente = false; };
+    }
     reposicionInternaService.catalogo()
       .then(({ data }) => {
-        if (vigente) setCatalogo(Array.isArray(data) ? data : []);
+        if (!vigente) return;
+        const lista = Array.isArray(data) ? data : [];
+        setCatalogo(lista);
+        // Viene de la alerta de stock bajo del depósito: precarga los insumos con la cantidad sugerida.
+        const sugeridos = Array.isArray(location.state?.sugeridos) ? location.state.sugeridos : [];
+        if (sugeridos.length > 0) {
+          const precargados = sugeridos
+            .map((sugerido) => {
+              const insumo = lista.find((item) => item.insumoId === sugerido.insumoId);
+              return insumo ? { ...insumo, cantidadSolicitada: String(Math.max(1, sugerido.cantidad || 1)) } : null;
+            })
+            .filter(Boolean);
+          if (precargados.length > 0) {
+            setItems(precargados);
+            if (sugeridos.some((sugerido) => sugerido.sinStock)) setPrioridad('URGENTE');
+            setMensajeExito(`Se cargaron ${precargados.length} insumos con stock bajo. Revisá las cantidades y enviá la solicitud.`);
+          }
+          // Se limpia el estado de navegación para no volver a precargar al recargar la página.
+          navigate(location.pathname, { replace: true, state: null });
+        }
       })
       .catch((exception) => {
         if (vigente) setError(exception.response?.data?.message || 'No se pudo cargar el catálogo autorizado.');
@@ -85,12 +129,14 @@ export default function RegistrarReposicionEnfermeria() {
       });
 
     return () => { vigente = false; };
-  }, []);
+  }, [esAdmin]);
 
   const cargarHistorial = useCallback(async () => {
     setCargandoHistorial(true);
     try {
-      const { data } = await reposicionInternaService.historial();
+      const { data } = esAdmin
+        ? await reposicionInternaService.historialCompleto()
+        : await reposicionInternaService.historial();
       setHistorial(Array.isArray(data) ? data : []);
       setError('');
     } catch (exception) {
@@ -98,7 +144,7 @@ export default function RegistrarReposicionEnfermeria() {
     } finally {
       setCargandoHistorial(false);
     }
-  }, []);
+  }, [esAdmin]);
 
   const cargarArchivadas = useCallback(async () => {
     setCargandoArchivadas(true);
@@ -314,19 +360,24 @@ export default function RegistrarReposicionEnfermeria() {
     await cargarArchivadas();
   };
 
+  const historialVisible = esAdmin ? filtrarHistorial(historial, filtros) : historial;
+
   return (
     <div className="internal-requisition-page">
       <Sidebar />
       <main className="internal-requisition-main">
-        <header className="internal-requisition-header">
+        <header className="internal-requisition-header sigem-sticky-top">
           <div>
             <p className="internal-requisition-eyebrow">Depósito central · Enfermería</p>
-            <h1>Solicitud interna de reposición</h1>
-            <p>Seleccioná los insumos autorizados para solicitar reposición del área.</p>
+            <h1>{esAdmin ? 'Solicitudes internas' : 'Solicitud interna de reposición'}</h1>
+            <p>{esAdmin
+              ? 'Registro de auditoría de todas las solicitudes internas, incluidas las archivadas.'
+              : 'Seleccioná los insumos autorizados para solicitar reposición del área.'}</p>
           </div>
         </header>
 
         {error && <div className="internal-requisition-alert is-error" role="alert">{error}</div>}
+        {mensajeExito && <div className="internal-requisition-alert is-success" role="status">{mensajeExito}</div>}
         {solicitud && (
           <div className="internal-requisition-alert is-success" role="status" aria-live="polite">
             <div>
@@ -334,7 +385,7 @@ export default function RegistrarReposicionEnfermeria() {
               <span>
                 {solicitud.solicitanteNombre || 'Solicitante autenticado'}
                 {solicitud.fechaEmision
-                  ? ` · ${new Date(solicitud.fechaEmision).toLocaleString('es-AR')}`
+                  ? ` · ${fechaServidor(solicitud.fechaEmision).toLocaleString('es-AR')}`
                   : ' · Fecha registrada automáticamente'}
               </span>
             </div>
@@ -344,6 +395,7 @@ export default function RegistrarReposicionEnfermeria() {
           </div>
         )}
 
+        {!esAdmin && (
         <form className="internal-requisition-card" onSubmit={crearSolicitud}>
           <section className="internal-requisition-catalog" aria-labelledby="internal-catalog-title">
             <div className="internal-requisition-section-heading">
@@ -463,22 +515,62 @@ export default function RegistrarReposicionEnfermeria() {
             </Button>
           </footer>
         </form>
+        )}
 
         <section className="internal-requisition-history" aria-labelledby="internal-history-title">
           <div className="internal-requisition-section-heading">
             <div>
               <h2 id="internal-history-title">Historial de solicitudes internas</h2>
-              <p>Las solicitudes pendientes pueden editarse durante los primeros 10 minutos.</p>
+              <p>{esAdmin
+                ? `${historialVisible.length} de ${historial.length} solicitudes (activas y archivadas).`
+                : 'Las solicitudes pendientes pueden editarse durante los primeros 10 minutos.'}</p>
             </div>
-            <Button type="button" onClick={abrirArchivadas}>
-              Ver Archivados
-            </Button>
+            {!esAdmin && (
+              <Button type="button" onClick={abrirArchivadas}>
+                Ver Archivados
+              </Button>
+            )}
           </div>
+
+          {esAdmin && (
+            <div className="internal-requisition-filters" role="search" aria-label="Filtros del historial">
+              <label>Desde
+                <input type="date" value={filtros.desde} max={filtros.hasta || undefined}
+                  onChange={(e) => setFiltros({ ...filtros, desde: e.target.value })} />
+              </label>
+              <label>Hasta
+                <input type="date" value={filtros.hasta} min={filtros.desde || undefined}
+                  onChange={(e) => setFiltros({ ...filtros, hasta: e.target.value })} />
+              </label>
+              <label>Solicitante
+                <input type="search" placeholder="Nombre" value={filtros.solicitante}
+                  onChange={(e) => setFiltros({ ...filtros, solicitante: e.target.value })} />
+              </label>
+              <label>Estado
+                <select value={filtros.estado} onChange={(e) => setFiltros({ ...filtros, estado: e.target.value })}>
+                  <option value="">Todos</option>
+                  {ESTADOS_FILTRO.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
+                </select>
+              </label>
+              <label>Prioridad
+                <select value={filtros.prioridad} onChange={(e) => setFiltros({ ...filtros, prioridad: e.target.value })}>
+                  <option value="">Todas</option>
+                  {PRIORIDADES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+                </select>
+              </label>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setFiltros(FILTROS_VACIOS)}
+                disabled={Object.values(filtros).every((valor) => !valor)}>
+                Limpiar filtros
+              </Button>
+            </div>
+          )}
 
           {cargandoHistorial ? (
             <p className="internal-requisition-muted">Cargando historial…</p>
-          ) : historial.length === 0 ? (
-            <div className="internal-requisition-empty">Todavía no hay solicitudes internas registradas.</div>
+          ) : historialVisible.length === 0 ? (
+            <div className="internal-requisition-empty">{historial.length === 0
+              ? 'Todavía no hay solicitudes internas registradas.'
+              : 'Ninguna solicitud coincide con los filtros.'}</div>
           ) : (
             <div className="internal-requisition-table-wrap internal-requisition-history-wrap">
               <table className="internal-requisition-table internal-requisition-history-table">
@@ -487,8 +579,6 @@ export default function RegistrarReposicionEnfermeria() {
                   <col className="history-col-status" />
                   <col className="history-col-priority" />
                   <col className="history-col-requester" />
-                  <col className="history-col-supplies" />
-                  <col className="history-col-quantity" />
                   <col className="history-col-actions" />
                 </colgroup>
                 <thead>
@@ -497,13 +587,11 @@ export default function RegistrarReposicionEnfermeria() {
                     <th>Estado</th>
                     <th>Prioridad</th>
                     <th>Solicitante</th>
-                    <th>Insumos</th>
-                    <th>Cantidad</th>
                     <th>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {historial.map((request) => (
+                  {historialVisible.map((request) => (
                     <tr key={request.id}>
                       <td className="history-cell-date">{getRequestTimestamp(request) !== null
                         ? new Intl.DateTimeFormat('es-AR', {
@@ -516,72 +604,75 @@ export default function RegistrarReposicionEnfermeria() {
                         <span className={`internal-requisition-badge ${
                           ESTADO_BADGE_CLASSES[request.estado] || 'is-neutral'
                         }`}>
-                          {request.estado || '—'}
+                          {etiquetaEnum(request.estado)}
                         </span>
+                        {esAdmin && request.archivado && (
+                          <span className="internal-requisition-badge is-neutral internal-requisition-archived-tag">
+                            Archivado
+                          </span>
+                        )}
                       </td>
                       <td>
                         <span className={`internal-requisition-badge ${
                           PRIORIDAD_BADGE_CLASSES[request.prioridad] || 'is-neutral'
                         }`}>
-                          {request.prioridad || '—'}
+                          {etiquetaEnum(request.prioridad)}
                         </span>
                       </td>
                       <td className="history-cell-requester">
                         {request.solicitanteNombre || request.enfermeroNombre || '—'}
                       </td>
-                      <td>
-                        {Array.isArray(request.items) && request.items.length > 0 ? (
-                          <div className="internal-requisition-history-items">
-                            {request.items.map((item) => (
-                              <div className="internal-requisition-history-item" key={item.id || item.insumoId}>
-                                {item.insumoNombre || `Insumo #${item.insumoId}`}
-                              </div>
-                            ))}
-                          </div>
-                        ) : 'Sin insumos'}
-                      </td>
-                      <td>
-                        {Array.isArray(request.items) && request.items.length > 0 ? (
-                          <div className="internal-requisition-history-items internal-requisition-quantities">
-                            {request.items.map((item) => (
-                              <div className="internal-requisition-history-item" key={item.id || item.insumoId}>
-                                {item.cantidadSolicitada ?? '—'}
-                              </div>
-                            ))}
-                          </div>
-                        ) : '—'}
-                      </td>
                       <td className="history-cell-actions">
                         <div className="internal-requisition-actions">
                           <Button
                             size="sm"
-                            style={{ padding: '0.35rem 0.3rem', fontSize: '0.66rem', minWidth: 0, flexShrink: 0 }}
+                            className="internal-requisition-action"
                             type="button"
-                            disabled={descargando}
-                            onClick={() => descargarPdf(request.id)}
+                            onClick={() => setModalSolicitud({ id: request.id, modo: 'detalle' })}
                           >
-                            {descargandoId === request.id ? 'Preparando…' : 'Descargar PDF'}
+                            <span aria-hidden="true">👁</span> Detalle
                           </Button>
-                          {estaEnVentanaDeEdicion(request) && (
+                          {!esAdmin && ESTADOS_REABASTECIBLES.includes(request.estado) && (
                             <Button
                               size="sm"
-                              style={{ padding: '0.35rem 0.3rem', fontSize: '0.66rem', minWidth: 0, flexShrink: 0 }}
+                              className="internal-requisition-action"
                               type="button"
-                              onClick={() => abrirEdicion(request)}
+                              onClick={() => setModalSolicitud({ id: request.id, modo: 'reabastecer' })}
                             >
-                              Editar
+                              <span aria-hidden="true">📦</span> Reabastecer
                             </Button>
                           )}
                           <Button
                             size="sm"
+                            className="internal-requisition-action"
+                            type="button"
+                            disabled={descargando}
+                            onClick={() => descargarPdf(request.id)}
+                          >
+                            {descargandoId === request.id ? 'Preparando…' : <><span aria-hidden="true">📄</span> PDF</>}
+                          </Button>
+                          {!esAdmin && estaEnVentanaDeEdicion(request) && (
+                            <Button
+                              size="sm"
+                              className="internal-requisition-action"
+                              type="button"
+                              onClick={() => abrirEdicion(request)}
+                            >
+                              <span aria-hidden="true">✏️</span> Editar
+                            </Button>
+                          )}
+                          {!esAdmin && (
+                          <Button
+                            size="sm"
                             variant="danger"
-                            style={{ padding: '0.35rem 0.3rem', fontSize: '0.66rem', minWidth: 0, flexShrink: 0 }}
+                            className="internal-requisition-action"
                             type="button"
                             disabled={actualizandoArchivoId === request.id}
                             onClick={() => alternarArchivo(request)}
                           >
-                            {actualizandoArchivoId === request.id ? 'Archivando…' : 'Archivar'}
+                            {actualizandoArchivoId === request.id ? 'Archivando…' : <><span aria-hidden="true">🗄</span> Archivar</>}
                           </Button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -591,6 +682,21 @@ export default function RegistrarReposicionEnfermeria() {
             </div>
           )}
         </section>
+
+        {modalSolicitud && (
+          <SolicitudInternaModal
+            key={`${modalSolicitud.id}-${modalSolicitud.modo}`}
+            solicitudId={modalSolicitud.id}
+            modo={modalSolicitud.modo}
+            onClose={() => setModalSolicitud(null)}
+            onReabastecida={async (data) => {
+              setModalSolicitud(null);
+              setMensajeExito(`Solicitud #${data.id}: ingreso registrado en el depósito central (estado ${data.estado}).`);
+              setHistorial((anteriores) => anteriores.map((request) => (request.id === data.id ? data : request)));
+              await cargarHistorial();
+            }}
+          />
+        )}
 
         {solicitudEditando && (
           <div className="internal-requisition-modal-backdrop" role="presentation">

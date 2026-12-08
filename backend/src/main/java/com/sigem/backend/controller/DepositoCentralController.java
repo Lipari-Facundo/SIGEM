@@ -48,8 +48,9 @@ public class DepositoCentralController {
     }
 
     @PostMapping("/stock")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<StockDepositoDTO> agregarInsumo(
-            @RequestBody StockDepositoCreateDTO dto,
+            @Valid @RequestBody StockDepositoCreateDTO dto,
             @AuthenticationPrincipal Usuario usuario) {
         guardiaService.exigirGuardiaCentralActiva(usuario);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -57,15 +58,17 @@ public class DepositoCentralController {
     }
 
     @PutMapping("/stock/{stockId}/minimo")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<StockDepositoDTO> actualizarMinimo(
             @PathVariable Long stockId,
-            @RequestBody CantidadMinimaDepositoDTO dto,
+            @Valid @RequestBody CantidadMinimaDepositoDTO dto,
             @AuthenticationPrincipal Usuario usuario) {
         guardiaService.exigirGuardiaCentralActiva(usuario);
         return ResponseEntity.ok(depositoCentralService.actualizarMinimo(stockId, dto, usuario));
     }
 
     @PostMapping("/stock/{insumoId}/ingreso")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<StockDepositoDTO> registrarIngresoStock(
             @PathVariable Long insumoId,
             @Valid @RequestBody IngresoStockDTO dto,
@@ -75,8 +78,9 @@ public class DepositoCentralController {
     }
 
     @PostMapping("/movimientos")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<StockDepositoDTO> registrarMovimiento(
-            @RequestBody MovimientoDepositoCreateDTO dto,
+            @Valid @RequestBody MovimientoDepositoCreateDTO dto,
             @AuthenticationPrincipal Usuario usuario) {
         guardiaService.exigirGuardiaCentralActiva(usuario);
         return ResponseEntity.ok(depositoCentralService.registrarMovimiento(dto, usuario));

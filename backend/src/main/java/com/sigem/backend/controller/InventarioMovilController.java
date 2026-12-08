@@ -80,7 +80,7 @@ public class InventarioMovilController {
     @PreAuthorize("hasRole('ENF')")
     public ResponseEntity<List<ConsumoInsumoDTO>> registrarConsumo(
             @AuthenticationPrincipal Usuario usuario,
-            @RequestBody ConsumoBatchDTO dto) {
+            @Valid @RequestBody ConsumoBatchDTO dto) {
         return ResponseEntity.ok(inventarioMovilService.registrarConsumo(usuario, dto));
     }
 
@@ -108,19 +108,19 @@ public class InventarioMovilController {
     @PreAuthorize("hasRole('ENF')")
     public ResponseEntity<SolicitudReposicionDTO> crearReposicion(
             @AuthenticationPrincipal Usuario usuario,
-            @RequestBody ReposicionCreateDTO dto) {
+            @Valid @RequestBody ReposicionCreateDTO dto) {
         return ResponseEntity.ok(inventarioMovilService.crearSolicitudReposicion(usuario, dto));
     }
 
     @GetMapping("/reposicion-interna/catalogo")
-    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<List<StockDepositoDTO>> catalogoReposicionInterna(
             @AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.ok(inventarioMovilService.catalogoReposicionEnfermeria(usuario));
     }
 
     @PostMapping("/reposicion-interna")
-    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<SolicitudReposicionDTO> crearReposicionInterna(
             @AuthenticationPrincipal Usuario usuario,
             @Valid @RequestBody ReposicionCreateDTO dto) {
@@ -135,14 +135,14 @@ public class InventarioMovilController {
     }
 
     @GetMapping("/reposicion-interna/archivadas")
-    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<List<SolicitudReposicionDTO>> listarReposicionesInternasArchivadas(
             @AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.ok(inventarioMovilService.listarSolicitudesInternasArchivadas(usuario));
     }
 
     @PatchMapping("/reposicion-interna/{id}/toggle-archivo")
-    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<SolicitudReposicionDTO> alternarArchivoReposicionInterna(
             @PathVariable Long id,
             @AuthenticationPrincipal Usuario usuario) {
@@ -150,12 +150,38 @@ public class InventarioMovilController {
     }
 
     @PutMapping("/reposicion-interna/{id}")
-    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<SolicitudReposicionDTO> actualizarReposicionInterna(
             @PathVariable Long id,
             @AuthenticationPrincipal Usuario usuario,
             @Valid @RequestBody ReposicionInternaUpdateDTO dto) {
         return ResponseEntity.ok(inventarioMovilService.actualizarSolicitudInterna(id, usuario, dto));
+    }
+
+    // Auditoría del administrador: activas y archivadas
+    @GetMapping("/reposicion-interna/historial-completo")
+    @PreAuthorize("hasRole('ADM')")
+    public ResponseEntity<List<SolicitudReposicionDTO>> historialCompletoReposicionesInternas() {
+        return ResponseEntity.ok(inventarioMovilService.listarSolicitudesInternasHistorialCompleto());
+    }
+
+    // Detalle de una solicitud interna
+    @GetMapping("/reposicion-interna/{id}")
+    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
+    public ResponseEntity<SolicitudReposicionDTO> detalleReposicionInterna(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(inventarioMovilService.obtenerSolicitudInterna(id, usuario));
+    }
+
+    // Reabastecer: registra lo recibido de una solicitud interna y suma al depósito central
+    @PostMapping("/reposicion-interna/{id}/reabastecer")
+    @PreAuthorize("hasRole('JEF')")
+    public ResponseEntity<SolicitudReposicionDTO> reabastecerReposicionInterna(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Usuario usuario,
+            @Valid @RequestBody ReposicionEntregaDTO dto) {
+        return ResponseEntity.ok(inventarioMovilService.reabastecerSolicitudInterna(id, usuario, dto));
     }
 
     @GetMapping("/reposicion-interna/{id}/export/pdf")
@@ -174,8 +200,25 @@ public class InventarioMovilController {
     @GetMapping("/reposicion/mias")
     @PreAuthorize("hasRole('ENF')")
     public ResponseEntity<List<SolicitudReposicionDTO>> misReposiciones(
-            @AuthenticationPrincipal Usuario usuario) {
-        return ResponseEntity.ok(inventarioMovilService.listarMisSolicitudes(usuario));
+            @AuthenticationPrincipal Usuario usuario,
+            @RequestParam(required = false) Boolean archivadas) {
+        return ResponseEntity.ok(archivadas == null
+                ? inventarioMovilService.listarMisSolicitudes(usuario)
+                : inventarioMovilService.listarMisSolicitudes(usuario, archivadas));
+    }
+
+    @PatchMapping("/reposicion/mias/{id}/archivar")
+    @PreAuthorize("hasRole('ENF')")
+    public ResponseEntity<SolicitudReposicionDTO> archivarMiReposicion(
+            @PathVariable Long id, @AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(inventarioMovilService.cambiarArchivoMiSolicitud(id, usuario, true));
+    }
+
+    @PatchMapping("/reposicion/mias/{id}/desarchivar")
+    @PreAuthorize("hasRole('ENF')")
+    public ResponseEntity<SolicitudReposicionDTO> desarchivarMiReposicion(
+            @PathVariable Long id, @AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(inventarioMovilService.cambiarArchivoMiSolicitud(id, usuario, false));
     }
 
     @GetMapping("/reposicion/mias/{id}")
@@ -187,21 +230,21 @@ public class InventarioMovilController {
     }
 
     @GetMapping("/reposicion/pendientes")
-    @PreAuthorize("hasAnyRole('DES', 'ADM', 'JEF')")
+    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
     public ResponseEntity<List<SolicitudReposicionDTO>> reposicionesPendientes(
             @AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.ok(inventarioMovilService.listarSolicitudesPendientes(usuario));
     }
 
     @GetMapping("/reposicion/historial")
-    @PreAuthorize("hasAnyRole('JEF', 'ADM', 'DES')")
+    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
     public ResponseEntity<List<SolicitudReposicionDTO>> historialReposiciones(
             @AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.ok(inventarioMovilService.listarHistorialSolicitudesReposicion(usuario));
     }
 
     @PatchMapping("/reposicion/{id}/archivar")
-    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<Void> archivarReposicion(
             @PathVariable Long id,
             @AuthenticationPrincipal Usuario usuario) {
@@ -209,8 +252,24 @@ public class InventarioMovilController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/reposicion/archivadas")
+    @PreAuthorize("hasRole('JEF')")
+    public ResponseEntity<List<SolicitudReposicionDTO>> reposicionesArchivadas(
+            @AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(inventarioMovilService.listarHistorialArchivado(usuario));
+    }
+
+    @PatchMapping("/reposicion/{id}/desarchivar")
+    @PreAuthorize("hasRole('JEF')")
+    public ResponseEntity<Void> desarchivarReposicion(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Usuario usuario) {
+        inventarioMovilService.desarchivarSolicitudReposicion(id, usuario);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/reposicion/{id}/catalogo-edicion")
-    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<List<InsumoStockDTO>> catalogoEdicionReposicion(
             @PathVariable Long id,
             @AuthenticationPrincipal Usuario usuario) {
@@ -218,7 +277,7 @@ public class InventarioMovilController {
     }
 
     @PutMapping("/reposicion/{id}")
-    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<SolicitudReposicionDTO> modificarReposicion(
             @PathVariable Long id,
             @Valid @RequestBody ReposicionCreateDTO dto,
@@ -227,19 +286,19 @@ public class InventarioMovilController {
     }
 
     @PostMapping("/reposicion/{id}/entregas")
-    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<SolicitudReposicionDTO> entregarReposicion(
             @PathVariable Long id,
-            @RequestBody ReposicionEntregaDTO dto,
+            @Valid @RequestBody ReposicionEntregaDTO dto,
             @AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.ok(inventarioMovilService.entregarSolicitudReposicion(id, dto, usuario));
     }
 
     @PutMapping("/reposicion/{id}/rechazar")
-    @PreAuthorize("hasAnyRole('JEF', 'ADM')")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<SolicitudReposicionDTO> rechazarReposicion(
             @PathVariable Long id,
-            @RequestBody ReposicionRechazoDTO dto,
+            @Valid @RequestBody ReposicionRechazoDTO dto,
             @AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.ok(inventarioMovilService.rechazarSolicitudReposicion(id, dto.getMotivo(), usuario));
     }

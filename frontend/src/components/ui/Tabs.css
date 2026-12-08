@@ -1,0 +1,83 @@
+.sigem-tabs {
+  display: flex;
+  gap: var(--spacing-2);
+  /* Se puede deslizar en pantallas angostas, pero sin barra de scroll visible */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.sigem-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.sigem-tabs--underline {
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: var(--spacing-5);
+}
+
+.sigem-tab {
+  flex: 0 0 auto;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.75rem 1rem;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: 0 solid transparent;
+}
+
+.sigem-tabs--underline .sigem-tab {
+  border-bottom-width: 3px;
+  margin-bottom: -1px;
+}
+
+.sigem-tabs--underline .sigem-tab:hover:not(.is-active) {
+  color: var(--color-text-primary);
+}
+
+.sigem-tabs--underline .sigem-tab.is-active {
+  color: var(--color-primary-strong);
+  border-bottom-color: var(--color-primary);
+}
+
+.sigem-tabs--pill {
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.sigem-tabs--pill .sigem-tab {
+  min-height: 36px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  border-width: 1.5px;
+  border-color: var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+}
+
+.sigem-tabs--pill .sigem-tab.is-active {
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.sigem-tab:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.sigem-tab__badge {
+  padding: 2px 7px;
+  border-radius: 10px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-size: 0.69rem;
+}

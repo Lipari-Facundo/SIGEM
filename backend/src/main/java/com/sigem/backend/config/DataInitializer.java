@@ -23,6 +23,7 @@ public class DataInitializer {
                 admin.setPassword(passwordEncoder.encode("admin123"));
                 admin.setNombre("Administrador");
                 admin.setApellido("Sistema");
+                admin.setDni("00000000");
                 admin.setEmail("admin@sigem.com");
                 admin.setRol(Rol.ADM);
                 admin.setActivo(true);

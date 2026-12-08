@@ -1,8 +1,13 @@
 package com.sigem.backend.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+
 public class GuardiaDTO {
 
     private Long movilId;
+    @NotBlank(message = "Elegí un turno")
+    @Size(max = 20, message = "Turno inválido")
     private String turno;
 
     public Long getMovilId() {

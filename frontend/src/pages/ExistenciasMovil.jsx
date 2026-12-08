@@ -4,6 +4,7 @@ import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
 import { existenciasMovilService } from '../services/api';
 import './ExistenciasMovil.css';
+import useMensajeTemporal from '../hooks/useMensajeTemporal';
 
 const CATEGORIAS = [
   { key: 'MEDICACION', label: 'Medicación', icon: '💊' },
@@ -37,7 +38,7 @@ export default function ExistenciasMovil() {
   const [loading, setLoading] = useState(true);
   const [loadingArchivados, setLoadingArchivados] = useState(false);
   const [error, setError] = useState('');
-  const [mensaje, setMensaje] = useState('');
+  const [mensaje, setMensaje] = useMensajeTemporal();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [expandedCategories, setExpandedCategories] = useState({});
@@ -192,7 +193,7 @@ export default function ExistenciasMovil() {
     <div className="existencias-movil-page">
       <Sidebar />
       <main className="existencias-movil-main">
-        <header className="existencias-movil-header">
+        <header className="existencias-movil-header sigem-sticky-top">
           <div>
             <p className="existencias-movil-eyebrow">Inventario de móviles</p>
             <h1>Existencias del Móvil</h1>

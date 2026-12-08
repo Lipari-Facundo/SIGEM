@@ -248,6 +248,30 @@ class EquiposMedicosServiceTest {
     }
 
     @Test
+    void unEquipoConElEstadoHistoricoMantenimientoSePuedeRecibirYVuelveAFuncionar() {
+        EquipoMedico equipo = registrar("ECG-020");
+        EquipoMedico guardado = equipoRepository.findById(equipo.getId()).orElseThrow();
+        guardado.setEstado(EstadoEquipoMedico.MANTENIMIENTO);
+        equipoRepository.saveAndFlush(guardado);
+
+        service.recibirDeMantenimiento(actor, mantenimiento(equipo, LocalDate.now()));
+
+        assertEquals(EstadoEquipoMedico.FUNCIONANDO, equipoRepository.findById(equipo.getId()).orElseThrow().getEstado());
+    }
+
+    @Test
+    void unEquipoConElEstadoHistoricoMantenimientoNoSePuedeVolverAEnviar() {
+        EquipoMedico equipo = registrar("ECG-021");
+        EquipoMedico guardado = equipoRepository.findById(equipo.getId()).orElseThrow();
+        guardado.setEstado(EstadoEquipoMedico.MANTENIMIENTO);
+        equipoRepository.saveAndFlush(guardado);
+
+        assertThrows(com.sigem.backend.exception.ResourceConflictException.class,
+                () -> service.enviarAMantenimiento(actor, new EquipoMovimientoDTO(
+                        equipo.getId(), null, enfermero.getId(), "AVERÍA", "Envío al centro")));
+    }
+
+    @Test
     void enfermeroNoPuedeAdministrarElModulo() {
         assertThrows(org.springframework.security.access.AccessDeniedException.class,
                 () -> service.listarInventario(enfermero, null, null, null, null));
@@ -327,7 +351,7 @@ class EquiposMedicosServiceTest {
     @Test
     void coordinadorEnfermeriaTieneAccesoSoloAlModuloPorReglaDeServicio() {
         Usuario coordinador = new Usuario();
-        coordinador.setRol(Rol.COORD_ENF);
+        coordinador.setRol(Rol.JEF);
         assertNotNull(service.listarInventario(coordinador, null, null, null, null));
     }
 
@@ -355,6 +379,29 @@ class EquiposMedicosServiceTest {
 
     private EquipoMovimientoDTO movimiento(EquipoMedico equipo, Movil movil, String motivo) {
         return new EquipoMovimientoDTO(equipo.getId(), movil.getId(), enfermero.getId(), motivo, null);
+    }
+
+    @Test
+    void recibirDeMantenimientoSinResponsableRegistraAlCoordinadorQueRecibe() {
+        EquipoMedico equipo = registrar("ECG-030");
+        service.enviarAMantenimiento(actor, new EquipoMovimientoDTO(
+                equipo.getId(), null, enfermero.getId(), "AVERÍA", "Envío al centro"));
+
+        service.recibirDeMantenimiento(actor,
+                new EquipoMantenimientoDTO(equipo.getId(), LocalDate.now(), null, "Vuelve reparado"));
+
+        assertEquals(EstadoEquipoMedico.FUNCIONANDO, equipoRepository.findById(equipo.getId()).orElseThrow().getEstado());
+        MantenimientoEquipo correctivo = mantenimientoRepository.findByEquipoIdOrderByFechaRealizacionDescIdDesc(equipo.getId())
+                .stream().filter(item -> item.getTipo() == TipoMantenimientoEquipo.CORRECTIVO).findFirst().orElseThrow();
+        assertEquals(actor.getId(), correctivo.getResponsable().getId());
+    }
+
+    @Test
+    void elMantenimientoPreventivoSigueExigiendoResponsable() {
+        EquipoMedico equipo = registrar("ECG-031");
+
+        assertThrows(IllegalArgumentException.class, () -> service.registrarMantenimientoPreventivo(actor,
+                new EquipoMantenimientoDTO(equipo.getId(), LocalDate.now(), null, "Sin responsable")));
     }
 
     private EquipoMantenimientoDTO mantenimiento(EquipoMedico equipo, LocalDate fecha) {

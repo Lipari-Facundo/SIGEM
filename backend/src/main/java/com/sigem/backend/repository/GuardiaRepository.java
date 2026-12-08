@@ -16,6 +16,10 @@ public interface GuardiaRepository extends JpaRepository<Guardia, Long> {
 
     boolean existsByEnfermeroUsernameAndEstado(String username, GuardiaEstado estado);
 
+    boolean existsByMovilIdAndEstado(Long movilId, GuardiaEstado estado);
+
+    List<Guardia> findByEstadoAndFechaFinProgramadaLessThanEqual(GuardiaEstado estado, java.time.LocalDateTime limite);
+
     Optional<Guardia> findByEnfermeroUsernameAndEstado(String username, GuardiaEstado estado);
 
         Optional<Guardia> findByEnfermeroUsernameAndEstadoAndTipoGuardia(

@@ -1,5 +1,6 @@
 package com.sigem.backend.controller;
 
+import jakarta.validation.Valid;
 import com.sigem.backend.dto.ControlCreateDTO;
 import com.sigem.backend.dto.ControlMovilDetalleDTO;
 import com.sigem.backend.dto.ControlMovilResumenDTO;
@@ -38,7 +39,7 @@ public class ControlMovilController {
     @PreAuthorize("hasRole('ENF')")
     public ResponseEntity<ControlMovilDetalleDTO> crearControl(
             @AuthenticationPrincipal Usuario usuario,
-            @RequestBody ControlCreateDTO dto) {
+            @Valid @RequestBody ControlCreateDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(controlMovilService.crearControl(usuario, dto));
     }

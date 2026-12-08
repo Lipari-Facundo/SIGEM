@@ -43,6 +43,10 @@ public class SolicitudReposicion {
     @Column(name = "archivado", nullable = false)
     private boolean archivado = false;
 
+    /** Archivada por el enfermero en su vista (independiente del archivo del coordinador). */
+    @Column(name = "archivado_enfermero", nullable = false)
+    private boolean archivadoEnfermero = false;
+
     @Column(columnDefinition = "TEXT")
     private String observaciones;
 
@@ -91,6 +95,8 @@ public class SolicitudReposicion {
     public void setEsInterna(boolean esInterna) { this.esInterna = esInterna; }
     public boolean isArchivado() { return archivado; }
     public void setArchivado(boolean archivado) { this.archivado = archivado; }
+    public boolean isArchivadoEnfermero() { return archivadoEnfermero; }
+    public void setArchivadoEnfermero(boolean archivadoEnfermero) { this.archivadoEnfermero = archivadoEnfermero; }
     public String getObservaciones() { return observaciones; }
     public void setObservaciones(String observaciones) { this.observaciones = observaciones; }
     public String getMotivoResolucion() { return motivoResolucion; }

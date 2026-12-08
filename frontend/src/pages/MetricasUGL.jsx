@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import Sidebar from '../components/Sidebar';
 import { incidenteService } from '../services/api';
 import KpiCard from '../components/ui/KpiCard';
+import { fechaServidor, diaLocalServidor, enRangoDias } from '../utils/fechas';
 
 // ─── Mapeos y Constantes de Filtro ──────────────────────────────────────────
 
@@ -30,13 +30,15 @@ const ESTADO_LABELS = {
 const PRIORIDADES = ['TODAS', 'ALTA', 'MEDIA', 'BAJA'];
 const ESTADOS     = ['TODOS', 'PENDIENTE', 'PENDIENTE_REASIGNACION', 'EN_PROCESO', 'RECHAZADO', 'FINALIZADO'];
 
-export default function MetricasUGL() {
+const ICONO_PRIORIDAD = { ALTA: '🔴', MEDIA: '🟠', BAJA: '🟢' };
+const ICONO_ESTADO = { PENDIENTE: '⏳', PENDIENTE_REASIGNACION: '🔁', EN_PROCESO: '🚑', RECHAZADO: '⛔', FINALIZADO: '✅', CANCELADO: '✖️' };
+
+/**
+ * Listado y conteos de incidentes del Tablero gerencial (pestaña "Detalle de incidentes").
+ * `desde`/`hasta` ("YYYY-MM-DD", vacío = sin límite) vienen del filtro del tablero.
+ */
+export default function MetricasUGL({ desde = '', hasta = '' }) {
   const [incidents, setIncidents] = useState([]);
-  const [metrics, setMetrics] = useState({
-    totalIncidents: 0,
-    incidentsByPriority: {},
-    incidentsByStatus: {},
-  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -48,13 +50,9 @@ export default function MetricasUGL() {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [incRes, metRes] = await Promise.all([
-          incidenteService.listarTodos(),
-          incidenteService.metricasUGL(),
-        ]);
-        setIncidents(incRes.data || []);
-        setMetrics(metRes.data || {});
-      } catch (err) {
+        const incRes = await incidenteService.listarTodos();
+        setIncidents(Array.isArray(incRes.data) ? incRes.data : []);
+      } catch {
         setError('No se pudieron cargar las métricas UGL.');
       } finally {
         setLoading(false);
@@ -63,8 +61,21 @@ export default function MetricasUGL() {
     loadData();
   }, []);
 
+  // Rango del tablero (por fecha de asignación, en hora local)
+  const enRango = incidents.filter((inc) => enRangoDias(diaLocalServidor(inc.fechaAsignacion), desde, hasta));
+
+  const contarPor = (campo) => enRango.reduce((acc, inc) => {
+    if (inc[campo]) acc[inc[campo]] = (acc[inc[campo]] || 0) + 1;
+    return acc;
+  }, {});
+  const metrics = {
+    totalIncidents: enRango.length,
+    incidentsByPriority: contarPor('prioridad'),
+    incidentsByStatus: contarPor('estado'),
+  };
+
   // Lógica de Filtrado
-  const filtrados = incidents.filter((inc) => {
+  const filtrados = enRango.filter((inc) => {
     if (filtroPrioridad !== 'TODAS' && inc.prioridad !== filtroPrioridad) return false;
     if (filtroEstado !== 'TODOS' && inc.estado !== filtroEstado) return false;
     if (filtroTexto.trim()) {
@@ -93,6 +104,7 @@ export default function MetricasUGL() {
         key={priority}
         label={`Prioridad ${priority}`}
         value={count}
+        icon={ICONO_PRIORIDAD[priority] || '📌'}
         meta="Incidentes"
       />
     ));
@@ -104,24 +116,14 @@ export default function MetricasUGL() {
         key={status}
         label={`Estado ${ESTADO_LABELS[status] || status}`}
         value={count}
+        icon={ICONO_ESTADO[status] || '📌'}
         meta="Incidentes"
       />
     ));
   };
 
   return (
-    <div style={S.page}>
-      <Sidebar />
-      <main style={S.main}>
         <div style={S.content}>
-          <header style={S.header}>
-            <div>
-              <h1 style={S.title}>Métricas UGL</h1>
-              <p style={S.subtitle}>
-                Vista global para Directivo/Gerencia con todas las incidencias y métricas del sistema.
-              </p>
-            </div>
-          </header>
 
           {error && <div style={S.error}>{error}</div>}
 
@@ -129,7 +131,7 @@ export default function MetricasUGL() {
             <KpiCard
               label="Total de incidentes"
               value={metrics.totalIncidents}
-              meta="UGL Global"
+              meta="En el período"
               icon="📊"
             />
             {renderPriorityCards()}
@@ -207,7 +209,7 @@ export default function MetricasUGL() {
             </div>
 
             <p style={S.resultadoTexto}>
-              Mostrando <strong>{filtrados.length}</strong> de <strong>{incidents.length}</strong> incidentes
+              Mostrando <strong>{filtrados.length}</strong> de <strong>{enRango.length}</strong> incidentes del período
               {hayFiltros && ' (filtros activos)'}
             </p>
           </section>
@@ -272,7 +274,7 @@ export default function MetricasUGL() {
                           </td>
                           <td style={S.td}>
                             {inc.fechaAsignacion
-                              ? new Date(inc.fechaAsignacion).toLocaleString('es-AR', {
+                              ? fechaServidor(inc.fechaAsignacion).toLocaleString('es-AR', {
                                   day: '2-digit',
                                   month: '2-digit',
                                   year: 'numeric',
@@ -290,8 +292,6 @@ export default function MetricasUGL() {
             )}
           </section>
         </div>
-      </main>
-    </div>
   );
 }
 

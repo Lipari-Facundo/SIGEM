@@ -1,5 +1,8 @@
 package com.sigem.backend.service;
 
+import com.sigem.backend.dto.IncidenteEdicionDTO;
+import com.sigem.backend.exception.ResourceConflictException;
+import com.sigem.backend.exception.ResourceNotFoundException;
 import com.sigem.backend.dto.IncidenteCreateDTO;
 import com.sigem.backend.model.*;
 import com.sigem.backend.repository.GuardiaRepository;
@@ -40,20 +43,31 @@ public class IncidenteService {
         this.historialRepository = historialRepository;
     }
 
+    /**
+     * Incidentes del enfermero: los activos solo si se asignaron durante su guardia actual
+     * (al iniciar una guardia no arrastra activos de guardias anteriores) y todo su historial cerrado.
+     */
     public List<Incidente> listarAsignados(Usuario usuario) {
+        Guardia guardiaActiva = guardiaRepository
+                .findByEnfermeroUsernameAndEstado(usuario.getUsername(), GuardiaEstado.ACTIVA)
+                .orElse(null);
         return incidenteRepository
-                .findByAsignadoAUsernameOrderByFechaAsignacionDesc(usuario.getUsername());
+                .findByAsignadoAUsernameOrderByFechaAsignacionDesc(usuario.getUsername()).stream()
+                .filter(i -> !ESTADOS_QUE_OCUPAN.contains(i.getEstado())
+                        || (guardiaActiva != null && GuardiaService.asignadoDuranteLaGuardia(i, guardiaActiva)))
+                .toList();
     }
 
+    @Transactional
     public Incidente crearIncidente(IncidenteCreateDTO dto, Usuario creador) {
         validarCreacion(dto);
 
         Guardia guardia = guardiaRepository
                 .findByIdAndEstadoAndTipoGuardia(dto.getGuardiaId(), GuardiaEstado.ACTIVA, TipoGuardia.MOVIL)
-                .orElseThrow(() -> new RuntimeException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                     "Guardia móvil activa no encontrada para el id proporcionado"));
-
-        validarEnfermeroDisponible(guardia.getEnfermero());
+        validarTurnoVigente(guardia);
+        validarEnfermeroDisponible(guardia);
 
         Incidente incidente = new Incidente();
         incidente.setTitulo(dto.getTitulo() != null && !dto.getTitulo().isBlank()
@@ -83,6 +97,31 @@ public class IncidenteService {
         return incidenteGuardado;
     }
 
+    // Seguimiento del despachador: todos los incidentes, sin importar quién los creó (más recientes primero)
+    public List<Incidente> listarSeguimiento() {
+        return incidenteRepository.listarParaSeguimiento();
+    }
+
+    // Editar los datos de un incidente abierto (la asignación se cambia con reasignar)
+    @Transactional
+    public Incidente editar(Long id, IncidenteEdicionDTO dto) {
+        Incidente incidente = incidenteRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró el incidente " + id));
+        if (incidente.getEstado() == EstadoIncidente.FINALIZADO || incidente.getEstado() == EstadoIncidente.CANCELADO) {
+            throw new ResourceConflictException("Un incidente finalizado o cancelado no se puede editar");
+        }
+        if (dto.getTitulo() != null && !dto.getTitulo().isBlank()) {
+            incidente.setTitulo(dto.getTitulo().trim());
+        }
+        incidente.setDescripcion(dto.getDescripcion());
+        incidente.setUbicacion(dto.getUbicacion().trim());
+        incidente.setMotivo(dto.getMotivo().trim());
+        incidente.setPacienteNombre(dto.getPacienteNombre() != null ? dto.getPacienteNombre().trim() : "");
+        incidente.setPacienteDni(dto.getPacienteDni() != null ? dto.getPacienteDni().trim() : "");
+        incidente.setPrioridad(dto.getPrioridad());
+        return incidenteRepository.save(incidente);
+    }
+
     public List<Incidente> listarPorUsuarioRelacionado(Long userId) {
         return incidenteRepository.findByCreadoPorIdOrAsignadoAId(userId);
     }
@@ -91,7 +130,7 @@ public class IncidenteService {
             return guardiaRepository.findByEstadoAndTipoGuardiaOrderByFechaInicioDesc(
                             GuardiaEstado.ACTIVA, TipoGuardia.MOVIL)
             .stream()
-            .filter(guardia -> estaDisponible(guardia.getEnfermero()))
+            .filter(guardia -> turnoVigente(guardia) && estaDisponible(guardia))
             .toList();
     }
 
@@ -177,7 +216,8 @@ public class IncidenteService {
         Usuario enfermeroAnterior = incidente.getAsignadoA();
         if (enfermeroAnterior == null
                 || !enfermeroAnterior.getId().equals(nuevaGuardia.getEnfermero().getId())) {
-            validarEnfermeroDisponible(nuevaGuardia.getEnfermero());
+            validarTurnoVigente(nuevaGuardia);
+            validarEnfermeroDisponible(nuevaGuardia);
         }
         if (enfermeroAnterior != null) {
             guardarHistorial(incidente, enfermeroAnterior, incidente.getMovil(),
@@ -262,21 +302,40 @@ public class IncidenteService {
         historialRepository.save(historial);
         }
 
-    private void validarEnfermeroDisponible(Usuario enfermero) {
-        incidenteRepository
-                .findFirstByAsignadoAIdAndEstadoInOrderByFechaAsignacionDesc(
-                        enfermero.getId(), ESTADOS_QUE_OCUPAN)
-                .ifPresent(incidente -> {
-                    String nombre = enfermero.getNombre() + " " + enfermero.getApellido();
-                    throw new RuntimeException("No se puede asignar: " + nombre
-                            + " ya tiene el incidente #" + incidente.getNumeroIncidente()
-                            + " activo y no puede atender dos casos a la vez.");
-                });
+    private void validarEnfermeroDisponible(Guardia guardia) {
+        Usuario enfermero = guardia.getEnfermero();
+        activosDeLaGuardia(guardia).stream().findFirst().ifPresent(incidente -> {
+            String nombre = enfermero.getNombre() + " " + enfermero.getApellido();
+            throw new ResourceConflictException("No se puede asignar: " + nombre
+                    + " ya tiene el incidente #" + incidente.getNumeroIncidente()
+                    + " activo y no puede atender dos casos a la vez.");
+        });
     }
 
-    private boolean estaDisponible(Usuario enfermero) {
-        return !incidenteRepository.existsByAsignadoAIdAndEstadoIn(
-                enfermero.getId(), ESTADOS_QUE_OCUPAN);
+    private void validarTurnoVigente(Guardia guardia) {
+        if (!turnoVigente(guardia)) {
+            throw new ResourceConflictException(
+                    "El turno de esa guardia ya terminó: no se le pueden asignar incidentes nuevos.");
+        }
+    }
+
+    /** La guardia no venció: no excedió el turno y su fin programado todavía no llegó. */
+    private boolean turnoVigente(Guardia guardia) {
+        return !guardia.isTurnoExcedido()
+                && (guardia.getFechaFinProgramada() == null
+                    || guardia.getFechaFinProgramada().isAfter(LocalDateTime.now()));
+    }
+
+    private boolean estaDisponible(Guardia guardia) {
+        return activosDeLaGuardia(guardia).isEmpty();
+    }
+
+    private List<Incidente> activosDeLaGuardia(Guardia guardia) {
+        Usuario enfermero = guardia.getEnfermero();
+        if (enfermero == null || enfermero.getId() == null) return List.of();
+        return incidenteRepository.findByAsignadoAIdAndEstadoIn(enfermero.getId(), ESTADOS_QUE_OCUPAN).stream()
+                .filter(i -> GuardiaService.asignadoDuranteLaGuardia(i, guardia))
+                .toList();
     }
 
     public List<Incidente> listarTodos() {
@@ -286,37 +345,25 @@ public class IncidenteService {
 
     // ─── Actualizar estado con lógica de RECHAZADO ────────────
 
+    @Transactional
     public Incidente actualizarEstado(Long id, Usuario usuario, String estado) {
         Incidente incidente = incidenteRepository
                 .findByIdAndAsignadoAUsername(id, usuario.getUsername())
-                .orElseThrow(() -> new RuntimeException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "Incidente no encontrado o no asignado al enfermero"));
 
         EstadoIncidente nuevoEstado;
         try {
             nuevoEstado = EstadoIncidente.valueOf(estado);
-        } catch (IllegalArgumentException e) {
-            throw new RuntimeException("Estado de incidente inválido: " + estado);
-        }
-
-        if (incidente.getEstado() == EstadoIncidente.FINALIZADO) {
-            throw new RuntimeException("El incidente ya se encuentra finalizado");
-        }
-        if (incidente.getEstado() == EstadoIncidente.RECHAZADO) {
-            throw new RuntimeException("El incidente fue rechazado y no puede modificarse");
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new IllegalArgumentException("Estado de incidente inválido: " + estado);
         }
 
         if (nuevoEstado == EstadoIncidente.RECHAZADO) {
-            throw new RuntimeException(
+            throw new IllegalArgumentException(
                     "El rechazo debe realizarse desde el endpoint de rechazo con un motivo obligatorio");
         }
-
-        // RECHAZADO solo desde PENDIENTE
-        if (nuevoEstado == EstadoIncidente.RECHAZADO
-                && incidente.getEstado() != EstadoIncidente.PENDIENTE) {
-            throw new RuntimeException(
-                    "Solo se puede rechazar un incidente en estado PENDIENTE");
-        }
+        validarTransicion(incidente.getEstado(), nuevoEstado);
 
         incidente.setEstado(nuevoEstado);
 
@@ -326,6 +373,27 @@ public class IncidenteService {
         }
 
         return incidenteRepository.save(incidente);
+    }
+
+    /**
+     * Transiciones que el enfermero puede hacer con /estado:
+     * PENDIENTE → EN_PROCESO (aceptar) y EN_PROCESO → FINALIZADO.
+     * Rechazar, reasignar y cancelar tienen sus propios endpoints.
+     */
+    static void validarTransicion(EstadoIncidente actual, EstadoIncidente nuevo) {
+        boolean permitida = (actual == EstadoIncidente.PENDIENTE && nuevo == EstadoIncidente.EN_PROCESO)
+                || (actual == EstadoIncidente.EN_PROCESO && nuevo == EstadoIncidente.FINALIZADO);
+        if (permitida) {
+            return;
+        }
+        String mensaje = switch (actual) {
+            case FINALIZADO -> "El incidente ya se encuentra finalizado";
+            case RECHAZADO -> "El incidente fue rechazado y no puede modificarse";
+            case CANCELADO -> "El incidente fue cancelado y no puede modificarse";
+            case PENDIENTE_REASIGNACION -> "El incidente está pendiente de reasignación por el despachador";
+            default -> "No se puede pasar un incidente de " + actual + " a " + nuevo;
+        };
+        throw new ResourceConflictException(mensaje);
     }
 
     // ─── Atenciones del día (para tabla resumen del enfermero) ─
@@ -417,7 +485,10 @@ public class IncidenteService {
 
     private double calculateAveragePerDay(List<Map<String, Object>> overTime, java.time.LocalDateTime start, java.time.LocalDateTime end) {
         if (overTime.isEmpty()) return 0;
-        long daysCount = java.time.Duration.between(start, end).toDays() + 1;
+        // Sin rango (filtro limpio) se promedia sobre los días que tuvieron incidentes.
+        long daysCount = (start == null || end == null)
+                ? overTime.size()
+                : java.time.Duration.between(start, end).toDays() + 1;
         if (daysCount <= 0) daysCount = overTime.size();
         int total = overTime.stream().mapToInt(item -> ((Number) item.get("count")).intValue()).sum();
         return daysCount == 0 ? 0 : Math.round((total / (double) daysCount) * 100.0) / 100.0;

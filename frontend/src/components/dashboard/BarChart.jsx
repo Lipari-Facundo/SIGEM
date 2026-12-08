@@ -25,7 +25,6 @@ export default function BarChart({ data = [], ariaLabel = 'Gráfico de barras ho
   }
 
   // Vertical bars with Y-axis ticks (0, half, max)
-  const barCount = data.length || 1;
   const half = Math.ceil(maxValue / 2);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }} role="img" aria-label={ariaLabel}>

@@ -8,17 +8,17 @@ import { useControlMovilEstado } from '../context/ControlMovilEstadoContext';
 
 const items = [
   { path: '/dashboard',          label: 'Panel de control',   icon: '🏠', roles: ['ADM','ENF','JEF','DES','DIR'] },
-  { path: '/director-dashboard', label: 'Panel de dirección', icon: '📊', roles: ['DIR','ADM'] },
-  { path: '/metricas-ugl',       label: 'Métricas UGL',        icon: '📈', roles: ['DIR','ADM'] },
+  { path: '/tablero',            label: 'Tablero gerencial',   icon: '📊', roles: ['DIR','ADM'] },
   { path: '/guardias',           label: 'Guardia',           icon: '🩺', roles: ['ENF','JEF'] },
+  { path: '/panel-enfermeros',   label: 'Panel de enfermeros', icon: '🧑', roles: ['JEF'] },
   { path: '/inventario',          label: 'Inventario Móvil',  icon: '🎒', roles: ['ENF'] },
   { path: '/control-movil',       label: 'Control de Móvil', icon: '✅', roles: ['ENF'] },
   { path: '/informes-control',    label: 'Informes de Control', icon: '📑', roles: ['JEF','ADM','DIR'], requiresCentralShift: true },
   { path: '/existencias-movil',   label: 'Existencias del Móvil', icon: '📦', roles: ['JEF'] },
-  { path: '/solicitudes-reposicion', label: 'Reposiciones',    icon: '📋', roles: ['ADM','DES','JEF'], requiresCentralShift: true },
+  { path: '/solicitudes-reposicion', label: 'Reposiciones',    icon: '📋', roles: ['ADM','JEF','ENF'], requiresCentralShift: true },
   { path: '/reposicion-interna-enfermeria', label: 'Solicitud interna', icon: '🧾', roles: ['ADM','JEF'], requiresCentralShift: true },
   { path: '/deposito-central',    label: 'Depósito central', icon: '🏥', roles: ['JEF','ADM'], requiresCentralShift: true },
-  { path: '/equipos-medicos',     label: 'Equipos médicos', icon: '🧰', roles: ['JEF','ADM','COORD_ENF'], requiresCentralShift: false },
+  { path: '/equipos-medicos',     label: 'Equipos médicos', icon: '🧰', roles: ['JEF','ADM'], requiresCentralShift: false },
   { path: '/incidentes',         label: 'Incidentes',        icon: '📋', roles: ['ENF','DES'] },
   { path: '/usuarios',           label: 'Usuarios',          icon: '👥', roles: ['ADM'] },
   { path: '/moviles',            label: 'Gestión de Móviles', icon: '🚑', roles: ['ADM'] },
@@ -28,7 +28,6 @@ const rolLabels = {
   ADM: 'Administrador',
   ENF: 'Enfermero',
   JEF: 'Coordinador de Enfermería',
-  COORD_ENF: 'Coordinador de Enfermería (Equipos Médicos)',
   DES: 'Despachador',
   DIR: 'Directivo',
 };
@@ -114,14 +113,15 @@ export default function Sidebar() {
           ×
         </button>
       <div style={S.logo}>
-        <div style={S.logoIcon}>🛡</div>
+        <img src="/favicon.png" alt="" style={S.logoImg} />
         <div>
           <div style={S.logoText}>SIGEM</div>
           <div style={S.logoSub}>Desarrollo de la salud</div>
         </div>
+        <div className="sigem-sidebar-campana" style={S.campana}>
+          <NotificationBell controlPendiente={controlPendiente} />
+        </div>
       </div>
-
-      <NotificationBell controlPendiente={controlPendiente} />
 
       <nav style={S.nav}>
         {items
@@ -176,7 +176,13 @@ export default function Sidebar() {
 const S = {
   sidebar: {
     width: '220px',
-    minHeight: '100vh',
+    // Fija en pantalla: acompaña el scroll y, si el menú es largo, scrollea por dentro.
+    position: 'sticky',
+    top: 0,
+    alignSelf: 'flex-start',
+    height: '100vh',
+    overflowY: 'auto',
+    boxSizing: 'border-box',
     background: 'var(--color-surface)',
     borderRight: '1px solid var(--color-border)',
     display: 'flex',
@@ -186,6 +192,7 @@ const S = {
     gap: '0.9rem',
     color: 'var(--color-text-primary)',
   },
+  campana: { marginLeft: 'auto' },
   logo: {
     display: 'flex',
     alignItems: 'center',
@@ -193,6 +200,7 @@ const S = {
     paddingBottom: 'var(--spacing-3)',
     borderBottom: '1px solid var(--color-border)',
   },
+  logoImg: { width: '2.3rem', height: '2.3rem', flexShrink: 0, objectFit: 'contain' },
   logoIcon: {
     width: '2.3rem',
     height: '2.3rem',

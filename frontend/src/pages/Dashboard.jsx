@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { usuarioService } from '../services/api';
 import Sidebar from '../components/Sidebar';
+import { formatearSoloFecha } from '../utils/fechas';
 
 const ROL_INFO = {
   ADM: { label: 'Administrador', color: '#1B6B6B', desc: 'Acceso completo al sistema', icon: '🔐' },
@@ -34,10 +35,6 @@ export default function Dashboard() {
     }
   };
 
-  const formatDate = (date) => {
-    if (!date) return '-';
-    return new Date(date).toLocaleDateString('es-AR', { year: 'numeric', month: 'long', day: 'numeric' });
-  };
 
   return (
     <div style={S.page}>
@@ -97,7 +94,7 @@ export default function Dashboard() {
             </div>
             <div style={S.profileField}>
               <label style={S.fieldLabel}>Fecha de Nacimiento</label>
-              <p style={S.fieldValue}>{loading ? 'Cargando...' : (perfil?.fechaNacimiento ? new Date(perfil.fechaNacimiento).toLocaleDateString('es-AR') : '-')}</p>
+              <p style={S.fieldValue}>{loading ? 'Cargando...' : (perfil?.fechaNacimiento ? formatearSoloFecha(perfil.fechaNacimiento) : '-')}</p>
             </div>
             <div style={S.profileField}>
               <label style={S.fieldLabel}>Domicilio</label>
@@ -111,8 +108,8 @@ export default function Dashboard() {
 }
 
 const S = {
-  page: { display: 'flex', minHeight: '100vh', fontFamily: "'Segoe UI', sans-serif", background: '#F0F7F7', overflowX: 'hidden' },
-  main: { flex: 1, background: '#F0F7F7', padding: '16px 20px 20px', minWidth: 0, overflowX: 'hidden', boxSizing: 'border-box' },
+  page: { display: 'flex', minHeight: '100vh', fontFamily: "'Segoe UI', sans-serif", background: '#F0F7F7', overflowX: 'clip' },
+  main: { flex: 1, background: '#F0F7F7', padding: '16px 20px 20px', minWidth: 0, overflowX: 'clip', boxSizing: 'border-box' },
   overline: { margin: '0 0 5px', fontSize: '11px', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.85)' },
   heroCard: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '18px', marginBottom: '18px', padding: '18px 20px', background: 'linear-gradient(135deg, #1B6B6B 0%, #2A9090 100%)', borderRadius: '16px', boxShadow: '0 10px 24px rgba(0,0,0,0.08)' },
   heroContent: { color: '#fff' },

@@ -1,5 +1,8 @@
 package com.sigem.backend.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+
 import com.sigem.backend.model.EstadoMovil;
 import com.sigem.backend.model.TipoMovil;
 
@@ -9,15 +12,28 @@ public class MovilDTO {
 
     private Long id;
     private TipoMovil tipoMovil;
+    @Size(max = 100, message = "La marca no puede superar 100 caracteres")
     private String marca;
+    @Size(max = 100, message = "El modelo no puede superar 100 caracteres")
     private String modelo;
+    @Pattern(regexp = "(?i)^([A-Z]{3}\\d{3}|[A-Z]{2}\\d{3}[A-Z]{2})$", message = "La patente debe tener el formato AA123BB o ABC123")
     private String patente;
+    @Min(value = 1980, message = "El año debe ser 1980 o posterior")
+    @Max(value = 2100, message = "El año no es válido")
     private Integer anio;
+    @Size(max = 20, message = "El número interno no puede superar 20 caracteres")
     private String numeroInterno;
+    @PastOrPresent(message = "La fecha de registro no puede ser futura")
     private LocalDate fechaRegistro;
+    @Size(max = 255, message = "La base operativa no puede superar 255 caracteres")
     private String baseOperativa;
+    @PositiveOrZero(message = "El kilometraje no puede ser negativo")
+    @Max(value = 2000000, message = "El kilometraje no es válido")
     private Integer kilometrajeActual;
+    @PositiveOrZero(message = "La capacidad no puede ser negativa")
+    @Max(value = 10, message = "La capacidad máxima es 10 pacientes")
     private Integer capacidadPacientes;
+    @Size(max = 500, message = "Las observaciones no pueden superar 500 caracteres")
     private String observaciones;
     private EstadoMovil estadoMovil;
 

@@ -20,6 +20,12 @@ public interface IncidenteRepository extends JpaRepository<Incidente, Long> {
 
     boolean existsByAsignadoAIdAndEstadoIn(Long enfermeroId, List<EstadoIncidente> estados);
 
+    List<Incidente> findByAsignadoAIdAndEstadoIn(Long enfermeroId, List<EstadoIncidente> estados);
+
+    // Seguimiento: más recientes primero; los que no tienen fecha de asignación van al final.
+    @Query("SELECT i FROM Incidente i ORDER BY i.fechaAsignacion DESC NULLS LAST, i.id DESC")
+    List<Incidente> listarParaSeguimiento();
+
     Optional<Incidente> findFirstByAsignadoAIdAndEstadoInOrderByFechaAsignacionDesc(
             Long enfermeroId, List<EstadoIncidente> estados);
 

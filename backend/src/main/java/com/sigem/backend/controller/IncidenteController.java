@@ -1,6 +1,8 @@
 package com.sigem.backend.controller;
 
+import jakarta.validation.Valid;
 import com.sigem.backend.dto.IncidenteCreateDTO;
+import com.sigem.backend.dto.IncidenteEdicionDTO;
 import com.sigem.backend.dto.IncidenteEstadoDTO;
 import com.sigem.backend.dto.IncidenteRechazoDTO;
 import com.sigem.backend.dto.IncidenteReasignarDTO;
@@ -54,14 +56,21 @@ public class IncidenteController {
         if (!(principal instanceof Usuario usuario)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        return ResponseEntity.ok(incidenteService.listarPorUsuarioRelacionado(usuario.getId()));
+        return ResponseEntity.ok(incidenteService.listarSeguimiento());
+    }
+
+    // Editar datos de un incidente abierto (DES)
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('DES')")
+    public ResponseEntity<Incidente> editar(@PathVariable Long id, @Valid @RequestBody IncidenteEdicionDTO dto) {
+        return ResponseEntity.ok(incidenteService.editar(id, dto));
     }
 
     // Crear incidente (DES)
     @PostMapping
     @PreAuthorize("hasRole('DES')")
     public ResponseEntity<Incidente> crear(
-            @RequestBody IncidenteCreateDTO dto,
+            @Valid @RequestBody IncidenteCreateDTO dto,
             @AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(incidenteService.crearIncidente(dto, usuario));
@@ -86,7 +95,7 @@ public class IncidenteController {
     public ResponseEntity<Incidente> cambiarEstado(
             @PathVariable Long id,
             @AuthenticationPrincipal Usuario usuario,
-            @RequestBody IncidenteEstadoDTO dto) {
+            @Valid @RequestBody IncidenteEstadoDTO dto) {
         return ResponseEntity.ok(
                 incidenteService.actualizarEstado(id, usuario, dto.getEstado()));
     }
@@ -96,7 +105,7 @@ public class IncidenteController {
     public ResponseEntity<Incidente> rechazar(
             @PathVariable Long id,
             @AuthenticationPrincipal Usuario usuario,
-            @RequestBody IncidenteRechazoDTO dto) {
+            @Valid @RequestBody IncidenteRechazoDTO dto) {
         return ResponseEntity.ok(incidenteService.rechazarIncidente(id, usuario, dto.getMotivo()));
     }
 
@@ -113,7 +122,7 @@ public class IncidenteController {
     public ResponseEntity<Incidente> reasignar(
             @PathVariable Long id,
             @AuthenticationPrincipal Usuario usuario,
-            @RequestBody IncidenteReasignarDTO dto) {
+            @Valid @RequestBody IncidenteReasignarDTO dto) {
         return ResponseEntity.ok(incidenteService.reasignarIncidente(id, dto.getGuardiaId(), usuario));
     }
 
@@ -121,7 +130,7 @@ public class IncidenteController {
     @PreAuthorize("hasRole('DES')")
     public ResponseEntity<Incidente> cancelar(
             @PathVariable Long id,
-            @RequestBody IncidenteCancelacionDTO dto) {
+            @Valid @RequestBody IncidenteCancelacionDTO dto) {
         return ResponseEntity.ok(incidenteService.cancelarIncidente(id, dto.getMotivo()));
     }
 

@@ -1,5 +1,8 @@
 package com.sigem.backend.service;
 
+import com.sigem.backend.dto.ReposicionEntregaItemDTO;
+import com.sigem.backend.exception.ResourceConflictException;
+import com.sigem.backend.exception.ResourceNotFoundException;
 import com.sigem.backend.dto.ConsumoBatchDTO;
 import com.sigem.backend.dto.ConsumoInsumoDTO;
 import com.sigem.backend.dto.EstadoControlGuardiaDTO;
@@ -215,6 +218,12 @@ public class InventarioMovilService {
                 solicitudReposicionRepository.findByEsInternaTrueAndArchivadoFalseOrderByFechaDesc());
     }
 
+    /** Vista de auditoría del administrador: todas las solicitudes internas, archivadas incluidas. */
+    @Transactional(readOnly = true)
+    public List<SolicitudReposicionDTO> listarSolicitudesInternasHistorialCompleto() {
+        return mapearSolicitudes(solicitudReposicionRepository.findByEsInternaTrueOrderByFechaDesc());
+    }
+
     @Transactional(readOnly = true)
     public List<SolicitudReposicionDTO> listarSolicitudesInternasArchivadas(Usuario solicitante) {
         exigirPermisoReposicionInterna(solicitante);
@@ -308,6 +317,112 @@ public class InventarioMovilService {
 
         solicitud.setPrioridad(dto.getPrioridad());
         return mapearSolicitud(solicitudReposicionRepository.save(solicitud));
+    }
+
+    /** Detalle de una solicitud interna (insumos pedidos y recibidos). */
+    @Transactional(readOnly = true)
+    public SolicitudReposicionDTO obtenerSolicitudInterna(Long solicitudId, Usuario solicitante) {
+        exigirPermisoReposicionInterna(solicitante);
+        exigirGuardiaCentralActivaSiCoordinador(solicitante);
+        SolicitudReposicion solicitud = solicitudReposicionRepository.findById(solicitudId)
+                .filter(SolicitudReposicion::isEsInterna)
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró la solicitud interna"));
+        return mapearSolicitud(solicitud);
+    }
+
+    /**
+     * Registra la llegada de insumos pedidos en una solicitud interna: suma al stock del depósito
+     * central, deja un movimiento INGRESO por insumo y pasa la solicitud a PARCIAL o COMPLETADA.
+     * Solo el coordinador (el administrador es revisor).
+     */
+    @Transactional
+    public SolicitudReposicionDTO reabastecerSolicitudInterna(
+            Long solicitudId, Usuario coordinador, ReposicionEntregaDTO dto) {
+        if (coordinador == null || coordinador.getRol() != Rol.JEF) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Solo el coordinador de enfermería puede reabastecer el depósito central");
+        }
+        exigirGuardiaCentralActivaSiCoordinador(coordinador);
+
+        SolicitudReposicion solicitud = solicitudReposicionRepository.findByIdForUpdate(solicitudId)
+                .filter(SolicitudReposicion::isEsInterna)
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró la solicitud interna"));
+        // Una recepción PARCIAL cierra la solicitud: lo que faltó se pide en una nueva.
+        if (solicitud.getEstado() != EstadoReposicion.PENDIENTE
+                && solicitud.getEstado() != EstadoReposicion.EN_PROCESO) {
+            throw new ResourceConflictException("La solicitud está " + solicitud.getEstado()
+                    + ": solo se reabastecen solicitudes pendientes. Lo que faltó se pide en una nueva solicitud");
+        }
+        if (solicitud.isArchivado()) {
+            throw new ResourceConflictException("Desarchivá la solicitud antes de reabastecerla");
+        }
+        if (dto == null || dto.getItems() == null || dto.getItems().isEmpty()) {
+            throw new IllegalArgumentException("Indicá la cantidad recibida de al menos un insumo");
+        }
+
+        List<SolicitudReposicionItem> items = solicitudReposicionItemRepository.findBySolicitudId(solicitudId);
+        Map<Long, SolicitudReposicionItem> itemsPorId = new LinkedHashMap<>();
+        items.forEach(item -> itemsPorId.put(item.getId(), item));
+
+        Map<SolicitudReposicionItem, Integer> recibidos = new LinkedHashMap<>();
+        for (ReposicionEntregaItemDTO recibido : dto.getItems()) {
+            if (recibido == null || recibido.getItemId() == null || recibido.getCantidad() == null
+                    || recibido.getCantidad() < 0) {
+                throw new IllegalArgumentException("Las cantidades recibidas deben ser cero o más");
+            }
+            if (recibido.getCantidad() == 0) continue;
+            SolicitudReposicionItem item = itemsPorId.get(recibido.getItemId());
+            if (item == null) {
+                throw new IllegalArgumentException("Uno de los insumos no pertenece a esta solicitud");
+            }
+            if (recibidos.containsKey(item)) {
+                throw new IllegalArgumentException("No repitas un insumo en la recepción");
+            }
+            int entregado = item.getCantidadEntregada() == null ? 0 : item.getCantidadEntregada();
+            int pendiente = item.getCantidadSolicitada() - entregado;
+            if (recibido.getCantidad() > pendiente) {
+                throw new IllegalArgumentException("De " + item.getInsumo().getNombre()
+                        + " faltan recibir " + pendiente + " unidad(es): no se puede ingresar "
+                        + recibido.getCantidad());
+            }
+            recibidos.put(item, recibido.getCantidad());
+        }
+        if (recibidos.isEmpty()) {
+            throw new IllegalArgumentException("Indicá la cantidad recibida de al menos un insumo");
+        }
+
+        StringBuilder detalle = new StringBuilder("Ingreso al depósito central:");
+        recibidos.forEach((item, cantidad) -> {
+            StockDepositoCentral stock = stockDepositoCentralRepository
+                    .findActiveByInsumoIdForUpdate(item.getInsumo().getId())
+                    .orElseThrow(() -> new ResourceConflictException("El insumo "
+                            + item.getInsumo().getNombre() + " no está activo en el depósito central"));
+            int anterior = stock.getCantidadActual();
+            stock.setCantidadActual(anterior + cantidad);
+            stockDepositoCentralRepository.save(stock);
+
+            MovimientoDepositoCentral movimiento = new MovimientoDepositoCentral();
+            movimiento.setStock(stock);
+            movimiento.setUsuario(coordinador);
+            movimiento.setSolicitud(solicitud);
+            movimiento.setTipo(TipoMovimientoDeposito.INGRESO);
+            movimiento.setCantidad(cantidad);
+            movimiento.setCantidadAnterior(anterior);
+            movimiento.setCantidadNueva(stock.getCantidadActual());
+            movimiento.setMotivo("Reabastecimiento de la solicitud interna #" + solicitud.getId());
+            movimientoDepositoCentralRepository.save(movimiento);
+
+            item.setCantidadEntregada((item.getCantidadEntregada() == null ? 0 : item.getCantidadEntregada()) + cantidad);
+            solicitudReposicionItemRepository.save(item);
+            detalle.append(' ').append(item.getInsumo().getNombre()).append(" +").append(cantidad).append(';');
+        });
+
+        boolean completa = items.stream().allMatch(item ->
+                (item.getCantidadEntregada() == null ? 0 : item.getCantidadEntregada()) >= item.getCantidadSolicitada());
+        solicitud.setEstado(completa ? EstadoReposicion.COMPLETADA : EstadoReposicion.PARCIAL);
+        SolicitudReposicion guardada = solicitudReposicionRepository.save(solicitud);
+        guardarGestion(guardada, coordinador, "REABASTECER", detalle.toString(), dto.getObservaciones());
+        return mapearSolicitud(guardada);
     }
 
     @Transactional(readOnly = true)
@@ -687,6 +802,29 @@ public class InventarioMovilService {
                 .findByEnfermeroUsernameAndEsInternaFalseOrderByFechaDesc(enfermero.getUsername()));
     }
 
+    /** Solicitudes del enfermero en su sección Reposiciones: activas o archivadas por él. */
+    @Transactional(readOnly = true)
+    public List<SolicitudReposicionDTO> listarMisSolicitudes(Usuario enfermero, boolean archivadas) {
+        return mapearSolicitudes(solicitudReposicionRepository
+                .findByEnfermeroUsernameAndEsInternaFalseAndArchivadoEnfermeroOrderByFechaDesc(
+                        enfermero.getUsername(), archivadas));
+    }
+
+    /** El enfermero archiva o desarchiva una solicitud propia ya resuelta. */
+    @Transactional
+    public SolicitudReposicionDTO cambiarArchivoMiSolicitud(Long solicitudId, Usuario enfermero, boolean archivar) {
+        SolicitudReposicion solicitud = solicitudReposicionRepository
+                .findByIdAndEnfermeroUsername(solicitudId, enfermero.getUsername())
+                .filter(row -> !row.isEsInterna())
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró una solicitud propia"));
+        if (archivar && solicitud.getEstado() == EstadoReposicion.PENDIENTE) {
+            throw new ResourceConflictException(
+                    "Solo podés archivar solicitudes resueltas (completadas, parciales, rechazadas o canceladas)");
+        }
+        solicitud.setArchivadoEnfermero(archivar);
+        return mapearSolicitud(solicitudReposicionRepository.save(solicitud));
+    }
+
     @Transactional(readOnly = true)
     public SolicitudReposicionDTO obtenerMiSolicitud(Long solicitudId, Usuario enfermero) {
         SolicitudReposicion solicitud = solicitudReposicionRepository
@@ -697,11 +835,35 @@ public class InventarioMovilService {
     }
 
     @Transactional(readOnly = true)
+    public List<SolicitudReposicionDTO> listarHistorialArchivado(Usuario coordinador) {
+        exigirGuardiaCentralActivaSiCoordinador(coordinador);
+        return mapearSolicitudes(solicitudReposicionRepository.findByEsInternaFalseAndArchivadoTrueOrderByFechaDesc());
+    }
+
+    @Transactional
+    public void desarchivarSolicitudReposicion(Long solicitudId, Usuario coordinador) {
+        if (coordinador == null || coordinador.getRol() != Rol.JEF) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "No tenés permiso para desarchivar solicitudes de reposición");
+        }
+        exigirGuardiaCentralActivaSiCoordinador(coordinador);
+        SolicitudReposicion solicitud = solicitudReposicionRepository.findByIdForUpdate(solicitudId)
+                .filter(row -> !row.isEsInterna())
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró la solicitud"));
+        if (!solicitud.isArchivado()) return;
+
+        solicitud.setArchivado(false);
+        solicitudReposicionRepository.save(solicitud);
+        guardarGestion(solicitud, coordinador, "DESARCHIVAR",
+                "Solicitud restaurada al historial habitual. Estado conservado: " + solicitud.getEstado(), null);
+    }
+
+    @Transactional(readOnly = true)
     public List<SolicitudReposicionDTO> listarSolicitudesPendientes(Usuario solicitante) {
         exigirGuardiaCentralActivaSiCoordinador(solicitante);
         return mapearSolicitudes(solicitudReposicionRepository
                 .findByEstadoInAndEsInternaFalseAndArchivadoFalseOrderByFechaDesc(
-                List.of(EstadoReposicion.PENDIENTE, EstadoReposicion.PARCIAL)));
+                List.of(EstadoReposicion.PENDIENTE)));
     }
 
     @Transactional(readOnly = true)
@@ -713,7 +875,7 @@ public class InventarioMovilService {
 
     @Transactional
     public void archivarSolicitudReposicion(Long solicitudId, Usuario coordinador) {
-        if (coordinador == null || (coordinador.getRol() != Rol.JEF && coordinador.getRol() != Rol.ADM)) {
+        if (coordinador == null || coordinador.getRol() != Rol.JEF) {
             throw new org.springframework.security.access.AccessDeniedException(
                     "No tenés permiso para archivar solicitudes de reposición");
         }
@@ -1020,10 +1182,12 @@ public class InventarioMovilService {
         return mapearSolicitud(guardada);
     }
 
+    // Solo PENDIENTE está abierta: una entrega PARCIAL cierra la solicitud con lo entregado.
     private void validarSolicitudAbierta(SolicitudReposicion solicitud) {
-        if (solicitud.getEstado() != EstadoReposicion.PENDIENTE
-                && solicitud.getEstado() != EstadoReposicion.PARCIAL) {
-            throw new RuntimeException("La solicitud ya no está abierta para despacho");
+        if (solicitud.getEstado() != EstadoReposicion.PENDIENTE) {
+            throw new ResourceConflictException("La solicitud ya fue "
+                    + (solicitud.getEstado() == EstadoReposicion.PARCIAL ? "repuesta parcialmente y quedó cerrada" : "cerrada")
+                    + ": lo que faltó se pide en una nueva solicitud");
         }
     }
 
@@ -1174,6 +1338,7 @@ public class InventarioMovilService {
         dto.setPrioridad(solicitud.getPrioridad());
         dto.setInterna(solicitud.isEsInterna());
         dto.setArchivado(solicitud.isArchivado());
+        dto.setArchivadoEnfermero(solicitud.isArchivadoEnfermero());
         dto.setObservaciones(solicitud.getObservaciones());
         dto.setMotivoResolucion(solicitud.getMotivoResolucion());
         if (solicitud.getUsuarioUltimaGestion() != null) {

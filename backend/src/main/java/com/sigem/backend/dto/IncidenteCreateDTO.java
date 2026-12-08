@@ -1,16 +1,28 @@
 package com.sigem.backend.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+
 import com.sigem.backend.model.PrioridadIncidente;
 
 public class IncidenteCreateDTO {
 
     private Long guardiaId;
+    @Size(max = 255, message = "El título no puede superar 255 caracteres")
     private String titulo;
+    @Size(max = 2000, message = "La descripción no puede superar 2000 caracteres")
     private String descripcion;
+    @NotBlank(message = "La ubicación es obligatoria")
+    @Size(max = 255, message = "La ubicación no puede superar 255 caracteres")
     private String ubicacion;
+    @NotBlank(message = "El motivo es obligatorio")
+    @Size(max = 255, message = "El motivo no puede superar 255 caracteres")
     private String motivo;
+    @Size(max = 255, message = "El nombre del paciente no puede superar 255 caracteres")
     private String pacienteNombre;
+    @Pattern(regexp = "^$|^\\d{7,8}$", message = "El DNI del paciente debe tener 7 u 8 números, sin puntos")
     private String pacienteDni;
+    @NotNull(message = "Debes seleccionar una prioridad")
     private PrioridadIncidente prioridad;
 
     public Long getGuardiaId() {

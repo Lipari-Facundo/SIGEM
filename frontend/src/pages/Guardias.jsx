@@ -1,60 +1,82 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Sidebar from '../components/Sidebar';
 import { movilService, guardiaService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-
-const TURNOS = [
-  { value: '7-19', label: 'Turno 7:00 - 19:00' },
-  { value: '8-20', label: 'Turno 8:00 - 20:00' },
-  { value: '7-7',  label: 'Turno 7:00 - 7:00 (guardia completa)' },
-  { value: '8-8',  label: 'Turno 8:00 - 8:00 (guardia completa)' },
-];
+import { desfasajeMinutos, formatearFechaHora, formatearHora, parseFechaServidor } from '../utils/fechas';
 
 const estadoLabel = { ACTIVA: 'Activa', FINALIZADA: 'Finalizada' };
+const DESFASAJE_MAXIMO_MIN = 5;
+const HORAS_AVISO_CIERRE = 12;
 
 export default function Guardias() {
   const { user } = useAuth();
   const [moviles, setMoviles]   = useState([]);
   const [guardias, setGuardias] = useState([]);
+  const [turnos, setTurnos]     = useState([]);
+  const [desfasaje, setDesfasaje] = useState(0);
   const [movilId, setMovilId]   = useState('');
-  const [turno, setTurno]       = useState(TURNOS[0].value);
+  const [turno, setTurno]       = useState('');
   const [loading, setLoading]   = useState(false);
   const [msg, setMsg]           = useState('');
   const [error, setError]       = useState('');
 
   const esCoordinador = user?.rol === 'JEF';
+  const guardiaActiva = guardias.find(g => g.estado === 'ACTIVA') || null;
+  const ultimaCerradaSola = !guardiaActiva && guardias.find(g =>
+    g.estado === 'FINALIZADA' && g.cierreAutomatico
+    && Date.now() - (parseFechaServidor(g.fechaFin)?.getTime() ?? 0) < HORAS_AVISO_CIERRE * 3600000);
 
-  useEffect(() => { cargarDatos(); }, [user?.rol]);
-
-  const cargarDatos = async () => {
+  const cargarDatos = useCallback(async () => {
     try {
-      const guardiasRes = await guardiaService.listar();
-      setMoviles(esCoordinador ? [] : (await movilService.listarOperativos()).data);
-      setGuardias(guardiasRes.data);
+      const [guardiasRes, turnosRes, movilesRes] = await Promise.all([
+        guardiaService.listar(),
+        guardiaService.turnos(),
+        esCoordinador ? Promise.resolve({ data: [] }) : movilService.listarOperativos(),
+      ]);
+      setGuardias(Array.isArray(guardiasRes.data) ? guardiasRes.data : []);
+      setMoviles(Array.isArray(movilesRes.data) ? movilesRes.data : []);
+      const lista = Array.isArray(turnosRes.data?.turnos) ? turnosRes.data.turnos : [];
+      setTurnos(lista);
+      setDesfasaje(desfasajeMinutos(turnosRes.data?.ahora));
+      setTurno(actual => (lista.some(t => t.codigo === actual && t.disponible)
+        ? actual
+        : (lista.find(t => t.disponible)?.codigo || '')));
     } catch {
       setError('No se pudieron cargar los datos. Volvé a intentarlo.');
     }
-  };
+  }, [esCoordinador]);
+
+  useEffect(() => { cargarDatos(); }, [cargarDatos]);
+
+  // Con una guardia activa se refresca cada minuto: así se ve el cierre automático al terminar el turno.
+  useEffect(() => {
+    if (!guardiaActiva) return undefined;
+    const id = setInterval(cargarDatos, 60000);
+    return () => clearInterval(id);
+  }, [guardiaActiva, cargarDatos]);
 
   const mostrarMsg   = (t) => { setMsg(t);   setTimeout(() => setMsg(''),   3500); };
-  const mostrarError = (t) => { setError(t); setTimeout(() => setError(''), 4500); };
+  const mostrarError = (t) => { setError(t); setTimeout(() => setError(''), 6000); };
 
   const iniciarGuardia = async () => {
+    if (guardiaActiva) { mostrarError('Ya tenés una guardia activa. Finalizala antes de iniciar otra.'); return; }
     if (!esCoordinador && !movilId) { mostrarError('Seleccioná una base operativa para iniciar la guardia.'); return; }
+    if (!turno) { mostrarError('No hay ningún turno disponible para iniciar en este horario.'); return; }
     setLoading(true);
     try {
       await guardiaService.iniciar(esCoordinador ? { turno } : { movilId: Number(movilId), turno });
       mostrarMsg('✅ Guardia iniciada correctamente');
       window.dispatchEvent(new Event('sigem:guardia-actualizada'));
       setMovilId('');
-      setTurno(TURNOS[0].value);
       await cargarDatos();
     } catch (e) {
       mostrarError(e.response?.data?.message || 'Error al iniciar la guardia');
+      await cargarDatos();
     } finally { setLoading(false); }
   };
 
   const finalizarGuardia = async (id) => {
+    if (!window.confirm('¿Finalizar la guardia? Ya no vas a poder recibir incidentes en este turno.')) return;
     setLoading(true);
     try {
       await guardiaService.finalizar(id);
@@ -66,27 +88,60 @@ export default function Guardias() {
     } finally { setLoading(false); }
   };
 
+  const sinTurnosDisponibles = turnos.length > 0 && !turnos.some(t => t.disponible);
+  const iniciarDeshabilitado = loading || !!guardiaActiva || !turno
+    || (!esCoordinador && moviles.length === 0);
+
   return (
     <div style={S.page}>
       <Sidebar />
       <main style={S.main}>
 
-        <header style={S.header}>
+        <header className="sigem-sticky-top" style={S.header}>
           <h1 style={S.h1}>Guardia</h1>
           <p style={S.sub}>{esCoordinador ? 'Registrá tu turno de coordinación desde la central de operaciones.' : 'Iniciá y finalizá tu turno desde aquí.'}</p>
         </header>
 
         {msg   && <div style={S.msgBar}>{msg}</div>}
-        {error && <div style={S.errorBar}>{error}</div>}
+        {error && <div style={S.errorBar} role="alert">{error}</div>}
+
+        {Math.abs(desfasaje) > DESFASAJE_MAXIMO_MIN && (
+          <div style={S.warnBar} role="alert">
+            ⚠️ El reloj de esta computadora está {Math.abs(desfasaje)} minutos {desfasaje > 0 ? 'adelantado' : 'atrasado'} respecto
+            del servidor. Los horarios de guardia se toman con la hora del servidor (Argentina); revisá la hora del equipo.
+          </div>
+        )}
+
+        {guardiaActiva?.turnoExcedido && (
+          <div style={S.warnBar} role="alert">
+            ⏰ Tu turno {guardiaActiva.turno} terminó a las {formatearHora(guardiaActiva.fechaFinProgramada)}, pero tenés
+            incidentes activos. La guardia sigue abierta y se cerrará sola cuando los finalices.
+          </div>
+        )}
+
+        {ultimaCerradaSola && (
+          <div style={S.infoBar}>
+            ℹ️ Tu guardia del turno {ultimaCerradaSola.turno} se cerró automáticamente a las {formatearHora(ultimaCerradaSola.fechaFin)} porque terminó el turno.
+          </div>
+        )}
 
         {/* ── Iniciar guardia ── */}
         <section style={S.card}>
           <h2 style={S.sectionTitle}>Iniciar guardia</h2>
+
+          {guardiaActiva ? (
+            <p style={S.activaInfo}>
+              Ya tenés una guardia activa (turno {guardiaActiva.turno}, iniciada {formatearFechaHora(guardiaActiva.fechaInicio)}
+              {guardiaActiva.fechaFinProgramada ? `, termina ${formatearFechaHora(guardiaActiva.fechaFinProgramada)}` : ''}).
+              Finalizala para poder iniciar otra.
+            </p>
+          ) : (
           <div style={esCoordinador ? S.gridCentral : S.grid2}>
 
             {!esCoordinador && <div style={S.field}>
-              <label style={S.label}>Base operativa</label>
+              <label style={S.label} htmlFor="guardia-movil">Base operativa</label>
               <select
+                id="guardia-movil"
                 style={S.input}
                 value={movilId}
                 onChange={e => setMovilId(e.target.value)}
@@ -111,23 +166,33 @@ export default function Guardias() {
             )}
 
             <div style={S.field}>
-              <label style={S.label}>Turno</label>
+              <label style={S.label} htmlFor="guardia-turno">Turno</label>
               <select
+                id="guardia-turno"
                 style={S.input}
                 value={turno}
                 onChange={e => setTurno(e.target.value)}
               >
-                {TURNOS.map(t => (
-                  <option key={t.value} value={t.value}>{t.label}</option>
+                {turno === '' && <option value="">Sin turnos disponibles ahora</option>}
+                {turnos.map(t => (
+                  <option key={t.codigo} value={t.codigo} disabled={!t.disponible}>
+                    {t.etiqueta}{t.disponible ? '' : ` — desde las ${formatearHora(t.disponibleDesde)}`}
+                  </option>
                 ))}
               </select>
+              <p style={S.hintNeutral}>
+                Podés iniciar un turno hasta 1 hora antes de su horario. Hora del servidor (Argentina).
+              </p>
+              {sinTurnosDisponibles && <p style={S.hint}>Ningún turno puede iniciarse en este horario.</p>}
             </div>
 
           </div>
+          )}
           <button
-            style={S.btnPrimary}
+            style={{ ...S.btnPrimary, ...(iniciarDeshabilitado ? S.btnDisabled : {}) }}
             onClick={iniciarGuardia}
-            disabled={loading || (!esCoordinador && moviles.length === 0)}
+            disabled={iniciarDeshabilitado}
+            title={guardiaActiva ? 'Ya tenés una guardia activa' : undefined}
           >
             {loading ? 'Procesando...' : '🩺 Iniciar guardia'}
           </button>
@@ -140,7 +205,7 @@ export default function Guardias() {
             <table style={S.table}>
               <thead>
                 <tr>
-                  {['#','Destino de guardia','Móvil','Turno','Inicio','Fin','Estado','Acción'].map(h => (
+                  {['#','Destino de guardia','Móvil','Turno','Inicio','Fin programado','Fin','Estado','Acción'].map(h => (
                     <th key={h} style={S.th}>{h}</th>
                   ))}
                 </tr>
@@ -148,7 +213,7 @@ export default function Guardias() {
               <tbody>
                 {guardias.length === 0 ? (
                   <tr>
-                    <td colSpan={8} style={S.empty}>
+                    <td colSpan={9} style={S.empty}>
                       No hay guardias registradas. Iniciá una guardia para comenzar.
                     </td>
                   </tr>
@@ -164,10 +229,14 @@ export default function Guardias() {
                       </td>
                       <td style={S.td}>{g.turno}</td>
                       <td style={S.td}>
-                        {new Date(g.fechaInicio).toLocaleString('es-AR')}
+                        {formatearFechaHora(g.fechaInicio)}
                       </td>
                       <td style={S.td}>
-                        {g.fechaFin ? new Date(g.fechaFin).toLocaleString('es-AR') : '—'}
+                        {formatearFechaHora(g.fechaFinProgramada)}
+                      </td>
+                      <td style={S.td}>
+                        {formatearFechaHora(g.fechaFin)}
+                        {g.cierreAutomatico && <small style={S.autoTag}> (automático)</small>}
                       </td>
                       <td style={S.td}>
                         <span style={{
@@ -177,6 +246,7 @@ export default function Guardias() {
                         }}>
                           {estadoLabel[g.estado] || g.estado}
                         </span>
+                        {g.estado === 'ACTIVA' && g.turnoExcedido && <small style={S.autoTag}> turno excedido</small>}
                       </td>
                       <td style={S.td}>
                         {g.estado === 'ACTIVA' ? (
@@ -219,6 +289,12 @@ const S = {
   field:       { display: 'flex', flexDirection: 'column', gap: '6px' },
   label:       { fontSize: '13px', fontWeight: '600', color: '#3A4A4C' },
   hint:        { fontSize: '12px', color: '#C62828', margin: '4px 0 0' },
+  hintNeutral: { fontSize: '12px', color: '#5C6F72', margin: '4px 0 0' },
+  activaInfo:  { fontSize: '13px', color: '#1F3838', background: '#E8F5E9', border: '1px solid #A4D7B4', borderRadius: '10px', padding: '12px', margin: '0 0 16px' },
+  btnDisabled: { opacity: 0.55, cursor: 'not-allowed' },
+  autoTag:     { color: '#8A6D00', fontSize: '11px', fontWeight: '600' },
+  warnBar:     { background: '#FFF6E0', border: '1px solid #F0D28A', color: '#7A5A00', borderRadius: '12px', padding: '12px 16px', marginBottom: '16px' },
+  infoBar:     { background: '#E8F1FB', border: '1px solid #B5CDEB', color: '#1D4D80', borderRadius: '12px', padding: '12px 16px', marginBottom: '16px' },
   input:       { width: '100%', border: '1.5px solid #D6E4E3', borderRadius: '10px', padding: '10px 12px', fontSize: '13px', color: '#1F3838', outline: 'none', background: '#fff', boxSizing: 'border-box' },
   btnPrimary:  { background: '#0F5C68', color: '#fff', border: 'none', borderRadius: '10px', padding: '10px 20px', cursor: 'pointer', fontWeight: '700', fontSize: '13px' },
   btnSecondary:{ background: '#F0F7F6', color: '#0F5C68', border: '1px solid #D6E4E3', borderRadius: '10px', padding: '7px 12px', cursor: 'pointer', fontSize: '12px' },

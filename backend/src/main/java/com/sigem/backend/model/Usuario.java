@@ -1,11 +1,13 @@
 package com.sigem.backend.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -21,6 +23,7 @@ public class Usuario implements UserDetails {
     @Column(nullable = false, unique = true)
     private String username;
 
+    @JsonIgnore
     @Column(nullable = false)
     private String password;
 
@@ -57,6 +60,18 @@ public class Usuario implements UserDetails {
 
     @Column(nullable = false)
     private boolean activo = true;
+
+    @JsonIgnore
+    @Column(name = "intentos_fallidos", nullable = false)
+    private int intentosFallidos = 0;
+
+    @JsonIgnore
+    @Column(name = "bloqueado_hasta")
+    private Instant bloqueadoHasta;
+
+    /** Contraseña temporal pendiente de cambio: hasta cambiarla solo puede usar /api/auth. */
+    @Column(name = "debe_cambiar_password", nullable = false)
+    private boolean debeCambiarPassword = false;
 
     // ─── Getters y Setters ───────────────────────────────────
 
@@ -96,6 +111,18 @@ public class Usuario implements UserDetails {
     public String getDomicilio() { return domicilio; }
     public void setDomicilio(String domicilio) { this.domicilio = domicilio; }
 
+    public int getIntentosFallidos() { return intentosFallidos; }
+    public void setIntentosFallidos(int intentosFallidos) { this.intentosFallidos = intentosFallidos; }
+
+    public boolean isDebeCambiarPassword() { return debeCambiarPassword; }
+    public void setDebeCambiarPassword(boolean debeCambiarPassword) { this.debeCambiarPassword = debeCambiarPassword; }
+    public Instant getBloqueadoHasta() { return bloqueadoHasta; }
+    public void setBloqueadoHasta(Instant bloqueadoHasta) { this.bloqueadoHasta = bloqueadoHasta; }
+
+    public boolean estaBloqueado(Instant ahora) {
+        return bloqueadoHasta != null && bloqueadoHasta.isAfter(ahora);
+    }
+
     public String getFotoPerfil() { return fotoPerfil; }
     public void setFotoPerfil(String fotoPerfil) { this.fotoPerfil = fotoPerfil; }
 
@@ -116,7 +143,8 @@ public class Usuario implements UserDetails {
     public boolean isAccountNonExpired() { return true; }
 
     @Override
-    public boolean isAccountNonLocked() { return true; }
+    @JsonIgnore
+    public boolean isAccountNonLocked() { return !estaBloqueado(Instant.now()); }
 
     @Override
     public boolean isCredentialsNonExpired() { return true; }

@@ -33,6 +33,7 @@ public class InsumoController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<InsumoEstandarUpdateDTO> actualizar(
             @PathVariable Long id,
             @Valid @RequestBody InsumoEstandarUpdateDTO dto) {
@@ -40,6 +41,7 @@ public class InsumoController {
     }
 
     @PatchMapping("/{id}/nombre")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<Void> actualizarNombre(
             @PathVariable Long id,
             @Valid @RequestBody InsumoNombreUpdateDTO dto) {
@@ -48,6 +50,7 @@ public class InsumoController {
     }
 
     @PutMapping("/{id}/archivar")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<Void> archivar(
             @PathVariable Long id,
             @AuthenticationPrincipal Usuario usuario) {
@@ -56,6 +59,7 @@ public class InsumoController {
     }
 
     @PutMapping("/{id}/desarchivar")
+    @PreAuthorize("hasRole('JEF')")
     public ResponseEntity<Void> desarchivar(
             @PathVariable Long id,
             @AuthenticationPrincipal Usuario usuario) {

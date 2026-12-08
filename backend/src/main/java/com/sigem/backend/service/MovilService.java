@@ -5,6 +5,7 @@ import com.sigem.backend.model.EstadoMovil;
 import com.sigem.backend.model.Movil;
 import com.sigem.backend.repository.MovilRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.LinkedHashMap;
@@ -50,6 +51,7 @@ public class MovilService {
 
     // ─── Registrar ────────────────────────────────────────────
 
+    @Transactional
     public Movil registrar(MovilDTO dto) {
         validarCamposObligatorios(dto);
 
@@ -69,6 +71,7 @@ public class MovilService {
 
     // ─── Modificar ────────────────────────────────────────────
 
+    @Transactional
     public Movil modificar(Long id, MovilDTO dto) {
         validarCamposObligatorios(dto);
 
@@ -88,6 +91,7 @@ public class MovilService {
 
     // ─── Cambiar estado (usado por UGL en Sprint 3) ───────────
 
+    @Transactional
     public Movil cambiarEstado(Long id, EstadoMovil nuevoEstado) {
         Movil m = buscarPorId(id);
         m.setEstadoMovil(nuevoEstado);
@@ -96,6 +100,7 @@ public class MovilService {
 
     // ─── Eliminar ─────────────────────────────────────────────
 
+    @Transactional
     public void eliminar(Long id) {
         Movil m = buscarPorId(id);
         movilRepository.delete(m);

@@ -1,15 +1,24 @@
 package com.sigem.backend.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+
 import com.sigem.backend.model.CategoriaInsumo;
 import com.sigem.backend.model.TipoInsumo;
 
 public class StockDepositoCreateDTO {
     private Long insumoId;
+    @Size(max = 255, message = "El nombre no puede superar 255 caracteres")
     private String nombre;
     private CategoriaInsumo categoria;
     private TipoInsumo tipo;
+    @Size(max = 50, message = "La unidad de medida no puede superar 50 caracteres")
     private String unidadMedida;
+    @PositiveOrZero(message = "La cantidad inicial no puede ser negativa")
+    @Max(value = 100000, message = "La cantidad inicial no es válida")
     private Integer cantidadInicial;
+    @PositiveOrZero(message = "El mínimo no puede ser negativo")
+    @Max(value = 100000, message = "El mínimo no es válido")
     private Integer cantidadMinima;
 
     public Long getInsumoId() { return insumoId; }

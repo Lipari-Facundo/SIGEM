@@ -15,13 +15,14 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import Sidebar from '../components/Sidebar';
 import { usuarioService } from '../services/api';
+import Tabs from '../components/ui/Tabs';
+import { reglas, validar, hayErrores, MENSAJE_REVISAR } from '../utils/validaciones';
 
 // ─── Constantes de dominio ────────────────────────────────────────────────────
 
 // Orden visual de los roles (de mayor a menor jerarquía operativa)
 const ROL_ORDEN = {
   JEF: 1,
-  COORD_ENF: 2,
   DES: 3,
   ENF: 4,
   DIR: 5,
@@ -33,7 +34,6 @@ const ROL_LABELS = {
   DES: 'Despachador',
   ENF: 'Enfermero',
   JEF: 'Coordinador de Enfermería',
-  COORD_ENF: 'Coordinador de Enfermería (Equipos Médicos)',
   DIR: 'Directivo',
 };
 
@@ -42,7 +42,6 @@ const ROL_COLORS = {
   DES: { bg: '#E0F2FE', color: '#0369A1' },
   ENF: { bg: '#DCFCE7', color: '#166534' },
   JEF: { bg: '#FEF3C7', color: '#92400E' },
-  COORD_ENF: { bg: '#CCFBF1', color: '#0F766E' },
   DIR: { bg: '#FFE4E6', color: '#9F1239' },
 };
 
@@ -50,14 +49,24 @@ const ROL_COLORS = {
 const TABS = [
   { key: 'TODOS', label: 'Todos' },
   { key: 'JEF',   label: 'Coordinador de Enfermería' },
-  { key: 'COORD_ENF', label: 'Coord. Equipos Médicos' },
   { key: 'DES',   label: 'Despachador' },
   { key: 'ENF',   label: 'Enfermero' },
   { key: 'DIR',   label: 'Directivo' },
   { key: 'ADM',   label: 'Administrador' },
 ];
 
-const ROLES_FORMULARIO = ['ADM', 'DES', 'ENF', 'JEF', 'COORD_ENF', 'DIR'];
+const ROLES_FORMULARIO = ['ADM', 'DES', 'ENF', 'JEF', 'DIR'];
+
+const esquemaUsuario = (modo) => ({
+  nombre:   [reglas.requerido('El nombre es obligatorio.'), reglas.largoMaximo(100)],
+  apellido: [reglas.requerido('El apellido es obligatorio.'), reglas.largoMaximo(100)],
+  dni:      [reglas.requerido('El DNI es obligatorio.'), reglas.dni],
+  telefono: [reglas.telefono],
+  username: [reglas.requerido('El nombre de usuario es obligatorio.'), reglas.usuario],
+  email:    [reglas.requerido('El correo electrónico es obligatorio.'), reglas.email, reglas.largoMaximo(255)],
+  // Al crear, la contraseña la genera el sistema y se envía por mail; acá solo se valida la opcional de edición.
+  password: [modo === 'editar' && reglas.passwordSegura],
+});
 
 const EMPTY_FORM = {
   username:  '',
@@ -78,6 +87,7 @@ export default function Usuarios() {
   const [tabActivo, setTabActivo] = useState('TODOS');
   const [modal, setModal]         = useState(null); // null | 'crear' | 'editar'
   const [form, setForm]           = useState(EMPTY_FORM);
+  const [erroresCampo, setErroresCampo] = useState({});
   const [editId, setEditId]       = useState(null);
   const [loading, setLoading]     = useState(false);
   const [msg, setMsg]             = useState('');
@@ -130,23 +140,19 @@ export default function Usuarios() {
       return (a.apellido || '').localeCompare(b.apellido || '', 'es');
     });
 
-  // ─── Contador por tab (para badges en los tabs) ─────────────
-
-  const contarPorRol = (rol) =>
-    rol === 'TODOS'
-      ? lista.length
-      : lista.filter(u => u.rol === rol).length;
 
   // ─── Modales ─────────────────────────────────────────────────
 
   const abrirCrear = () => {
     setError('');
+    setErroresCampo({});
     setForm(EMPTY_FORM);
     setModal('crear');
   };
 
   const abrirEditar = (u) => {
     setError('');
+    setErroresCampo({});
     setForm({
       username:  u.username  || '',
       nombre:    u.nombre    || '',
@@ -166,27 +172,21 @@ export default function Usuarios() {
   const guardar = async () => {
     setError('');
 
-    // Validaciones básicas en frontend
-    if (!form.username.trim()) { setError('El nombre de usuario es obligatorio'); return; }
-    if (!form.nombre.trim())   { setError('El nombre es obligatorio'); return; }
-    if (!form.apellido.trim()) { setError('El apellido es obligatorio'); return; }
-    if (!form.dni.trim())      { setError('El DNI es obligatorio'); return; }
-    if (!form.email.trim())    { setError('El correo electrónico es obligatorio'); return; }
-    if (modal === 'crear' && !form.password.trim()) {
-      setError('La contraseña es obligatoria al crear un usuario'); return;
-    }
+    const errores = validar(form, esquemaUsuario(modal));
+    setErroresCampo(errores);
+    if (hayErrores(errores)) { setError(MENSAJE_REVISAR); return; }
 
     setLoading(true);
     try {
       const payload = { ...form };
-      // En edición, si no ingresó nueva contraseña, no la enviamos
-      if (modal === 'editar' && !payload.password.trim()) {
+      // Al crear no se envía contraseña (la genera el sistema); en edición, solo si se ingresó una nueva
+      if (modal === 'crear' || !payload.password.trim()) {
         delete payload.password;
       }
 
       if (modal === 'crear') {
-        await usuarioService.crear(payload);
-        mostrarMsg('✅ Usuario creado correctamente');
+        const res = await usuarioService.crear(payload);
+        avisarEnvioCredenciales(res.data, 'Usuario creado');
       } else {
         await usuarioService.modificar(editId, payload);
         mostrarMsg('✅ Usuario modificado correctamente');
@@ -197,6 +197,28 @@ export default function Usuarios() {
       setError(e.response?.data?.message || 'Error al guardar el usuario');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // ─── Credenciales por mail ───────────────────────────────────
+
+  const avisarEnvioCredenciales = (data, accion) => {
+    const detalle = data?.mensaje || '';
+    if (data?.envioMail === 'ENVIADO') {
+      mostrarMsg(`✅ ${accion}. ${detalle}`);
+    } else {
+      // Si el mail no salió, el aviso queda visible hasta cerrarlo o hacer otra acción.
+      setError(`⚠️ ${accion}, pero ${detalle.charAt(0).toLowerCase()}${detalle.slice(1)}`);
+    }
+  };
+
+  const reenviarCredenciales = async (u) => {
+    if (!window.confirm(`Se generará una nueva contraseña temporal para ${u.username} y se enviará a ${u.email}. La contraseña actual dejará de funcionar. ¿Continuar?`)) return;
+    try {
+      const res = await usuarioService.reenviarCredenciales(u.id);
+      avisarEnvioCredenciales(res.data, 'Credenciales regeneradas');
+    } catch (e) {
+      mostrarError(e.response?.data?.message || 'No se pudieron reenviar las credenciales');
     }
   };
 
@@ -216,8 +238,11 @@ export default function Usuarios() {
 
   const eliminar = async (id) => {
     try {
-      await usuarioService.eliminar(id);
-      mostrarMsg('✅ Usuario eliminado');
+      const { data } = await usuarioService.eliminar(id);
+      // Sin historial se borra; con historial se da de baja (queda inactivo) para conservar los registros.
+      mostrarMsg(data?.resultado === 'DESACTIVADO'
+        ? `✅ ${data.message}`
+        : '✅ Usuario eliminado');
       setConfirmId(null);
       cargar();
     } catch (e) {
@@ -350,7 +375,6 @@ export default function Usuarios() {
           // Color de fila según rol (muy suave)
           const bgPorRol = {
             JEF: [255, 250, 235],
-          COORD_ENF: [235, 250, 247],
           DES: [235, 248, 255],
             ENF: [235, 250, 240],
             DIR: [255, 235, 238],
@@ -444,7 +468,6 @@ export default function Usuarios() {
   const LABEL_EXPORT_POR_ROL = {
     TODOS: { PDF: 'Exportar PDF', CSV: 'Exportar CSV' },
     JEF:   { PDF: 'Exportar PDF — Coordinadores de Enfermería', CSV: 'Exportar CSV — Coordinadores de Enfermería' },
-    COORD_ENF: { PDF: 'Exportar PDF — Coordinadores de Enfermería (Equipos Médicos)', CSV: 'Exportar CSV — Coordinadores de Enfermería (Equipos Médicos)' },
     DES:   { PDF: 'Exportar PDF — Despachadores', CSV: 'Exportar CSV — Despachadores' },
     ENF:   { PDF: 'Exportar PDF — Enfermeros', CSV: 'Exportar CSV — Enfermeros' },
     DIR:   { PDF: 'Exportar PDF — Directivos', CSV: 'Exportar CSV — Directivos' },
@@ -462,7 +485,7 @@ export default function Usuarios() {
       <main style={S.main}>
 
         {/* Header */}
-        <header style={S.header}>
+        <header className="sigem-sticky-top" style={S.header}>
           <div>
             <h1 style={S.h1}>Gestión de Usuarios</h1>
           </div>
@@ -502,20 +525,13 @@ export default function Usuarios() {
         {error && <div style={S.errorBar}>{error}</div>}
 
         {/* ── Tabs de filtro por rol ── */}
-        <div style={S.tabsBar}>
-          {TABS.map(tab => {
-            const activo = tabActivo === tab.key;
-            return (
-              <button
-                key={tab.key}
-                onClick={() => setTabActivo(tab.key)}
-                style={{ ...S.tab, ...(activo ? S.tabActivo : {}) }}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+        <Tabs
+          variant="pill"
+          ariaLabel="Filtrar usuarios por rol"
+          value={tabActivo}
+          onChange={setTabActivo}
+          items={TABS.map((t) => ({ id: t.key, label: t.label }))}
+        />
 
         {/* ── Barra de búsqueda ── */}
         <div style={S.searchRow}>
@@ -625,6 +641,10 @@ export default function Usuarios() {
                           <button onClick={() => abrirEditar(u)} style={S.btnEdit}>
                             Editar
                           </button>
+                          <button onClick={() => reenviarCredenciales(u)} style={S.btnEdit}
+                            title="Genera una contraseña temporal nueva y la envía por mail">
+                            Reenviar credenciales
+                          </button>
                           <button onClick={() => setConfirmId(u.id)} style={S.btnDanger}>
                             Eliminar
                           </button>
@@ -652,23 +672,23 @@ export default function Usuarios() {
 
             <p style={S.sectionLabel}>Datos personales</p>
             <div style={S.grid2}>
-              <Field label="Nombre *">
-                <input style={S.input} value={form.nombre}
+              <Field label="Nombre *" error={erroresCampo.nombre}>
+                <input style={S.input} className={erroresCampo.nombre ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.nombre)} value={form.nombre}
                   onChange={e => setForm({ ...form, nombre: e.target.value })}
                   placeholder="Ej: Juan" />
               </Field>
-              <Field label="Apellido *">
-                <input style={S.input} value={form.apellido}
+              <Field label="Apellido *" error={erroresCampo.apellido}>
+                <input style={S.input} className={erroresCampo.apellido ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.apellido)} value={form.apellido}
                   onChange={e => setForm({ ...form, apellido: e.target.value })}
                   placeholder="Ej: Pérez" />
               </Field>
-              <Field label="DNI *">
-                <input style={S.input} value={form.dni}
+              <Field label="DNI *" error={erroresCampo.dni}>
+                <input style={S.input} className={erroresCampo.dni ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.dni)} value={form.dni}
                   onChange={e => setForm({ ...form, dni: e.target.value })}
                   placeholder="Ej: 30123456" maxLength={10} required />
               </Field>
-              <Field label="Teléfono">
-                <input style={S.input} value={form.telefono}
+              <Field label="Teléfono" error={erroresCampo.telefono}>
+                <input style={S.input} className={erroresCampo.telefono ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.telefono)} value={form.telefono}
                   onChange={e => setForm({ ...form, telefono: e.target.value })}
                   placeholder="Ej: 3512345678" />
               </Field>
@@ -676,14 +696,14 @@ export default function Usuarios() {
 
             <p style={S.sectionLabel}>Datos de acceso</p>
             <div style={S.grid2}>
-              <Field label="Nombre de usuario *">
-                <input style={S.input} value={form.username}
+              <Field label="Nombre de usuario *" error={erroresCampo.username}>
+                <input style={S.input} className={erroresCampo.username ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.username)} value={form.username}
                   onChange={e => setForm({ ...form, username: e.target.value })}
                   placeholder="Ej: juan.perez"
                   disabled={modal === 'editar'} />
               </Field>
-              <Field label="Correo electrónico *">
-                <input style={S.input} type="email" value={form.email}
+              <Field label="Correo electrónico *" error={erroresCampo.email}>
+                <input style={S.input} className={erroresCampo.email ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.email)} type="email" value={form.email}
                   onChange={e => setForm({ ...form, email: e.target.value })}
                   placeholder="Ej: juan@sigem.com" />
               </Field>
@@ -695,11 +715,18 @@ export default function Usuarios() {
                   ))}
                 </select>
               </Field>
-              <Field label={modal === 'crear' ? 'Contraseña *' : 'Nueva contraseña (opcional)'}>
-                <input style={S.input} type="password" value={form.password}
-                  onChange={e => setForm({ ...form, password: e.target.value })}
-                  placeholder={modal === 'crear' ? 'Mínimo 8 caracteres' : 'Dejar vacío para no cambiar'} />
-              </Field>
+              {modal === 'crear' ? (
+                <p style={S.notaCredenciales}>
+                  🔑 El sistema genera una contraseña temporal y la envía al correo del usuario.
+                  En el primer ingreso se le pide elegir una propia.
+                </p>
+              ) : (
+                <Field label="Nueva contraseña (opcional)" error={erroresCampo.password}>
+                  <input style={S.input} className={erroresCampo.password ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.password)} type="password" value={form.password}
+                    onChange={e => setForm({ ...form, password: e.target.value })}
+                    placeholder="Vacío = no cambiar. El usuario deberá cambiarla al ingresar" />
+                </Field>
+              )}
             </div>
 
             <div style={S.modalActions}>
@@ -723,7 +750,8 @@ export default function Usuarios() {
               ¿Eliminar usuario?
             </h3>
             <p style={{ color: '#666', fontSize: '14px', marginBottom: '24px' }}>
-              Esta acción no se puede deshacer. El usuario perderá acceso al sistema.
+              El usuario pierde el acceso al sistema. Si no tiene registros, se borra definitivamente;
+              si tiene historial (guardias, incidentes, pedidos), se da de baja y queda inactivo para conservar los informes.
             </p>
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
               <button onClick={() => setConfirmId(null)} style={S.btnSecondary}>Cancelar</button>
@@ -743,11 +771,12 @@ export default function Usuarios() {
 
 // ─── Sub-componente Field ─────────────────────────────────────────────────────
 
-function Field({ label, children }) {
+function Field({ label, error, children }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
       <label style={{ fontSize: '13px', fontWeight: '600', color: '#333' }}>{label}</label>
       {children}
+      {error && <small className="campo-error" role="alert">{error}</small>}
     </div>
   );
 }
@@ -763,9 +792,6 @@ const S = {
 
   // Tabs + PDF row
   tabsRow:        { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', gap: '12px', flexWrap: 'wrap' },
-  tabsBar:        { display: 'flex', gap: '6px', flexWrap: 'wrap', flex: 1, marginBottom: '20px' },
-  tab:            { padding: '8px 14px', borderRadius: '20px', border: '1.5px solid #E5E7EB', background: '#fff', color: '#4B5563', cursor: 'pointer', fontSize: '13px', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '6px', transition: 'all 0.15s' },
-  tabActivo:      { background: '#1B6B6B', borderColor: '#1B6B6B', color: '#fff' },
 
   // Búsqueda
   searchRow:   { display: 'flex', gap: '8px', marginBottom: '16px' },
@@ -802,6 +828,7 @@ const S = {
 
   // Botones de acciones en tabla
   actions:     { display: 'flex', gap: '6px', flexWrap: 'nowrap', whiteSpace: 'nowrap' },
+  notaCredenciales: { gridColumn: '1 / -1', margin: 0, padding: '10px 12px', background: '#F0F7F7', border: '1px solid #CFE3E3', borderRadius: '8px', color: '#1B4F4F', fontSize: '13px', lineHeight: 1.5 },
   btnEdit:     { background: '#E3F2FD', color: '#1565C0', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
   btnDanger:   { background: '#FFEBEE', color: '#C62828', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
 
