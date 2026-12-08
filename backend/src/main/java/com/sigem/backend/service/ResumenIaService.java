@@ -3,22 +3,20 @@ package com.sigem.backend.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sigem.backend.exception.ServicioNoDisponibleException;
-import com.sigem.backend.model.EstadoMovil;
-import com.sigem.backend.model.Movil;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalTime;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
 /**
- * Resumen en lenguaje natural del Tablero gerencial. Solo se envían datos agregados (conteos, motivos,
- * números internos de móviles, insumos y equipos): nunca nombres de pacientes ni datos del personal.
+ * Resumen en lenguaje natural del Tablero gerencial. Solo se envían datos agregados (conteos por día,
+ * números internos de móviles, estados, insumos y equipos): nunca texto libre de los incidentes,
+ * nombres de pacientes ni datos del personal.
  */
 @Service
 public class ResumenIaService {
@@ -26,6 +24,8 @@ public class ResumenIaService {
     /** Mismo período pedido dentro de este lapso: se devuelve el resumen ya generado (ahorra costo). */
     static final Duration VIGENCIA = Duration.ofMinutes(10);
     private static final int MAX_EN_MEMORIA = 50;
+    /** Tope de resúmenes nuevos por hora en todo el servidor (control de gasto). */
+    static final int MAX_POR_HORA = 30;
 
     static final String INSTRUCCIONES = """
             Sos analista de operaciones de un servicio de emergencias médicas prehospitalarias (SIGEM).
@@ -37,7 +37,7 @@ public class ResumenIaService {
 
             ## Puntos de atención
             - Entre dos y cuatro viñetas con lo que requiere acción (insumos bajo mínimo, equipos fuera
-              de servicio, pedidos pendientes, concentración de incidentes en un día, motivo o móvil).
+              de servicio, pedidos pendientes, concentración de incidentes en un día o en un móvil).
 
             ## Recomendaciones
             - Entre una y tres viñetas concretas y realizables.
@@ -53,6 +53,7 @@ public class ResumenIaService {
     private final MovilService movilService;
     private final ObjectMapper objectMapper;
     private final Map<String, Map<String, Object>> generados = new ConcurrentHashMap<>();
+    private final Deque<Instant> recientes = new ArrayDeque<>();
 
     public ResumenIaService(ClienteIa clienteIa, TableroService tableroService, IncidenteService incidenteService,
                             MovilService movilService, ObjectMapper objectMapper) {
@@ -77,11 +78,35 @@ public class ResumenIaService {
             throw new IllegalArgumentException("La fecha desde no puede ser posterior a la fecha hasta");
         }
         String clave = desde + "|" + hasta;
-        Map<String, Object> previo = generados.get(clave);
-        if (previo != null && Duration.between((Instant) previo.get("generadoEn"), Instant.now()).compareTo(VIGENCIA) < 0) {
-            return previo;
+        Map<String, Object> previo = vigente(clave);
+        if (previo != null) return previo;
+        // De a uno: dos pedidos iguales al mismo tiempo generan un solo resumen
+        synchronized (this) {
+            previo = vigente(clave);
+            if (previo != null) return previo;
+            registrarUso();
+            return generar(clave, desde, hasta);
         }
+    }
 
+    private Map<String, Object> vigente(String clave) {
+        Map<String, Object> previo = generados.get(clave);
+        return previo != null && Duration.between((Instant) previo.get("generadoEn"), Instant.now()).compareTo(VIGENCIA) < 0
+                ? previo : null;
+    }
+
+    private void registrarUso() {
+        Instant ahora = Instant.now();
+        while (!recientes.isEmpty() && recientes.peekFirst().isBefore(ahora.minus(Duration.ofHours(1)))) {
+            recientes.pollFirst();
+        }
+        if (recientes.size() >= MAX_POR_HORA) {
+            throw new ServicioNoDisponibleException("Se alcanzó el límite de resúmenes con IA de la última hora. Probá más tarde");
+        }
+        recientes.addLast(ahora);
+    }
+
+    private Map<String, Object> generar(String clave, LocalDate desde, LocalDate hasta) {
         String texto = clienteIa.generar(INSTRUCCIONES, "Período: " + describir(desde, hasta) + "\nDatos:\n" + aJson(datos(desde, hasta)));
 
         Map<String, Object> resultado = new LinkedHashMap<>();
@@ -98,23 +123,20 @@ public class ResumenIaService {
     /** Lo que ve la IA: los mismos agregados que muestra el tablero. */
     Map<String, Object> datos(LocalDate desde, LocalDate hasta) {
         Map<String, Object> incidentes = new LinkedHashMap<>(incidenteService.getDashboardData(
-                desde == null ? null : desde.atStartOfDay(),
-                hasta == null ? null : hasta.atTime(LocalTime.MAX)));
+                TableroService.inicioUtc(desde), TableroService.finInclusivoUtc(hasta)));
+        // Los motivos son texto libre del despachador (pueden traer nombres o direcciones): no se envían
+        incidentes.remove("motives");
+        incidentes.remove("mostFrequentMotive");
 
-        Map<String, Long> flota = movilService.listarTodos().stream()
-                .map(ResumenIaService::estadoDe)
-                .filter(Objects::nonNull)
-                .collect(Collectors.groupingBy(EstadoMovil::name, LinkedHashMap::new, Collectors.counting()));
+        // Igual que la pestaña Flota del tablero (estado operativo vigente de cada móvil)
+        Map<String, Long> flota = new LinkedHashMap<>(movilService.contarPorEstado());
+        flota.values().removeIf(cantidad -> cantidad == null || cantidad == 0);
 
         Map<String, Object> datos = new LinkedHashMap<>();
         datos.put("incidentes", incidentes);
         datos.put("flotaPorEstado", flota);
         datos.putAll(tableroService.resumen(desde, hasta));
         return datos;
-    }
-
-    private static EstadoMovil estadoDe(Movil movil) {
-        return movil.getEstado() != null ? movil.getEstado() : movil.getEstadoMovil();
     }
 
     private static String describir(LocalDate desde, LocalDate hasta) {

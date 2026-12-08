@@ -165,7 +165,8 @@ public class TableroService {
         return numero == null ? 0 : numero;
     }
 
-    private static LocalDateTime inicioUtc(LocalDate dia) {
+    /** Comienzo del día (hora de Argentina) expresado en UTC, como se guardan las fechas. */
+    public static LocalDateTime inicioUtc(LocalDate dia) {
         return dia == null ? null
                 : dia.atStartOfDay(RelojConfig.ZONA_NEGOCIO).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
     }
@@ -173,5 +174,10 @@ public class TableroService {
     /** Exclusivo: comienzo del día siguiente. */
     private static LocalDateTime finUtc(LocalDate dia) {
         return dia == null ? null : inicioUtc(dia.plusDays(1));
+    }
+
+    /** Inclusivo: último instante del día (hora de Argentina) en UTC, para consultas con {@code <=}. */
+    public static LocalDateTime finInclusivoUtc(LocalDate dia) {
+        return dia == null ? null : finUtc(dia).minusNanos(1000);
     }
 }

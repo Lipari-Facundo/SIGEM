@@ -13,10 +13,8 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sigem.backend.exception.ServicioNoDisponibleException;
-import com.sigem.backend.model.EstadoMovil;
-import com.sigem.backend.model.Movil;
 import java.time.LocalDate;
-import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,9 +43,10 @@ class ResumenIaServiceTest {
     void setUp() {
         service = new ResumenIaService(clienteIa, tableroService, incidenteService, movilService,
                 new ObjectMapper().findAndRegisterModules());
-        Movil movil = new Movil();
-        movil.setEstado(EstadoMovil.EN_MANTENIMIENTO);
-        when(movilService.listarTodos()).thenReturn(List.of(movil));
+        Map<String, Long> flota = new LinkedHashMap<>();
+        flota.put("OPERATIVO", 0L);
+        flota.put("EN_MANTENIMIENTO", 1L);
+        when(movilService.contarPorEstado()).thenReturn(flota);
         when(incidenteService.getDashboardData(any(), any())).thenReturn(Map.of("totalIncidents", 3L, "mostFrequentMotive", "Dolor torácico"));
         when(tableroService.resumen(DESDE, HASTA)).thenReturn(Map.of("insumos", Map.of("bajoMinimo", 2)));
         when(clienteIa.modelo()).thenReturn("claude-haiku-5-5");
@@ -63,7 +62,7 @@ class ResumenIaServiceTest {
     }
 
     @Test
-    void mandaALaIaSoloLosAgregadosDelPeriodoYDevuelveElTexto() {
+    void mandaALaIaSoloLosAgregadosDelPeriodoSinTextoLibreYDevuelveElTexto() {
         when(clienteIa.configurado()).thenReturn(true);
         when(clienteIa.generar(anyString(), anyString())).thenReturn("## Panorama\nTres incidentes.");
 
@@ -75,7 +74,9 @@ class ResumenIaServiceTest {
         assertTrue(enviado.contains("del 2026-12-01 al 2026-12-07"));
         assertTrue(enviado.contains("\"EN_MANTENIMIENTO\":1"));
         assertTrue(enviado.contains("\"bajoMinimo\":2"));
-        assertTrue(enviado.contains("Dolor torácico"));
+        assertTrue(enviado.contains("\"totalIncidents\":3"));
+        assertFalse(enviado.contains("OPERATIVO"), "los estados sin móviles no se envían");
+        assertFalse(enviado.contains("Dolor torácico"), "el motivo es texto libre y no se envía");
         assertFalse(enviado.contains("dni"));
         assertEquals("## Panorama\nTres incidentes.", resultado.get("resumen"));
         assertEquals("claude-haiku-5-5", resultado.get("modelo"));
@@ -90,6 +91,20 @@ class ResumenIaServiceTest {
         service.resumir(DESDE, HASTA);
 
         verify(clienteIa, times(1)).generar(anyString(), anyString());
+    }
+
+    @Test
+    void pasadoElTopePorHoraNoGeneraMasResumenes() {
+        when(clienteIa.configurado()).thenReturn(true);
+        when(clienteIa.generar(anyString(), anyString())).thenReturn("Resumen");
+        when(tableroService.resumen(any(), any())).thenReturn(Map.of());
+
+        for (int i = 0; i < ResumenIaService.MAX_POR_HORA; i++) {
+            service.resumir(DESDE.minusDays(i), HASTA);
+        }
+
+        assertThrows(ServicioNoDisponibleException.class, () -> service.resumir(DESDE.minusDays(100), HASTA));
+        verify(clienteIa, times(ResumenIaService.MAX_POR_HORA)).generar(anyString(), anyString());
     }
 
     @Test

@@ -23,7 +23,8 @@ import org.springframework.stereotype.Component;
 public class ClienteIaAnthropic implements ClienteIa {
 
     private static final Logger log = LoggerFactory.getLogger(ClienteIaAnthropic.class);
-    private static final long MAX_TOKENS = 4000L;
+    // Incluye el razonamiento del modelo además del texto: con margen para que el resumen no se corte
+    private static final long MAX_TOKENS = 8000L;
 
     private final String modelo;
     private final AnthropicClient cliente;
@@ -68,6 +69,9 @@ public class ClienteIaAnthropic implements ClienteIa {
             Message respuesta = cliente.messages().create(params);
             if (respuesta.stopReason().filter(StopReason.REFUSAL::equals).isPresent()) {
                 throw new ServicioNoDisponibleException("La IA no generó el resumen para estos datos");
+            }
+            if (respuesta.stopReason().filter(StopReason.MAX_TOKENS::equals).isPresent()) {
+                throw new ServicioNoDisponibleException("El resumen salió incompleto. Probá de nuevo o con un período más corto");
             }
             String texto = respuesta.content().stream()
                     .flatMap(bloque -> bloque.text().stream())

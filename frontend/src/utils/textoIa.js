@@ -21,5 +21,20 @@ export function bloquesDeTexto(texto) {
   return bloques;
 }
 
-// Negritas y cursivas de markdown: se muestran como texto plano
-const sinMarcas = (texto) => texto.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1');
+// Negritas y cursivas de markdown: se muestran como texto plano (sin tocar asteriscos o guiones bajos dentro de palabras)
+const sinMarcas = (texto) => texto
+  .replace(/\*\*(.+?)\*\*/g, '$1')
+  .replace(/__(.+?)__/g, '$1')
+  .replace(/(^|[^\p{L}\p{N}*])\*(?!\s)([^*]+?)\*(?![\p{L}\p{N}*])/gu, '$1$2')
+  .replace(/(^|[^\p{L}\p{N}_])_(?!\s)([^_]+?)_(?![\p{L}\p{N}_])/gu, '$1$2');
+
+/**
+ * La fuente estándar de jsPDF solo tiene los caracteres de Windows-1252: los demás se reemplazan
+ * por un equivalente ("≥" → ">=") o se quitan (emojis), para que el PDF no muestre símbolos rotos.
+ */
+const EQUIVALENTES = { '≥': '>=', '≤': '<=', '→': '->', '←': '<-', '≈': '~', '≠': '!=', '×': 'x', '‑': '-', '‐': '-', '−': '-', ' ': ' ', ' ': ' ' };
+const WINDOWS_1252_EXTRA = new Set([...'€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ']);
+export const textoParaPdf = (texto) => [...String(texto || '')]
+  .map((c) => EQUIVALENTES[c] ?? ((c.codePointAt(0) <= 0xff || WINDOWS_1252_EXTRA.has(c)) ? c : ''))
+  .join('')
+  .replace(/ {2,}/g, ' ');

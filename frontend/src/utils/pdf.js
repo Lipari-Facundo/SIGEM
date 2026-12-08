@@ -1,6 +1,6 @@
 import { isoLocal } from './fechas';
 import { CHART, colorDe } from './chartColors';
-import { bloquesDeTexto } from './textoIa';
+import { bloquesDeTexto, textoParaPdf } from './textoIa';
 
 // Encabezado y pie comunes de los informes PDF de SIGEM (jsPDF + jspdf-autotable).
 
@@ -228,6 +228,7 @@ export function graficoColumnas(doc, y, titulo, datos) {
 export function bloqueTextoIa(doc, y, titulo, texto, nota) {
   const ancho = doc.internal.pageSize.getWidth() - 28;
   let posicion = tituloSeccion(doc, titulo, y) + 3;
+  const ajustar = (contenido, anchoMaximo) => doc.splitTextToSize(textoParaPdf(contenido), anchoMaximo);
   const escribir = (lineas, x, alto = 4.6) => {
     lineas.forEach((linea) => {
       posicion = lugarPara(doc, posicion, alto);
@@ -241,12 +242,12 @@ export function bloqueTextoIa(doc, y, titulo, texto, nota) {
       posicion = lugarPara(doc, posicion + 1.5, 10);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10);
-      escribir([bloque.texto], 14, 5.2);
+      escribir(ajustar(bloque.texto, ancho), 14, 5.2);
     } else if (bloque.tipo === 'lista') {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9.5);
       bloque.items.forEach((item) => {
-        const lineas = doc.splitTextToSize(item, ancho - 6);
+        const lineas = ajustar(item, ancho - 6);
         posicion = lugarPara(doc, posicion, 4.6);
         doc.text('•', 16, posicion);
         escribir(lineas, 20);
@@ -254,14 +255,14 @@ export function bloqueTextoIa(doc, y, titulo, texto, nota) {
     } else {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9.5);
-      escribir(doc.splitTextToSize(bloque.texto, ancho), 14);
+      escribir(ajustar(bloque.texto, ancho), 14);
     }
   });
   if (nota) {
     doc.setFont('helvetica', 'italic');
     doc.setFontSize(8);
     doc.setTextColor(...hexARgb(CHART.eje));
-    escribir(doc.splitTextToSize(nota, ancho), 14, 4);
+    escribir(ajustar(nota, ancho), 14, 4);
   }
   doc.setFont('helvetica', 'normal');
   return posicion + 6;

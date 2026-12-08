@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import Sidebar from '../components/Sidebar';
@@ -69,6 +69,8 @@ export default function TableroGerencial() {
   const [resumenIa, setResumenIa] = useState(null);
   const [generandoIa, setGenerandoIa] = useState(false);
   const [errorIa, setErrorIa] = useState('');
+  // Número del último pedido a la IA: una respuesta de un período anterior se descarta
+  const pedidoIa = useRef(0);
 
   const cambiarRango = (nuevoDesde, nuevoHasta) => {
     setDesde(nuevoDesde);
@@ -78,9 +80,11 @@ export default function TableroGerencial() {
       setCargando(true);
       setError('');
       setRango({ desde: nuevoDesde, hasta: nuevoHasta });
-      // El resumen corresponde a un período: al cambiarlo deja de valer
+      // El resumen corresponde a un período: al cambiarlo deja de valer (y se ignora el que esté en curso)
+      pedidoIa.current += 1;
       setResumenIa(null);
       setErrorIa('');
+      setGenerandoIa(false);
     }
   };
 
@@ -96,12 +100,13 @@ export default function TableroGerencial() {
     const params = {};
     if (rango.desde) params.desde = rango.desde;
     if (rango.hasta) params.hasta = rango.hasta;
+    const numero = ++pedidoIa.current;
     setGenerandoIa(true);
     setErrorIa('');
     tableroService.resumenIa(params)
-      .then((res) => setResumenIa(res.data))
-      .catch((e) => setErrorIa(e.response?.data?.message || 'No se pudo generar el resumen con IA.'))
-      .finally(() => setGenerandoIa(false));
+      .then((res) => { if (numero === pedidoIa.current) setResumenIa(res.data); })
+      .catch((e) => { if (numero === pedidoIa.current) setErrorIa(e.response?.data?.message || 'No se pudo generar el resumen con IA.'); })
+      .finally(() => { if (numero === pedidoIa.current) setGenerandoIa(false); });
   };
 
   useEffect(() => {
@@ -185,7 +190,11 @@ export default function TableroGerencial() {
       ['Emitido por', `${nombreCompleto(user) || user?.username || ''} (${user?.rol || ''})`],
     ]);
     if (resumenIa?.resumen) {
-      y = bloqueTextoIa(doc, y, 'Resumen del período (generado con IA)', resumenIa.resumen, AVISO_IA);
+      // El resumen cubre todo el período: con filtros de pestaña se aclara para no confundirlo con las tablas
+      const tituloIa = hayFiltrosActivos(filtrosPestana)
+        ? 'Resumen del período completo, sin los filtros de la pestaña (generado con IA)'
+        : 'Resumen del período (generado con IA)';
+      y = bloqueTextoIa(doc, y, tituloIa, resumenIa.resumen, AVISO_IA);
     }
     const tabla = (cabecera, filas, tituloTabla) => {
       y = tituloSeccion(doc, tituloTabla, y);
@@ -376,7 +385,7 @@ export default function TableroGerencial() {
               )}
               <p className="tablero-ia__aviso">
                 {AVISO_IA}
-                {resumenIa?.generadoEn && !generandoIa && ` Generado el ${new Date(resumenIa.generadoEn).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}.`}
+                {resumenIa?.generadoEn && !generandoIa && ` Generado el ${formatearFechaHora(resumenIa.generadoEn)}.`}
               </p>
             </section>
           )}
