@@ -1,6 +1,5 @@
 package com.sigem.backend.model;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
@@ -21,7 +20,7 @@ public class SolicitudReposicion {
     @JoinColumn(name = "guardia_id")
     private Guardia guardia;
 
-    @JsonIgnoreProperties({"password", "authorities"})
+    @UsuarioResumidoJson
     @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "enfermero_id", nullable = false)
     private Usuario enfermero;
@@ -53,6 +52,7 @@ public class SolicitudReposicion {
     @Column(name = "motivo_resolucion", length = 500)
     private String motivoResolucion;
 
+    @UsuarioResumidoJson
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "usuario_ultima_gestion_id")
     private Usuario usuarioUltimaGestion;
@@ -63,6 +63,7 @@ public class SolicitudReposicion {
     @Column(name = "motivo_excepcion_control", length = 500)
     private String motivoExcepcionControl;
 
+    @UsuarioResumidoJson
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "usuario_excepcion_control_id")
     private Usuario usuarioExcepcionControl;

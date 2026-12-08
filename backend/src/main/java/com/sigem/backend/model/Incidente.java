@@ -1,6 +1,5 @@
 package com.sigem.backend.model;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -37,12 +36,12 @@ public class Incidente {
     @Column(name = "numero_incidente", nullable = false)
     private Long numeroIncidente;
 
-    @JsonIgnoreProperties({"password", "authorities"})
+    @UsuarioResumidoJson
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "asignado_a_id")
     private Usuario asignadoA;
 
-    @JsonIgnoreProperties({"password", "authorities"})
+    @UsuarioResumidoJson
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "creado_por_id")
     private Usuario creadoPor;

@@ -16,6 +16,7 @@ public class MovimientoDepositoCentral {
     @JoinColumn(name = "stock_id", nullable = false)
     private StockDepositoCentral stock;
 
+    @UsuarioResumidoJson
     @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "usuario_id", nullable = false)
     private Usuario usuario;

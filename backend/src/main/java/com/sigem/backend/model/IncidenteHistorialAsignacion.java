@@ -16,6 +16,7 @@ public class IncidenteHistorialAsignacion {
     @JoinColumn(name = "incidente_id", nullable = false)
     private Incidente incidente;
 
+    @UsuarioResumidoJson
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "enfermero_id", nullable = false)
     private Usuario enfermero;

@@ -16,6 +16,7 @@ public class SolicitudReposicionGestion {
     @JoinColumn(name = "solicitud_id", nullable = false)
     private SolicitudReposicion solicitud;
 
+    @UsuarioResumidoJson
     @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "coordinador_id", nullable = false)
     private Usuario coordinador;
