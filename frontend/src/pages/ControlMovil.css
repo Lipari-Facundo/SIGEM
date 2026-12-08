@@ -3,7 +3,7 @@
   background: var(--color-page-bg);
 }
 
-.controlPage .controlMain {
+:is(.controlPage, .controlPortal) .controlMain {
   flex: 1;
   width: auto !important;
   max-width: none;
@@ -13,7 +13,7 @@
   gap: 12px !important;
 }
 
-.controlPage .controlMain > header {
+:is(.controlPage, .controlPortal) .controlMain > header {
   align-items: flex-end;
   gap: 16px !important;
   align-items: flex-end !important;
@@ -25,7 +25,7 @@
   min-width: 0;
 }
 
-.controlPage h1 {
+:is(.controlPage, .controlPortal) h1 {
   font-size: clamp(1.45rem, 2vw, 1.8rem) !important;
 }
 
@@ -43,7 +43,7 @@
   color: var(--color-text-primary);
 }
 
-.controlPage .control-progress {
+:is(.controlPage, .controlPortal) .control-progress {
   display: grid;
   gap: 7px;
   min-width: 210px;
@@ -70,7 +70,7 @@
   transition: width 180ms ease;
 }
 
-.controlPage .tabs {
+:is(.controlPage, .controlPortal) .tabs {
   gap: 4px !important;
   width: fit-content;
   max-width: 100%;
@@ -78,7 +78,7 @@
   overflow: visible !important;
 }
 
-.controlPage .tab {
+:is(.controlPage, .controlPortal) .tab {
   min-height: 36px !important;
   padding: 7px 12px !important;
   border: 1px solid transparent !important;
@@ -86,13 +86,13 @@
   font-size: 0.84rem;
 }
 
-.controlPage .tabActive {
+:is(.controlPage, .controlPortal) .tabActive {
   border-color: var(--color-border) !important;
   background: var(--color-surface) !important;
   box-shadow: var(--shadow-sm);
 }
 
-.controlPage .controlWorkspace {
+:is(.controlPage, .controlPortal) .controlWorkspace {
   display: grid !important;
   grid-template-columns: 238px minmax(0, 1fr);
   align-items: start;
@@ -218,7 +218,7 @@
   font-size: 0.75rem;
 }
 
-.controlPage .controlContent {
+:is(.controlPage, .controlPortal) .controlContent {
   display: grid;
   min-width: 0;
   gap: 9px;
@@ -346,30 +346,30 @@
   gap: 3px !important;
 }
 
-.controlPage .control-choice,
-.controlPage .control-action,
-.controlPage .control-segment,
-.controlPage .control-reason,
-.controlPage .control-note-toggle {
+:is(.controlPage, .controlPortal) .control-choice,
+:is(.controlPage, .controlPortal) .control-action,
+:is(.controlPage, .controlPortal) .control-segment,
+:is(.controlPage, .controlPortal) .control-reason,
+:is(.controlPage, .controlPortal) .control-note-toggle {
   min-height: 31px !important;
   padding: 4px 8px !important;
   border-radius: 5px !important;
   font-size: 0.73rem;
 }
 
-.controlPage .control-choice {
+:is(.controlPage, .controlPortal) .control-choice {
   min-width: 31px !important;
 }
 
-.controlPage .control-select,
-.controlPage .control-serial,
-.controlPage .control-note-input {
+:is(.controlPage, .controlPortal) .control-select,
+:is(.controlPage, .controlPortal) .control-serial,
+:is(.controlPage, .controlPortal) .control-note-input {
   min-height: 32px !important;
   padding: 4px 7px !important;
   font-size: 0.76rem;
 }
 
-.controlPage .control-step-button {
+:is(.controlPage, .controlPortal) .control-step-button {
   width: 30px !important;
   height: 30px !important;
 }
@@ -380,26 +380,26 @@
   gap: 6px 12px !important;
 }
 
-.controlPage .controlField {
+:is(.controlPage, .controlPortal) .controlField {
   gap: 3px !important;
 }
 
-.controlPage .controlFieldLabel {
+:is(.controlPage, .controlPortal) .controlFieldLabel {
   font-size: var(--font-size-xxs) !important;
 }
 
-.controlPage .reasonBlock {
+:is(.controlPage, .controlPortal) .reasonBlock {
   grid-column: 1 / -1;
   display: flex !important;
   align-items: center;
   gap: 5px !important;
 }
 
-.controlPage .reasonBlock > div {
+:is(.controlPage, .controlPortal) .reasonBlock > div {
   gap: 4px !important;
 }
 
-.controlPage .control-note-input {
+:is(.controlPage, .controlPortal) .control-note-input {
   min-height: 31px !important;
   max-width: 340px;
 }
@@ -438,40 +438,40 @@
   font-size: 0.78rem;
 }
 
-.controlPage .historySection {
+:is(.controlPage, .controlPortal) .historySection {
   gap: 8px !important;
 }
 
-.controlPage .listTable {
+:is(.controlPage, .controlPortal) .listTable {
   gap: 6px !important;
 }
 
-.controlPage .controlCard {
+:is(.controlPage, .controlPortal) .controlCard {
   gap: 12px !important;
   padding: 10px 12px !important;
   border-radius: var(--radius-md) !important;
   box-shadow: none !important;
 }
 
-.controlPage .controlCardMain {
+:is(.controlPage, .controlPortal) .controlCardMain {
   gap: 6px !important;
 }
 
-.controlPage .controlStats {
+:is(.controlPage, .controlPortal) .controlStats {
   gap: 4px 14px !important;
 }
 
-.controlPage .controlCard .detailButton {
+:is(.controlPage, .controlPortal) .controlCard .detailButton {
   min-height: 34px !important;
   padding: 5px 9px !important;
 }
 
 @media (max-width: 1180px) {
-  .controlPage .controlMain {
+  :is(.controlPage, .controlPortal) .controlMain {
     padding: 16px !important;
   }
 
-  .controlPage .controlWorkspace {
+  :is(.controlPage, .controlPortal) .controlWorkspace {
     grid-template-columns: 210px minmax(0, 1fr);
   }
 
@@ -481,11 +481,11 @@
 }
 
 @media (max-width: 860px) {
-  .controlPage .controlMain {
+  :is(.controlPage, .controlPortal) .controlMain {
     padding: 68px 12px 14px;
   }
 
-  .controlPage .controlWorkspace {
+  :is(.controlPage, .controlPortal) .controlWorkspace {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -513,11 +513,11 @@
 }
 
 @media (max-width: 560px) {
-  .controlPage .controlMain > header {
+  :is(.controlPage, .controlPortal) .controlMain > header {
     align-items: stretch;
   }
 
-  .controlPage .control-progress {
+  :is(.controlPage, .controlPortal) .control-progress {
     min-width: 0;
   }
 
@@ -533,11 +533,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .controlPage .controlCard {
+  :is(.controlPage, .controlPortal) .controlCard {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .controlPage .controlCard .detailButton {
+  :is(.controlPage, .controlPortal) .controlCard .detailButton {
     justify-self: start;
   }
 }
@@ -547,7 +547,7 @@
   background: rgba(8, 30, 34, 0.58) !important;
 }
 
-.controlPage .controlHistoryModal {
+:is(.controlPage, .controlPortal) .controlHistoryModal {
   display: flex !important;
   width: min(1280px, calc(100vw - 24px)) !important;
   max-width: 1280px;
@@ -674,7 +674,7 @@
   color: var(--color-warning);
 }
 
-.controlPage .controlHistoryBody {
+:is(.controlPage, .controlPortal) .controlHistoryBody {
   display: grid;
   min-height: 0;
   gap: 10px !important;
@@ -926,7 +926,7 @@
     padding-right: 28px;
   }
 
-  .controlPage .controlHistoryBody {
+  :is(.controlPage, .controlPortal) .controlHistoryBody {
     padding: 10px 12px 14px;
   }
 }
@@ -936,7 +936,7 @@
     padding: 6px !important;
   }
 
-  .controlPage .controlHistoryModal {
+  :is(.controlPage, .controlPortal) .controlHistoryModal {
     width: calc(100vw - 12px) !important;
     max-height: calc(100vh - 12px) !important;
   }

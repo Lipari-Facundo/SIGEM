@@ -155,7 +155,8 @@
 @media (max-width: 900px) {
   :root { --sigem-topbar-h: 56px; }
 
-  body { padding-top: var(--sigem-topbar-h); }
+  /* Solo en pantallas con barra superior (login y recuperación no la tienen) */
+  body:has(.sigem-topbar) { padding-top: var(--sigem-topbar-h); }
 
   /* Los encabezados fijos de cada pantalla quedan debajo de la barra */
   .sigem-sticky-top { top: var(--sigem-topbar-h) !important; }

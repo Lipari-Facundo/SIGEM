@@ -12,6 +12,8 @@ export function ConfirmProvider({ children }) {
   const resolverRef = useRef(null);
 
   const confirmar = useCallback((opciones) => new Promise((resolve) => {
+    // Si había otro pedido abierto (doble clic), se responde "no" para que no quede colgado
+    resolverRef.current?.(false);
     resolverRef.current = resolve;
     setPedido(typeof opciones === 'string' ? { mensaje: opciones } : opciones);
   }), []);

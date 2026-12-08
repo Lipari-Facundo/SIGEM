@@ -1027,7 +1027,7 @@ export default function ControlMovil() {
         )}
 
         {detalleSeleccionado && (
-          <Modal open sinMarco onClose={() => setDetalleSeleccionado(null)} cerrarAlClickFuera panelClassName="controlHistoryModal" panelStyle={S.modal} etiquetadoPor="control-history-title">
+          <Modal open sinMarco className="controlPortal" onClose={() => setDetalleSeleccionado(null)} cerrarAlClickFuera panelClassName="controlHistoryModal" panelStyle={S.modal} etiquetadoPor="control-history-title">
               <header className="controlHistoryHeader">
                 <div className="controlHistoryTitleBlock">
                   <p className="controlHistoryEyebrow">Constancia histórica · Solo lectura</p>

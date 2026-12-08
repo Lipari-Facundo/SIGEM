@@ -4,6 +4,12 @@ import IconButton from './IconButton';
 
 const ENFOCABLES = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+// Modales abiertos, del más viejo al más nuevo. Solo el de arriba responde a Escape y Tab
+// (cada modal escucha en document y stopPropagation no frena a los demás), y el scroll del
+// body se bloquea con el primero y se restaura recién al cerrar el último.
+const pila = [];
+let overflowOriginal = '';
+
 /**
  * Modal accesible: se cierra con Escape (y con clic afuera si `cerrarAlClickFuera`),
  * mantiene el foco adentro y lo devuelve al elemento que lo abrió.
@@ -39,10 +45,15 @@ export default function Modal({
     const panel = panelRef.current;
     const primero = panel?.querySelector('[autofocus]') || panel?.querySelector(ENFOCABLES) || panel;
     primero?.focus();
-    const overflowPrevio = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const token = {};
+    if (pila.length === 0) {
+      overflowOriginal = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+    pila.push(token);
 
     const alTeclear = (e) => {
+      if (pila[pila.length - 1] !== token) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
         onCloseRef.current?.();
@@ -58,7 +69,9 @@ export default function Modal({
     document.addEventListener('keydown', alTeclear);
     return () => {
       document.removeEventListener('keydown', alTeclear);
-      document.body.style.overflow = overflowPrevio;
+      const i = pila.indexOf(token);
+      if (i !== -1) pila.splice(i, 1);
+      if (pila.length === 0) document.body.style.overflow = overflowOriginal;
       if (previo instanceof HTMLElement) previo.focus();
     };
   }, [open]);

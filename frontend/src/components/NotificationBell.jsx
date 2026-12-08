@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import useNotificaciones from '../hooks/useNotificaciones';
@@ -6,6 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import { fechaServidor } from '../utils/fechas';
 import Icono from './ui/Icono';
 import './NotificationBell.css';
+
+const CLAVE_ALERTA_CONTROL = 'sigem.alertaControlCerrada';
 
 /** Segundos que la alerta emergente queda en pantalla antes de ocultarse sola. */
 const DURACION_ALERTA_MS = 8000;
@@ -94,7 +96,14 @@ export default function NotificationBell({ controlPendiente }) {
       document.removeEventListener('pointerdown', alTocarAfuera);
     };
   }, [abierto]);
-  const [controlAlertaCerrada, setControlAlertaCerrada] = useState(false);
+  // Se guarda en la sesión: la campana se vuelve a montar al cambiar de pantalla o al cruzar
+  // los 900 px (pasa de la barra lateral a la superior) y el aviso no debe reaparecer.
+  const [controlAlertaCerrada, setEstadoAlertaCerrada] = useState(() => sessionStorage.getItem(CLAVE_ALERTA_CONTROL) === '1');
+  const setControlAlertaCerrada = useCallback((cerrada) => {
+    if (cerrada) sessionStorage.setItem(CLAVE_ALERTA_CONTROL, '1');
+    else sessionStorage.removeItem(CLAVE_ALERTA_CONTROL);
+    setEstadoAlertaCerrada(cerrada);
+  }, []);
   // Alertas emergentes ya mostradas: se ocultan, pero la notificación sigue sin leer en la campana.
   const [descartadas, setDescartadas] = useState(leerDescartadas);
   const primeraNoLeida = notificaciones.find(notificacion => !notificacion.leida && !descartadas.includes(notificacion.id));
@@ -124,7 +133,7 @@ export default function NotificationBell({ controlPendiente }) {
     }
     const temporizador = setTimeout(() => setControlAlertaCerrada(true), DURACION_ALERTA_MS);
     return () => clearTimeout(temporizador);
-  }, [controlPendiente]);
+  }, [controlPendiente, setControlAlertaCerrada]);
 
   if (!['ENF', 'JEF', 'DES'].includes(user?.rol)) return null;
 

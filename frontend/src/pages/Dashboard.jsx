@@ -34,7 +34,7 @@ const INDICADORES = {
       cargar: () => guardiaService.listar().then(({ data }) => {
         const g = guardiaActiva(data);
         return g
-          ? { valor: g.movil?.numeroInterno || 'Activa', detalle: `Turno ${g.turno || ''}`.trim(), tono: 'success' }
+          ? { valor: g.movil?.numeroInterno || 'Activa', detalle: `Turno ${g.turno || ''}`.trim(), tono: 'success', activa: true }
           : { valor: 'Sin guardia', detalle: 'Iniciala para operar el móvil', tono: 'warning' };
       }),
     },
@@ -157,9 +157,13 @@ export default function Dashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.rol]);
 
-  const estadoControl = controlPendiente
-    ? { valor: 'Pendiente', detalle: 'Completalo antes de operar', tono: 'warning' }
-    : { valor: 'Al día', detalle: 'Sin controles pendientes', tono: 'success' };
+  // El control solo tiene sentido con guardia activa: sin ella no se muestra "Al día"
+  const guardiaEnf = estados.guardia;
+  let estadoControl;
+  if (controlPendiente) estadoControl = { valor: 'Pendiente', detalle: 'Completalo antes de operar', tono: 'warning' };
+  else if (!guardiaEnf) estadoControl = { cargando: true };
+  else if (!guardiaEnf.activa) estadoControl = { valor: '—', detalle: 'Sin guardia activa', tono: 'neutral' };
+  else estadoControl = { valor: 'Al día', detalle: 'Sin controles pendientes', tono: 'success' };
 
   const accesos = seccionesVisibles(user?.rol, guardiaCentral).filter((s) => s.path !== '/dashboard');
 

@@ -15,6 +15,9 @@ const ROL_COLOR = {
   DES: 'var(--color-danger)', DIR: '#6A1B9A',
 };
 
+// Versión translúcida de un color (sirve igual para tokens var(--...) y para hex)
+const tinte = (color, porcentaje) => `color-mix(in srgb, ${color} ${porcentaje}%, transparent)`;
+
 const ESQUEMA_PERFIL = {
   nombre:          [reglas.requerido('El nombre es obligatorio.'), reglas.largoMaximo(100)],
   apellido:        [reglas.requerido('El apellido es obligatorio.'), reglas.largoMaximo(100)],
@@ -136,7 +139,7 @@ export default function Perfil() {
         {/* ── Hero ── */}
         <div style={{ 
           ...S.hero, 
-          background: `linear-gradient(135deg, ${rolColor}22 0%, var(--color-surface-hover) 100%)`,
+          background: `linear-gradient(135deg, ${tinte(rolColor, 13)} 0%, var(--color-surface-hover) 100%)`,
           flexDirection: isMobile ? 'column' : 'row',
           textAlign: isMobile ? 'center' : 'left'
         }}>
@@ -144,7 +147,7 @@ export default function Perfil() {
             {previewFoto ? (
               <img src={previewFoto} alt="Foto de perfil" style={S.avatarImg} />
             ) : (
-              <div style={{ ...S.avatarPlaceholder, background: `linear-gradient(135deg, ${rolColor}, ${rolColor}99)` }}>
+              <div style={{ ...S.avatarPlaceholder, background: `linear-gradient(135deg, ${rolColor}, ${tinte(rolColor, 60)})` }}>
                 <span style={S.initials}>{initials}</span>
               </div>
             )}
@@ -163,7 +166,7 @@ export default function Perfil() {
           <div style={S.heroInfo}>
             <h1 style={S.heroName}>{perfil?.nombre} {perfil?.apellido}</h1>
             <div style={{ ...S.heroBadges, justifyContent: isMobile ? 'center' : 'flex-start' }}>
-              <span style={{ ...S.badge, background: `${rolColor}22`, color: rolColor, border: `1px solid ${rolColor}44` }}>
+              <span style={{ ...S.badge, background: tinte(rolColor, 13), color: rolColor, border: `1px solid ${tinte(rolColor, 27)}` }}>
                 {ROL_LABEL[perfil?.rol] || perfil?.rol}
               </span>
               <span style={S.badgeUser}>@{perfil?.username}</span>
