@@ -60,8 +60,8 @@ const TABS = [
 const ROLES_FORMULARIO = ['ADM', 'DES', 'ENF', 'JEF', 'DIR'];
 
 const esquemaUsuario = (modo) => ({
-  nombre:   [reglas.requerido('El nombre es obligatorio.'), reglas.largoMaximo(100)],
-  apellido: [reglas.requerido('El apellido es obligatorio.'), reglas.largoMaximo(100)],
+  nombre:   [reglas.requerido('El nombre es obligatorio.'), reglas.nombrePersona, reglas.largoMaximo(100)],
+  apellido: [reglas.requerido('El apellido es obligatorio.'), reglas.nombrePersona, reglas.largoMaximo(100)],
   dni:      [reglas.requerido('El DNI es obligatorio.'), reglas.dni],
   telefono: [reglas.telefono],
   username: [reglas.requerido('El nombre de usuario es obligatorio.'), reglas.usuario],

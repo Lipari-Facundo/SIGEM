@@ -41,13 +41,13 @@ const ANIO_MAXIMO = new Date().getFullYear() + 1;
 
 const ESQUEMA_MOVIL = {
   tipoMovil:          [reglas.requerido('Elegí el tipo de móvil.')],
-  marca:              [reglas.requerido('La marca es obligatoria.'), reglas.largoMaximo(100)],
+  marca:              [reglas.requerido('La marca es obligatoria.'), reglas.conLetras, reglas.largoMaximo(100)],
   modelo:             [reglas.requerido('El modelo es obligatorio.'), reglas.largoMaximo(100)],
   patente:            [reglas.requerido('La patente es obligatoria.'), reglas.patente],
   anio:               [reglas.requerido('El año es obligatorio.'), reglas.entero({ min: 1980, max: ANIO_MAXIMO, mensaje: `Ingresá un año entre 1980 y ${ANIO_MAXIMO}.` })],
   numeroInterno:      [reglas.requerido('El número interno es obligatorio.'), reglas.largoMaximo(20)],
   fechaRegistro:      [reglas.requerido('La fecha de registro es obligatoria.'), reglas.fechaNoFutura],
-  baseOperativa:      [reglas.requerido('La base operativa es obligatoria.'), reglas.largoMaximo(255)],
+  baseOperativa:      [reglas.requerido('La base operativa es obligatoria.'), reglas.conLetras, reglas.largoMaximo(255)],
   kilometrajeActual:  [reglas.entero({ min: 0, max: 2000000, mensaje: 'Kilometraje entre 0 y 2.000.000.' })],
   capacidadPacientes: [reglas.entero({ min: 0, max: 10, mensaje: 'Capacidad entre 0 y 10 pacientes.' })],
   observaciones:      [reglas.largoMaximo(500)],

@@ -1,6 +1,7 @@
 /* Inicio por rol */
 
-.inicio { display: flex; flex-direction: column; gap: 1.5rem; max-width: 1200px; }
+/* Centrado y con ancho tope: en pantallas anchas no queda pegado a la izquierda */
+.inicio { display: flex; flex-direction: column; gap: 1.5rem; width: 100%; max-width: 1440px; margin-inline: auto; }
 
 .inicio-encabezado {
   display: flex;
@@ -83,7 +84,8 @@
 /* ---------- Accesos rápidos ---------- */
 .inicio-seccion__titulo { margin-bottom: 0.75rem; font-size: var(--font-size-lg); }
 
-.inicio-accesos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: var(--spacing-3); }
+/* auto-fit: las tarjetas ocupan toda la fila en lugar de dejar columnas vacías */
+.inicio-accesos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: var(--spacing-3); }
 
 .inicio-acceso {
   display: flex;

@@ -10,6 +10,7 @@ import './DepositoCentral.css';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
 import { fechaServidor } from '../utils/fechas';
 import Modal from '../components/ui/Modal';
+import { reglas } from '../utils/validaciones';
 
 const CATEGORIAS_DEPOSITO = {
   MEDICACION: { label: 'Medicación', icon: '💊' },
@@ -102,6 +103,11 @@ export default function DepositoCentral() {
       setError('Ingresá el nombre del insumo.');
       return;
     }
+    const errorNombre = reglas.conLetras(formData.nombre);
+    if (errorNombre) {
+      setError(`Nombre del insumo: ${errorNombre}`);
+      return;
+    }
     if (!formData.categoria) {
       setError('Seleccioná la categoría del insumo.');
       return;
@@ -159,6 +165,10 @@ export default function DepositoCentral() {
     }
     if (nombre.length > 255) {
       setError('El nombre no puede superar 255 caracteres.');
+      return;
+    }
+    if (reglas.conLetras(nombre)) {
+      setError(`Nombre del insumo: ${reglas.conLetras(nombre)}`);
       return;
     }
     if (nombre === item.nombre) {
@@ -324,7 +334,7 @@ export default function DepositoCentral() {
           ]}
         />
 
-        {loading ? <div style={S.status}>Cargando depósito...</div> : vista === 'stock' || (vista === 'archivados' && puedeGestionarArchivo) ? (
+        {loading ? <div style={S.status}>Cargando depósito...</div> : vista === 'stock' || vista === 'archivados' ? (
           <>
             {vista === 'stock' && (
               <div style={S.summary}>

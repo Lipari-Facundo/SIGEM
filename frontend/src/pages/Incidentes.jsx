@@ -67,11 +67,11 @@ const EMPTY_FORM = {
 const ESQUEMA_INCIDENTE = {
   guardiaId:      [reglas.requerido('Elegí a quién asignar el incidente.')],
   prioridad:      [reglas.requerido('Elegí la prioridad.')],
-  ubicacion:      [reglas.requerido('La ubicación es obligatoria.'), reglas.largoMaximo(255)],
-  motivo:         [reglas.requerido('El motivo es obligatorio.'), reglas.largoMaximo(255)],
-  pacienteNombre: [reglas.largoMaximo(255)],
+  ubicacion:      [reglas.requerido('La ubicación es obligatoria.'), reglas.conLetras, reglas.largoMaximo(255)],
+  motivo:         [reglas.requerido('El motivo es obligatorio.'), reglas.conLetras, reglas.largoMaximo(255)],
+  pacienteNombre: [reglas.nombrePersona, reglas.largoMaximo(255)],
   pacienteDni:    [reglas.dni],
-  descripcion:    [reglas.largoMaximo(2000)],
+  descripcion:    [reglas.conLetras, reglas.largoMaximo(2000)],
 };
 
 export default function Incidentes() {

@@ -43,7 +43,7 @@ public class UsuarioController {
     @PutMapping("/me")
     public ResponseEntity<Usuario> actualizarMiPerfil(
             @AuthenticationPrincipal Usuario usuario,
-            @RequestBody UsuarioDTO dto) {
+            @Valid @RequestBody UsuarioDTO dto) {
         return ResponseEntity.ok(usuarioService.modificarPerfil(usuario.getId(), dto));
     }
 

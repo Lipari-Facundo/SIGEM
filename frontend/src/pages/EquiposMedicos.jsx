@@ -5,7 +5,7 @@ import './EquiposMedicos.css';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
 import { comoLista } from '../utils/listas';
 import { fechaServidor } from '../utils/fechas';
-import { hoyIso } from '../utils/validaciones';
+import { hoyIso, reglas } from '../utils/validaciones';
 import Modal from '../components/ui/Modal';
 import Tabs from '../components/ui/Tabs';
 import useConfirm from '../hooks/useConfirm';
@@ -146,6 +146,14 @@ export default function EquiposMedicos() {
 
   const submit = async (event) => {
     event.preventDefault();
+    if (modal === 'alta') {
+      const errorAlta = (reglas.numeroSerie(form.numeroSerie.trim()) && `Número de serie: ${reglas.numeroSerie(form.numeroSerie.trim())}`)
+        || (reglas.conLetras(form.marca.trim()) && `Marca: ${reglas.conLetras(form.marca.trim())}`);
+      if (errorAlta) {
+        setError(errorAlta);
+        return;
+      }
+    }
     setSaving(true);
     setError('');
     try {

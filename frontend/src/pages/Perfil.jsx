@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useId, useRef } from 'react';
 import { usuarioService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/Sidebar';
@@ -19,11 +19,11 @@ const ROL_COLOR = {
 const tinte = (color, porcentaje) => `color-mix(in srgb, ${color} ${porcentaje}%, transparent)`;
 
 const ESQUEMA_PERFIL = {
-  nombre:          [reglas.requerido('El nombre es obligatorio.'), reglas.largoMaximo(100)],
-  apellido:        [reglas.requerido('El apellido es obligatorio.'), reglas.largoMaximo(100)],
+  nombre:          [reglas.requerido('El nombre es obligatorio.'), reglas.nombrePersona, reglas.largoMaximo(100)],
+  apellido:        [reglas.requerido('El apellido es obligatorio.'), reglas.nombrePersona, reglas.largoMaximo(100)],
   dni:             [reglas.dni],
   fechaNacimiento: [reglas.fechaPasada],
-  domicilio:       [reglas.largoMaximo(500)],
+  domicilio:       [reglas.conLetras, reglas.largoMaximo(500)],
   email:           [reglas.requerido('El correo electrónico es obligatorio.'), reglas.email],
   telefono:        [reglas.telefono],
   password:        [reglas.passwordSegura],
@@ -237,10 +237,12 @@ export default function Perfil() {
 }
 
 function Field({ label, value, onChange, type = 'text', placeholder = '', span = 1, error, max }) {
+  const id = useId();
   return (
     <div style={{ gridColumn: span === 2 ? '1 / -1' : 'span 1', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-      <label style={S.label}>{label}</label>
+      <label style={S.label} htmlFor={id}>{label}</label>
       <input
+        id={id}
         type={type}
         value={value || ''}
         placeholder={placeholder}
@@ -249,8 +251,9 @@ function Field({ label, value, onChange, type = 'text', placeholder = '', span =
         style={S.input}
         className={error ? 'campo-invalido' : undefined}
         aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${id}-error` : undefined}
       />
-      {error && <small className="campo-error" role="alert">{error}</small>}
+      {error && <small id={`${id}-error`} className="campo-error" role="alert">{error}</small>}
     </div>
   );
 }
