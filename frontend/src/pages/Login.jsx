@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { authService } from '../services/api';
 import CampoPassword from '../components/ui/CampoPassword';
 import { useAuth } from '../context/AuthContext';
+import './Auth.css';
 
 export default function Login() {
   const [form, setForm] = useState({ username: '', password: '' });
@@ -54,60 +55,57 @@ export default function Login() {
   };
 
   return (
-    <div style={S.page}>
-      <div style={S.card}>
-        <div style={S.header}>
-          <img src="/favicon.png" alt="" style={S.logo} />
-          <div style={S.logoText}>
-            <span style={{ color: '#1B6B6B' }}>SIGE</span>
-            <span style={{ color: '#4CAF50' }}>M</span>
-          </div>
-          <p style={S.logoSub}>Sistema Integral de Gestión de Emergencias Médicas</p>
+    <div className="auth-page">
+      <div className="auth-card">
+        <div className="auth-marca">
+          <img src="/favicon.png" alt="" className="auth-logo" />
+          <div className="auth-nombre">SIGE<span>M</span></div>
+          <p className="auth-sub">Sistema Integral de Gestión de Emergencias Médicas</p>
         </div>
 
         {recuperando ? (
           <>
-            <h2 style={S.title}>Recuperar contraseña</h2>
-            <form onSubmit={pedirRecuperacion} style={S.form} noValidate>
-              <p style={S.ayuda}>Ingresá tu usuario o el email registrado. Te enviaremos un enlace para elegir una contraseña nueva (vence en 30 minutos).</p>
-              <div style={S.field}>
-                <label style={S.label} htmlFor="login-recuperar">Usuario o email</label>
-                <input id="login-recuperar" style={S.input} type="text" autoComplete="username"
+            <h2 className="auth-titulo">Recuperar contraseña</h2>
+            <form onSubmit={pedirRecuperacion} className="auth-form" noValidate>
+              <p className="auth-texto">Ingresá tu usuario o el email registrado. Te enviaremos un enlace para elegir una contraseña nueva (vence en 30 minutos).</p>
+              <div className="ui-field">
+                <label className="ui-field__label" htmlFor="login-recuperar">Usuario o email</label>
+                <input id="login-recuperar" className="ui-input" type="text" autoComplete="username"
                   value={usuarioOEmail} onChange={e => setUsuarioOEmail(e.target.value)} />
               </div>
-              {error && <div style={S.error} role="alert">{error}</div>}
-              {avisoRecuperacion && <div style={S.ok} role="status">{avisoRecuperacion}</div>}
-              <button type="submit" style={S.btn} disabled={loading}>
+              {error && <div className="ui-alert ui-alert--danger" role="alert">{error}</div>}
+              {avisoRecuperacion && <div className="ui-alert ui-alert--success" role="status">{avisoRecuperacion}</div>}
+              <button type="submit" className="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" disabled={loading}>
                 {loading ? 'Enviando...' : 'Enviar enlace'}
               </button>
-              <button type="button" style={S.link} onClick={() => { setRecuperando(false); setError(''); setAvisoRecuperacion(''); }}>
+              <button type="button" className="auth-link" onClick={() => { setRecuperando(false); setError(''); setAvisoRecuperacion(''); }}>
                 ← Volver al inicio de sesión
               </button>
             </form>
           </>
         ) : (
           <>
-            <h2 style={S.title}>Iniciar Sesión</h2>
+            <h2 className="auth-titulo">Iniciar sesión</h2>
 
-            <form onSubmit={handleSubmit} style={S.form}>
-              <div style={S.field}>
-                <label style={S.label} htmlFor="login-usuario">Usuario</label>
-                <input id="login-usuario" style={S.input} type="text" placeholder="Ingresá tu usuario" autoComplete="username"
+            <form onSubmit={handleSubmit} className="auth-form">
+              <div className="ui-field">
+                <label className="ui-field__label" htmlFor="login-usuario">Usuario</label>
+                <input id="login-usuario" className="ui-input" type="text" placeholder="Ingresá tu usuario" autoComplete="username"
                   value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} required />
               </div>
 
-              <div style={S.field}>
-                <label style={S.label} htmlFor="login-password">Contraseña</label>
-                <CampoPassword id="login-password" style={S.input} placeholder="••••••••" autoComplete="current-password"
+              <div className="ui-field">
+                <label className="ui-field__label" htmlFor="login-password">Contraseña</label>
+                <CampoPassword id="login-password" placeholder="••••••••" autoComplete="current-password"
                   value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} required />
               </div>
 
-              {error && <div style={S.error} role="alert">{error}</div>}
+              {error && <div className="ui-alert ui-alert--danger" role="alert">{error}</div>}
 
-              <button type="submit" style={S.btn} disabled={loading}>
-                {loading ? 'Verificando...' : 'Ingresar al Sistema'}
+              <button type="submit" className="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" disabled={loading}>
+                {loading ? 'Verificando...' : 'Ingresar'}
               </button>
-              <button type="button" style={S.link}
+              <button type="button" className="auth-link"
                 onClick={() => { setRecuperando(true); setError(''); setUsuarioOEmail(form.username); }}>
                 ¿Olvidaste tu contraseña?
               </button>
@@ -115,28 +113,8 @@ export default function Login() {
           </>
         )}
 
-        <p style={S.footer}>🔒 Acceso seguro — SIGEM Córdoba</p>
+        <p className="auth-pie">Acceso seguro · SIGEM Córdoba</p>
       </div>
     </div>
   );
 }
-
-const S = {
-  page: { minHeight: '100vh', background: 'linear-gradient(135deg, #0F2A2A 0%, #1B6B6B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'Segoe UI', sans-serif" },
-  card: { background: '#fff', borderRadius: '16px', padding: '40px 36px', width: '100%', maxWidth: '420px', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' },
-  header: { textAlign: 'center', marginBottom: '28px' },
-  logo: { width: '64px', height: '64px', display: 'block', margin: '0 auto 8px' },
-  ayuda: { margin: 0, color: '#555', fontSize: '13px', lineHeight: 1.45 },
-  ok: { background: '#EEF8F1', color: '#1E6B3A', padding: '10px 14px', borderRadius: '8px', fontSize: '13px', textAlign: 'center' },
-  link: { background: 'none', border: 'none', color: '#1B6B6B', fontSize: '13px', fontWeight: '600', cursor: 'pointer', textDecoration: 'underline', padding: '4px', alignSelf: 'center' },
-  logoText: { fontSize: '40px', fontWeight: '800', letterSpacing: '2px' },
-  logoSub: { color: '#888', fontSize: '12px', margin: '4px 0 0' },
-  title: { textAlign: 'center', fontSize: '20px', fontWeight: '700', color: '#0F2A2A', marginBottom: '24px' },
-  form: { display: 'flex', flexDirection: 'column', gap: '16px' },
-  field: { display: 'flex', flexDirection: 'column', gap: '6px' },
-  label: { fontSize: '13px', fontWeight: '600', color: '#333' },
-  input: { padding: '12px 14px', borderRadius: '8px', border: '1.5px solid #ddd', fontSize: '14px', outline: 'none', background: '#fff', color: '#333' },
-  error: { background: '#FFF3F3', color: '#D32F2F', padding: '10px 14px', borderRadius: '8px', fontSize: '13px', textAlign: 'center' },
-  btn: { background: 'linear-gradient(135deg, #1B6B6B, #2A9090)', color: '#fff', border: 'none', borderRadius: '8px', padding: '13px', fontSize: '15px', fontWeight: '700', cursor: 'pointer', marginTop: '4px' },
-  footer: { textAlign: 'center', color: '#aaa', fontSize: '12px', marginTop: '20px', marginBottom: 0 },
-};

@@ -155,3 +155,20 @@ textarea.campo-invalido {
   border-color: var(--color-danger) !important;
   outline-color: var(--color-danger);
 }
+
+/* Estructura común de las pantallas: barra lateral + contenido */
+.sigem-pagina {
+  display: flex;
+  min-height: 100vh;
+  overflow-x: clip;
+}
+
+.sigem-main {
+  flex: 1;
+  min-width: 0;
+  padding: 1.25rem 1.5rem 2rem;
+}
+
+@media (max-width: 640px) {
+  .sigem-main { padding: 1rem 0.85rem 1.5rem; }
+}

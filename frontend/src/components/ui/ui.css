@@ -239,3 +239,24 @@ textarea.ui-input { min-height: 5.5rem; resize: vertical; }
 .ui-skeleton__bar:last-child { width: 70%; }
 
 @keyframes ui-brillo { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.ui-icono { flex: none; }
+
+/* ---------- Contraseña con botón de mostrar ---------- */
+.ui-password { position: relative; display: flex; width: 100%; }
+.ui-password .ui-input { padding-right: 2.75rem; }
+.ui-password__ojo {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+@media (hover: hover) {
+  .ui-password__ojo:hover { background: var(--color-surface-muted); color: var(--color-text-primary); }
+}

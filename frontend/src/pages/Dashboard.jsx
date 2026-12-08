@@ -1,132 +1,216 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { usuarioService } from '../services/api';
+import { useControlMovilEstado } from '../context/ControlMovilEstadoContext';
+import { guardiaService, incidenteService, inventarioService, movilService, usuarioService } from '../services/api';
 import Sidebar from '../components/Sidebar';
-import { formatearSoloFecha } from '../utils/fechas';
+import Icono from '../components/ui/Icono';
+import { comoLista } from '../utils/listas';
+import { ROL_LABELS, seccionesVisibles } from '../utils/navegacion';
+import './Dashboard.css';
 
-const ROL_INFO = {
-  ADM: { label: 'Administrador', color: '#1B6B6B', desc: 'Acceso completo al sistema', icon: '🔐' },
-  ENF: { label: 'Enfermero', color: '#2E7D32', desc: 'Atención al paciente y registro clínico', icon: '🏥' },
-  JEF: { label: 'Coordinador de Enfermería', color: '#1565C0', desc: 'Gestión operativa, informes y abastecimiento de enfermería', icon: '👔' },
-  DES: { label: 'Despachador', color: '#E65100', desc: 'Coordinación de emergencias', icon: '🚑' },
-  DIR: { label: 'Directivo', color: '#6A1B9A', desc: 'Reportes estratégicos', icon: '📊' },
+const INCIDENTE_CERRADO = ['FINALIZADO', 'CANCELADO', 'RECHAZADO'];
+
+function saludo() {
+  const hora = new Date().getHours();
+  if (hora < 12) return 'Buen día';
+  if (hora < 20) return 'Buenas tardes';
+  return 'Buenas noches';
+}
+
+const fechaHoy = () => new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+const guardiaActiva = (guardias, tipo) => comoLista(guardias)
+  .find((g) => g.estado === 'ACTIVA' && (!tipo || g.tipoGuardia === tipo));
+
+/**
+ * Indicadores del inicio según el rol. Cada uno pide un endpoint que el rol ya usa en su
+ * pantalla; si falla, el indicador muestra "—" sin cortar el resto.
+ */
+const INDICADORES = {
+  ENF: [
+    {
+      id: 'guardia', titulo: 'Mi guardia', icono: 'guardia', path: '/guardias',
+      cargar: () => guardiaService.listar().then(({ data }) => {
+        const g = guardiaActiva(data);
+        return g
+          ? { valor: g.movil?.numeroInterno || 'Activa', detalle: `Turno ${g.turno || ''}`.trim(), tono: 'success' }
+          : { valor: 'Sin guardia', detalle: 'Iniciala para operar el móvil', tono: 'warning' };
+      }),
+    },
+    { id: 'control', titulo: 'Control del móvil', icono: 'control', path: '/control-movil', delContexto: true },
+    {
+      id: 'incidentes', titulo: 'Incidentes en curso', icono: 'sirena', path: '/incidentes',
+      cargar: () => incidenteService.listarAsignados().then(({ data }) => {
+        const n = comoLista(data).filter((i) => !INCIDENTE_CERRADO.includes(i.estado)).length;
+        return { valor: n, detalle: n ? 'Asignados a tu móvil' : 'Sin incidentes asignados', tono: n ? 'danger' : 'neutral' };
+      }),
+    },
+  ],
+  JEF: [
+    {
+      id: 'guardia', titulo: 'Guardia central', icono: 'guardia', path: '/guardias',
+      cargar: () => guardiaService.listar().then(({ data }) => (guardiaActiva(data, 'CENTRAL')
+        ? { valor: 'Activa', detalle: 'Informes, depósito y reposiciones habilitados', tono: 'success' }
+        : { valor: 'Inactiva', detalle: 'Iniciala para habilitar la gestión central', tono: 'warning' })),
+    },
+    {
+      id: 'reposiciones', titulo: 'Reposiciones pendientes', icono: 'portapapeles', path: '/solicitudes-reposicion',
+      requiereCentral: true,
+      cargar: () => inventarioService.solicitudesPendientes().then(({ data }) => {
+        const n = comoLista(data).length;
+        return { valor: n, detalle: n ? 'Pedidos de móviles por entregar' : 'No hay pedidos pendientes', tono: n ? 'warning' : 'neutral' };
+      }),
+    },
+  ],
+  DES: [
+    {
+      id: 'curso', titulo: 'Incidentes en curso', icono: 'sirena', path: '/incidentes',
+      cargar: () => incidenteService.listarSeguimiento().then(({ data }) => {
+        const n = comoLista(data).filter((i) => !INCIDENTE_CERRADO.includes(i.estado)).length;
+        return { valor: n, detalle: 'Pendientes o en atención', tono: n ? 'info' : 'neutral' };
+      }),
+    },
+    {
+      id: 'reasignar', titulo: 'Para reasignar', icono: 'alerta', path: '/incidentes',
+      cargar: () => incidenteService.pendientesReasignacion().then(({ data }) => {
+        const n = comoLista(data).length;
+        return { valor: n, detalle: n ? 'Rechazados por el móvil' : 'Nada por reasignar', tono: n ? 'danger' : 'neutral' };
+      }),
+    },
+  ],
+  ADM: [
+    {
+      id: 'moviles', titulo: 'Móviles operativos', icono: 'ambulancia', path: '/moviles',
+      cargar: () => movilService.listar().then(({ data }) => {
+        const lista = comoLista(data);
+        const operativos = lista.filter((m) => (m.estadoMovil || m.estado) === 'OPERATIVO').length;
+        return { valor: `${operativos}/${lista.length}`, detalle: 'Del total de la flota', tono: operativos < lista.length ? 'warning' : 'success' };
+      }),
+    },
+    {
+      id: 'reposiciones', titulo: 'Reposiciones pendientes', icono: 'portapapeles', path: '/solicitudes-reposicion',
+      cargar: () => inventarioService.solicitudesPendientes().then(({ data }) => {
+        const n = comoLista(data).length;
+        return { valor: n, detalle: n ? 'Pedidos de móviles por entregar' : 'No hay pedidos pendientes', tono: n ? 'warning' : 'neutral' };
+      }),
+    },
+    {
+      id: 'usuarios', titulo: 'Usuarios', icono: 'usuarios', path: '/usuarios',
+      cargar: () => usuarioService.listar().then(({ data }) => {
+        const lista = comoLista(data);
+        const inactivos = lista.filter((u) => u.activo === false).length;
+        return { valor: lista.length, detalle: inactivos ? `${inactivos} inactivos` : 'Todos activos', tono: 'neutral' };
+      }),
+    },
+  ],
+  DIR: [],
 };
+
+function Indicador({ titulo, icono, path, estado }) {
+  const { cargando, valor, detalle, tono = 'neutral' } = estado || { cargando: true };
+  return (
+    <Link to={path} className={`inicio-indicador inicio-indicador--${tono}`}>
+      <span className="inicio-indicador__icono"><Icono nombre={icono} /></span>
+      <span className="inicio-indicador__cuerpo">
+        <span className="inicio-indicador__titulo">{titulo}</span>
+        {cargando
+          ? <span className="inicio-indicador__valor ui-skeleton__bar" style={{ width: '4rem', height: '1.6rem' }} aria-label="Cargando" />
+          : <span className="inicio-indicador__valor num">{valor ?? '—'}</span>}
+        {!cargando && detalle && <span className="inicio-indicador__detalle">{detalle}</span>}
+      </span>
+      <Icono nombre="flecha" tamano={18} className="inicio-indicador__flecha" />
+    </Link>
+  );
+}
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const info = ROL_INFO[user?.rol] || {};
-  const [perfil, setPerfil] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const { controlPendiente } = useControlMovilEstado();
+  const indicadores = INDICADORES[user?.rol] || [];
+  const [estados, setEstados] = useState({});
+  const [guardiaCentral, setGuardiaCentral] = useState(false);
 
   useEffect(() => {
-    cargarPerfil();
-  }, []);
+    let vigente = true;
+    const guardar = (id, resultado) => { if (vigente) setEstados((prev) => ({ ...prev, [id]: resultado })); };
+    const cargar = (indicador) => indicador.cargar()
+      .then((resultado) => guardar(indicador.id, resultado))
+      .catch(() => guardar(indicador.id, { valor: '—', detalle: 'No disponible' }));
 
-  const cargarPerfil = async () => {
-    try {
-      const res = await usuarioService.miPerfil();
-      setPerfil(res.data);
-    } catch (error) {
-      console.error('Error cargando perfil:', error);
-    } finally {
-      setLoading(false);
+    indicadores.filter((i) => i.cargar && !i.requiereCentral).forEach(cargar);
+    if (user?.rol === 'JEF') {
+      // Lo de gestión central solo responde con la guardia central activa
+      guardiaService.listar()
+        .then(({ data }) => Boolean(guardiaActiva(data, 'CENTRAL')))
+        .catch(() => false)
+        .then((activa) => {
+          if (!vigente) return;
+          setGuardiaCentral(activa);
+          indicadores.filter((i) => i.requiereCentral).forEach((indicador) => (activa
+            ? cargar(indicador)
+            : guardar(indicador.id, { valor: '—', detalle: 'Requiere guardia central activa', tono: 'neutral' })));
+        });
     }
-  };
+    return () => { vigente = false; };
+    // Los indicadores dependen solo del rol
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.rol]);
 
+  const estadoControl = controlPendiente
+    ? { valor: 'Pendiente', detalle: 'Completalo antes de operar', tono: 'warning' }
+    : { valor: 'Al día', detalle: 'Sin controles pendientes', tono: 'success' };
+
+  const accesos = seccionesVisibles(user?.rol, guardiaCentral).filter((s) => s.path !== '/dashboard');
 
   return (
-    <div style={S.page}>
+    <div className="sigem-pagina">
       <Sidebar />
-      <main style={S.main}>
-        <div style={S.heroCard}>
-          <div style={S.heroContent}>
-            <p style={S.overline}>Panel principal</p>
-            <h1 style={S.h1}>Bienvenido, {user?.nombre} {user?.apellido}</h1>
-            <p style={S.sub}>{info.label || 'usuario'} — {info.desc}</p>
+      <main className="sigem-main inicio">
+        <header className="inicio-encabezado">
+          <div>
+            <p className="inicio-encabezado__fecha">{fechaHoy()}</p>
+            <h1>{saludo()}, {user?.nombre}</h1>
+            <p className="inicio-encabezado__rol">{ROL_LABELS[user?.rol] || user?.rol}</p>
           </div>
-          <div style={{ ...S.roleBadge, background: info.color + '20' }}>{info.icon}</div>
-        </div>
+          <Link to="/perfil" className="ui-btn ui-btn--secondary ui-btn--sm">
+            <Icono nombre="usuarios" tamano={16} /> Mi perfil
+          </Link>
+        </header>
 
-        <div style={S.infoGrid}>
-          <div style={S.infoCard}>
-            <p style={S.infoLabel}>Usuario</p>
-            <p style={S.infoValue}>{user?.username}</p>
+        {indicadores.length > 0 && (
+          <section aria-label="Resumen" className="inicio-indicadores">
+            {indicadores.map((indicador) => (
+              <Indicador
+                key={indicador.id}
+                {...indicador}
+                estado={indicador.delContexto ? estadoControl : estados[indicador.id]}
+              />
+            ))}
+          </section>
+        )}
+
+        <section aria-labelledby="inicio-accesos" className="inicio-seccion">
+          <h2 id="inicio-accesos" className="inicio-seccion__titulo">Accesos rápidos</h2>
+          <div className="inicio-accesos">
+            {accesos.map((seccion) => (
+              <Link key={seccion.path} to={seccion.path} className="inicio-acceso">
+                <span className="inicio-acceso__icono"><Icono nombre={seccion.icon} /></span>
+                <span className="inicio-acceso__texto">
+                  <strong>{seccion.label}</strong>
+                  {seccion.desc && <span>{seccion.desc}</span>}
+                </span>
+              </Link>
+            ))}
           </div>
-          <div style={S.infoCard}>
-            <p style={S.infoLabel}>Rol</p>
-            <p style={S.infoValue}>{info.label || user?.rol}</p>
-          </div>
-          <div style={S.infoCard}>
-            <p style={S.infoLabel}>Estado</p>
-            <p style={{ ...S.infoValue, color: (user?.activo || user?.isActivo) ? '#2E7D32' : '#C62828' }}>
-              {(user?.activo || user?.isActivo) ? '✅ Activo' : '❌ Inactivo'}
+          {user?.rol === 'JEF' && !guardiaCentral && (
+            <p className="inicio-nota">
+              <Icono nombre="info" tamano={16} />
+              Informes, reposiciones, solicitud interna y depósito aparecen al iniciar tu guardia central.
             </p>
-          </div>
-        </div>
-
-        <div style={S.profileCard}>
-          <div style={S.profileHeader}>
-            <div>
-              <p style={S.sectionLabel}>Datos de perfil</p>
-              <h2 style={S.profileTitle}>Información personal y contacto</h2>
-            </div>
-            <button onClick={() => navigate('/perfil')} style={S.btnEdit}>✏️ Editar Perfil</button>
-          </div>
-
-          <div style={S.profileGrid}>
-            <div style={S.profileField}>
-              <label style={S.fieldLabel}>Nombre Completo</label>
-              <p style={S.fieldValue}>{loading ? 'Cargando...' : `${perfil?.nombre || user?.nombre} ${perfil?.apellido || user?.apellido}`}</p>
-            </div>
-            <div style={S.profileField}>
-              <label style={S.fieldLabel}>DNI</label>
-              <p style={S.fieldValue}>{loading ? 'Cargando...' : (perfil?.dni || '-')}</p>
-            </div>
-            <div style={S.profileField}>
-              <label style={S.fieldLabel}>Correo electrónico</label>
-              <p style={S.fieldValue}>{loading ? 'Cargando...' : (perfil?.email || '-')}</p>
-            </div>
-            <div style={S.profileField}>
-              <label style={S.fieldLabel}>Teléfono</label>
-              <p style={S.fieldValue}>{loading ? 'Cargando...' : (perfil?.telefono || '-')}</p>
-            </div>
-            <div style={S.profileField}>
-              <label style={S.fieldLabel}>Fecha de Nacimiento</label>
-              <p style={S.fieldValue}>{loading ? 'Cargando...' : (perfil?.fechaNacimiento ? formatearSoloFecha(perfil.fechaNacimiento) : '-')}</p>
-            </div>
-            <div style={S.profileField}>
-              <label style={S.fieldLabel}>Domicilio</label>
-              <p style={S.fieldValue}>{loading ? 'Cargando...' : (perfil?.domicilio || '-')}</p>
-            </div>
-          </div>
-        </div>
+          )}
+        </section>
       </main>
     </div>
   );
 }
-
-const S = {
-  page: { display: 'flex', minHeight: '100vh', fontFamily: "'Segoe UI', sans-serif", background: '#F0F7F7', overflowX: 'clip' },
-  main: { flex: 1, background: '#F0F7F7', padding: '16px 20px 20px', minWidth: 0, overflowX: 'clip', boxSizing: 'border-box' },
-  overline: { margin: '0 0 5px', fontSize: '11px', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.85)' },
-  heroCard: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '18px', marginBottom: '18px', padding: '18px 20px', background: 'linear-gradient(135deg, #1B6B6B 0%, #2A9090 100%)', borderRadius: '16px', boxShadow: '0 10px 24px rgba(0,0,0,0.08)' },
-  heroContent: { color: '#fff' },
-  h1: { fontSize: '26px', fontWeight: '700', color: '#fff', margin: 0 },
-  sub: { margin: '6px 0 0', color: 'rgba(255,255,255,0.92)', fontSize: '13px' },
-  roleBadge: { width: '74px', height: '74px', borderRadius: '18px', display: 'grid', placeItems: 'center', fontSize: '32px', boxShadow: '0 8px 18px rgba(0,0,0,0.12)' },
-  infoGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px', marginBottom: '16px' },
-  infoCard: { background: '#fff', borderRadius: '14px', padding: '12px', boxShadow: '0 4px 10px rgba(0,0,0,0.04)', border: '1px solid #E8F5F5' },
-  infoLabel: { color: '#8a9ba8', fontSize: '10px', textTransform: 'uppercase', margin: 0, letterSpacing: '0.5px' },
-  infoValue: { fontSize: '15px', fontWeight: '700', color: '#12222d', margin: '6px 0 0' },
-  profileCard: { background: '#fff', borderRadius: '16px', padding: '16px', boxShadow: '0 6px 16px rgba(0,0,0,0.04)', marginBottom: '16px' },
-  profileHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '14px', paddingBottom: '8px', borderBottom: '1px solid #F0F7F7' },
-  profileTitle: { fontSize: '16px', fontWeight: '700', color: '#0F2A2A', margin: '4px 0 0' },
-  btnEdit: { background: 'linear-gradient(135deg, #1B6B6B, #2A9090)', color: '#fff', border: 'none', borderRadius: '10px', padding: '8px 10px', cursor: 'pointer', fontSize: '11px', fontWeight: '600', whiteSpace: 'nowrap' },
-  sectionLabel: { color: '#888', fontSize: '11px', textTransform: 'uppercase', margin: 0, letterSpacing: '0.5px' },
-  profileGrid: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px' },
-  profileField: { display: 'flex', flexDirection: 'column', gap: '6px' },
-  fieldLabel: { fontSize: '11px', fontWeight: '600', color: '#666', textTransform: 'uppercase', letterSpacing: '0.5px' },
-  fieldValue: { fontSize: '14px', color: '#0F2A2A', margin: 0, fontWeight: '500' },
-};

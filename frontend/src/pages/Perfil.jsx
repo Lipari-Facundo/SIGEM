@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { usuarioService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/Sidebar';
+import Icono from '../components/ui/Icono';
 import { reglas, validar, hayErrores, hoyIso, MENSAJE_REVISAR } from '../utils/validaciones';
 
 const ROL_LABEL = {
@@ -107,7 +108,7 @@ export default function Perfil() {
       );
       setPassword('');
       setConfirmPassword('');
-      showMsg('✅ Perfil actualizado correctamente');
+      showMsg('Perfil actualizado correctamente');
       await cargarPerfil();
     } catch (e) {
       setError(e.response?.data?.message || 'Error al guardar los cambios.');
@@ -147,8 +148,8 @@ export default function Perfil() {
                 <span style={S.initials}>{initials}</span>
               </div>
             )}
-            <button style={S.cameraBtn} onClick={() => fileRef.current.click()} title="Cambiar foto">
-              📷
+            <button type="button" style={S.cameraBtn} onClick={() => fileRef.current.click()} title="Cambiar foto" aria-label="Cambiar foto de perfil">
+              <span aria-hidden="true" style={{ color: '#fff', fontSize: '0.8rem', lineHeight: 1 }}>✎</span>
             </button>
             <input
               ref={fileRef}
@@ -172,14 +173,14 @@ export default function Perfil() {
 
         {/* ── Mensajes ── */}
         <div style={S.container}>
-          {msg && <div style={S.msgOk}>{msg}</div>}
-          {error && <div style={S.msgErr}>{error}</div>}
+          {msg && <div style={S.msgOk} role="status">{msg}</div>}
+          {error && <div style={S.msgErr} role="alert">{error}</div>}
 
           <div style={{ ...S.grid, gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, minmax(420px, 1fr))', gap: isMobile ? '14px' : '18px' }}>
             {/* ── Información Personal ── */}
             <section style={S.card}>
               <h2 style={S.cardTitle}>
-                <span style={S.cardIcon}>👤</span> Información personal
+                <span style={S.cardIcon}><Icono nombre="usuarios" tamano={18} /></span> Información personal
               </h2>
               <div style={{ ...S.formGrid, gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', alignItems: 'start' }}>
                 <Field label="Nombre *" error={erroresCampo.nombre} value={form.nombre} onChange={(v) => setForm({ ...form, nombre: v })} />
@@ -193,7 +194,7 @@ export default function Perfil() {
             {/* ── Contacto ── */}
             <section style={S.card}>
               <h2 style={S.cardTitle}>
-                <span style={S.cardIcon}>📬</span> Contacto y Sistema
+                <span style={S.cardIcon}><Icono nombre="informe" tamano={18} /></span> Contacto y Sistema
               </h2>
               <div style={{ ...S.formGrid, gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', marginBottom: '20px' }}>
                 <Field label="Correo electrónico *" error={erroresCampo.email} type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} />
@@ -212,7 +213,7 @@ export default function Perfil() {
             {/* ── Seguridad ── */}
             <section style={{ ...S.card, gridColumn: isMobile ? 'span 1' : '1 / -1' }}>
               <h2 style={S.cardTitle}>
-                <span style={S.cardIcon}>🔐</span> Seguridad
+                <span style={S.cardIcon}><Icono nombre="control" tamano={18} /></span> Seguridad
               </h2>
               <p style={S.cardHint}>Completar solo si desea cambiar la clave actual.</p>
               <div style={{ ...S.formGrid, gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '12px' }}>
@@ -220,8 +221,8 @@ export default function Perfil() {
                 <Field label="Confirmar contraseña" error={erroresCampo.confirmPassword} type="password" value={confirmPassword} onChange={setConfirmPassword} />
               </div>
               <div style={S.actions}>
-                <button onClick={guardar} style={{...S.btnSave, width: isMobile ? '100%' : 'auto'}} disabled={loading}>
-                  {loading ? '⏳ Guardando...' : '💾 Guardar cambios'}
+                <button type="button" onClick={guardar} className="ui-btn ui-btn--primary ui-btn--lg" style={{ width: isMobile ? '100%' : 'auto' }} disabled={loading} aria-busy={loading || undefined}>
+                  {loading ? 'Guardando…' : 'Guardar cambios'}
                 </button>
               </div>
             </section>
@@ -257,7 +258,7 @@ const S = {
   container: { padding: '12px 16px 18px', maxWidth: '1320px', margin: '0 auto', width: '100%', boxSizing: 'border-box' },
 
   // Hero Dinámico
-  hero: { display: 'flex', alignItems: 'center', gap: '14px', padding: '12px 18px', marginBottom: '12px', borderRadius: '18px', border: '1px solid #E8F2F5', boxShadow: '0 12px 24px rgba(15,42,42,0.06)', transition: 'all 0.3s' },
+  hero: { display: 'flex', alignItems: 'center', gap: '14px', padding: '12px 18px', marginBottom: '12px', borderRadius: '18px', border: '1px solid #E8F2F5', boxShadow: '0 12px 24px rgba(15,42,42,0.06)' },
   avatarWrap: { position: 'relative', display: 'inline-block' },
   avatarImg: { width: '78px', height: '78px', borderRadius: '50%', objectFit: 'cover', border: '3px solid #fff', boxShadow: '0 8px 18px rgba(0,0,0,0.12)' },
   avatarPlaceholder: { width: '78px', height: '78px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '3px solid #fff', boxShadow: '0 8px 18px rgba(0,0,0,0.12)' },
@@ -290,7 +291,7 @@ const S = {
     border: '1px solid #E8F2F5'
   },
   cardTitle: { fontSize: '15px', fontWeight: '700', color: '#134E4A', margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: '10px' },
-  cardIcon: { fontSize: '1.2rem' },
+  cardIcon: { display: 'inline-grid', placeItems: 'center', width: '30px', height: '30px', borderRadius: 'var(--radius-sm)', background: 'var(--color-primary-soft)', color: 'var(--color-primary-strong)' },
   cardHint: { color: '#4C5B65', fontSize: '13px', marginBottom: '12px', marginTop: '0' },
 
   formGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' },
@@ -302,11 +303,6 @@ const S = {
   readValue: { fontSize: '14px', fontWeight: '700', color: '#1A1A1A' },
 
   actions: { marginTop: '14px', display: 'flex', justifyContent: 'flex-end' },
-  btnSave: { 
-    background: '#1B6B6B', color: '#fff', border: 'none', borderRadius: '14px', 
-    padding: '14px 32px', fontSize: '15px', fontWeight: '700', cursor: 'pointer',
-    boxShadow: '0 14px 24px rgba(27, 107, 107, 0.22)', transition: 'transform 0.2s ease'
-  },
-  msgOk: { background: '#DEF7EC', color: '#03543F', padding: '14px 16px', borderRadius: '12px', marginBottom: '18px', fontWeight: '600', textAlign: 'center' },
-  msgErr: { background: '#FDE8E8', color: '#9B1C1C', padding: '14px 16px', borderRadius: '12px', marginBottom: '18px', fontWeight: '600', textAlign: 'center' },
+  msgOk: { background: 'var(--color-success-soft)', color: 'var(--color-success-strong)', padding: '14px 16px', borderRadius: '12px', marginBottom: '18px', fontWeight: '600', textAlign: 'center' },
+  msgErr: { background: 'var(--color-danger-soft)', color: 'var(--color-danger-strong)', padding: '14px 16px', borderRadius: '12px', marginBottom: '18px', fontWeight: '600', textAlign: 'center' },
 };
