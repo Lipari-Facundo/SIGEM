@@ -22,7 +22,7 @@ export const reglas = {
 
   // Mismas expresiones que backend/.../dto/PatronesValidacion.java
   nombrePersona: (valor) => (vacio(valor) || /^\p{L}[\p{L} .'-]*$/u.test(texto(valor))
-    ? '' : 'Solo letras, espacios, apóstrofo o guion (sin números).'),
+    ? '' : 'Solo letras, espacios, punto, apóstrofo o guion (sin números).'),
 
   conLetras: (valor) => (vacio(valor) || /\p{L}/u.test(texto(valor))
     ? '' : 'Tiene que incluir letras, no solo números o símbolos.'),

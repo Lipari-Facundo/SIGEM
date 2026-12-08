@@ -5,7 +5,9 @@ import com.sigem.backend.model.Rol;
 import com.sigem.backend.model.Usuario;
 import com.sigem.backend.service.MailService;
 import com.sigem.backend.service.UsuarioService;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Valid;
+import jakarta.validation.Validator;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -27,10 +29,12 @@ public class UsuarioController {
 
     private final UsuarioService usuarioService;
     private final MailService mailService;
+    private final Validator validator;
 
-    public UsuarioController(UsuarioService usuarioService, MailService mailService) {
+    public UsuarioController(UsuarioService usuarioService, MailService mailService, Validator validator) {
         this.usuarioService = usuarioService;
         this.mailService = mailService;
+        this.validator = validator;
     }
 
     // ─── Perfil propio (cualquier usuario autenticado) ───────
@@ -43,7 +47,14 @@ public class UsuarioController {
     @PutMapping("/me")
     public ResponseEntity<Usuario> actualizarMiPerfil(
             @AuthenticationPrincipal Usuario usuario,
-            @Valid @RequestBody UsuarioDTO dto) {
+            @RequestBody UsuarioDTO dto) {
+        // El perfil propio no modifica el DNI (puede faltar en usuarios viejos): se validan los demás campos
+        validator.validate(dto).stream()
+                .filter(violacion -> !"dni".equals(violacion.getPropertyPath().toString()))
+                .map(ConstraintViolation::getMessage)
+                .sorted()
+                .findFirst()
+                .ifPresent(mensaje -> { throw new IllegalArgumentException(mensaje); });
         return ResponseEntity.ok(usuarioService.modificarPerfil(usuario.getId(), dto));
     }
 

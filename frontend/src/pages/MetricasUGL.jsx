@@ -84,7 +84,7 @@ export default function MetricasUGL({ desde = '', hasta = '', filtros }) {
     if (filtroPrioridad !== 'TODAS' && inc.prioridad !== filtroPrioridad) return false;
     if (filtroEstado !== 'TODOS' && inc.estado !== filtroEstado) return false;
     if (filtroTexto.trim()) {
-      const q = filtroTexto.toLowerCase();
+      const q = filtroTexto.trim().toLowerCase();
       return (
         inc.titulo?.toLowerCase().includes(q) ||
         inc.motivo?.toLowerCase().includes(q) ||

@@ -160,11 +160,11 @@ export default function TableroGerencial() {
     };
     const barras = (tituloGrafico, datos, opciones) => { y = graficoBarras(doc, y, tituloGrafico, datos, opciones); };
     const diaCorto = (periodo) => (/^\d{4}-\d{2}-\d{2}$/.test(periodo) ? `${periodo.slice(8, 10)}/${periodo.slice(5, 7)}` : periodo);
-    const contarPor = (lista, campo) => Object.entries(lista.reduce((acc, item) => {
+    const contarPor = (lista, campo, formatear = etiqueta) => Object.entries(lista.reduce((acc, item) => {
       const clave = item[campo] || 'SIN_DATO';
       acc[clave] = (acc[clave] || 0) + 1;
       return acc;
-    }, {})).map(([clave, valor]) => ({ clave, etiqueta: etiqueta(clave), valor }));
+    }, {})).map(([clave, valor]) => ({ clave, etiqueta: formatear(clave), valor }));
 
     if (pestana === 'incidentes') {
       tabla(['Indicador', 'Valor'], [
@@ -180,7 +180,7 @@ export default function TableroGerencial() {
       tabla(['Motivo', 'Incidentes'], (serieVista?.motives || []).map((m) => [m.name, m.count]), 'Detalle: motivos de llamada');
       tabla(['Móvil', 'Incidentes'], (serieVista?.vehicles || []).map((v) => [v.name, v.count]), 'Detalle: móviles con más incidentes');
     } else if (pestana === 'detalle') {
-      barras('Incidentes por prioridad', contarPor(incidentesDetalle, 'prioridad'), { porEstado: true });
+      barras('Incidentes por prioridad', contarPor(incidentesDetalle, 'prioridad', etiquetaPrioridad), { porEstado: true });
       barras('Incidentes por estado', contarPor(incidentesDetalle, 'estado'));
       tabla(['N°', 'Fecha', 'Prioridad', 'Estado', 'Ubicación', 'Asignado a'], incidentesDetalle.map((inc) => [
         inc.numeroIncidente ?? inc.id, formatearFechaHora(inc.fechaAsignacion), inc.prioridad || '—',
@@ -219,7 +219,10 @@ export default function TableroGerencial() {
   const insumos = resumen?.insumos || {};
   const reposiciones = resumen?.reposiciones || {};
   const equipos = resumen?.equipos || {};
-  const criticosVista = (insumos.criticos || []).filter((c) => !filtros.insumos.categoria || c.categoria === filtros.insumos.categoria);
+  // El servidor manda todos los críticos: sin filtro se muestran los 15 más urgentes, con categoría todos los de esa categoría
+  const criticosVista = filtros.insumos.categoria
+    ? (insumos.criticos || []).filter((c) => c.categoria === filtros.insumos.categoria)
+    : (insumos.criticos || []).slice(0, 15);
   const estadosReposicionVista = estadosReposicion(reposiciones).filter((e) => !filtros.insumos.estado || e === filtros.insumos.estado);
   const equiposPorEstadoVista = Object.entries(equipos.porEstado || {}).filter(([estado]) => !filtros.equipos.estado || estado === filtros.equipos.estado);
   const consultaEquipo = filtros.equipos.texto.trim().toLowerCase();

@@ -48,6 +48,14 @@ class PatronesValidacionTest {
     }
 
     @Test
+    void toleranEspaciosAlrededorComoElFrontend() {
+        assertEquals(Set.of(), camposConError(usuario(" María", "Pérez ")));
+        IncidenteCreateDTO dto = new IncidenteCreateDTO();
+        dto.setDescripcion(" ");
+        assertTrue(camposConError(dto).stream().noneMatch("descripcion"::equals));
+    }
+
+    @Test
     void nombreYApellidoRechazanNumerosYSimbolos() {
         assertEquals(Set.of("nombre", "apellido"), camposConError(usuario("12345", "Pérez2")));
     }

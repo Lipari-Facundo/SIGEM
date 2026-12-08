@@ -23,7 +23,7 @@ public class IncidenteCreateDTO {
     @Pattern(regexp = PatronesValidacion.CON_LETRAS, message = "El motivo debe incluir letras, no solo números o símbolos")
     private String motivo;
     @Size(max = 255, message = "El nombre del paciente no puede superar 255 caracteres")
-    @Pattern(regexp = PatronesValidacion.NOMBRE_PERSONA, message = "El nombre del paciente solo puede tener letras, espacios, apóstrofo o guion")
+    @Pattern(regexp = PatronesValidacion.NOMBRE_PERSONA, message = "El nombre del paciente solo puede tener letras, espacios, punto, apóstrofo o guion")
     private String pacienteNombre;
     @Pattern(regexp = "^$|^\\d{7,8}$", message = "El DNI del paciente debe tener 7 u 8 números, sin puntos")
     private String pacienteDni;

@@ -42,7 +42,7 @@ const topConteos = (incidentes, clave, maximo = 6) => {
     .map(([name, count]) => ({ name, count }));
 };
 
-const diasEntre = (desde, hasta) => Math.max(1, Math.round((new Date(`${hasta}T00:00:00`) - new Date(`${desde}T00:00:00`)) / 86400000) + 1);
+const diasEntre = (desde, hasta) => Math.round((new Date(`${hasta}T00:00:00`) - new Date(`${desde}T00:00:00`)) / 86400000) + 1;
 
 /**
  * La misma forma que devuelve /incidentes/dashboard, calculada en el navegador a partir de los
@@ -58,7 +58,10 @@ export function serieDesdeIncidentes(incidentes, { desde = '', hasta = '' } = {}
   const overTime = dias.map((dia) => ({ period: `${dia.slice(8, 10)}/${dia.slice(5, 7)}`, count: porDia.get(dia) }));
   const pico = dias.reduce((mejor, dia) => (porDia.get(dia) > (porDia.get(mejor) || 0) ? dia : mejor), '');
   const motives = topConteos(incidentes, (inc) => inc.motivo);
-  const totalDias = dias.length ? diasEntre(desde || dias[0], hasta || dias[dias.length - 1]) : 1;
+  // Igual que IncidenteService.calculateAveragePerDay: con ambas fechas se promedia sobre el rango;
+  // si falta alguna, sobre los días que tuvieron incidentes. Dos decimales.
+  let totalDias = desde && hasta ? diasEntre(desde, hasta) : dias.length;
+  if (totalDias <= 0) totalDias = dias.length;
   return {
     overTime,
     motives,
@@ -68,7 +71,7 @@ export function serieDesdeIncidentes(incidentes, { desde = '', hasta = '' } = {}
     vehiclesWithIncidents: new Set(incidentes.map((inc) => inc.movil?.numeroInterno).filter(Boolean)).size,
     mostFrequentMotive: motives[0]?.name || 'N/A',
     peakIncidentDay: pico || 'N/A',
-    averageIncidentsPerDay: Math.round((incidentes.length / totalDias) * 10) / 10,
+    averageIncidentsPerDay: totalDias ? Math.round((incidentes.length / totalDias) * 100) / 100 : 0,
   };
 }
 

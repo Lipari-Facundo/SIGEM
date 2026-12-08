@@ -30,7 +30,6 @@ import java.util.stream.Collectors;
 @Service
 public class TableroService {
 
-    private static final int MAX_CRITICOS = 15;
 
     private final StockDepositoCentralRepository stockRepository;
     private final SolicitudReposicionRepository solicitudRepository;
@@ -67,7 +66,7 @@ public class TableroService {
                         .thenComparing(s -> s.getInsumo().getNombre(), Comparator.nullsLast(String::compareToIgnoreCase)))
                 .toList();
 
-        List<Map<String, Object>> criticos = bajos.stream().limit(MAX_CRITICOS).map(s -> {
+        List<Map<String, Object>> criticos = bajos.stream().map(s -> {
             Map<String, Object> fila = new LinkedHashMap<>();
             fila.put("nombre", s.getInsumo().getNombre());
             fila.put("categoria", s.getInsumo().getCategoria() == null ? null : s.getInsumo().getCategoria().name());
