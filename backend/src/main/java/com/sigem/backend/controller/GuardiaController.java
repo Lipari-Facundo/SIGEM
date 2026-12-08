@@ -34,7 +34,6 @@ public class GuardiaController {
         return ResponseEntity.ok(guardiaService.listarDeUsuario(usuario));
     }
 
-    // Catálogo de turnos con disponibilidad según la hora del servidor (validación de reloj)
     // Panel del coordinador: actividad de los enfermeros (guardia, móvil e incidentes activos)
     @GetMapping("/panel-enfermeros")
     @PreAuthorize("hasRole('JEF')")
@@ -42,6 +41,7 @@ public class GuardiaController {
         return ResponseEntity.ok(panelEnfermerosService.listar());
     }
 
+    // Catálogo de turnos con disponibilidad según la hora del servidor (validación de reloj)
     @GetMapping("/turnos")
     @PreAuthorize("hasAnyRole('ENF', 'JEF')")
     public ResponseEntity<Map<String, Object>> turnos() {

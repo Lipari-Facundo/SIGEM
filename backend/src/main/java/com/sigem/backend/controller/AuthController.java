@@ -37,7 +37,6 @@ public class AuthController {
         return ResponseEntity.ok(authService.login(request));
     }
 
-    // Cambio de contraseña propio; obligatorio en el primer ingreso con contraseña temporal
     // Recuperación de contraseña (pública): siempre responde lo mismo, exista o no el usuario.
     @PostMapping("/recuperar-password")
     public ResponseEntity<Map<String, Object>> recuperarPassword(@Valid @RequestBody RecuperacionPasswordDTO dto) {
@@ -51,6 +50,7 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("message", "Listo: ya podés ingresar con tu contraseña nueva."));
     }
 
+    // Cambio de contraseña propio; obligatorio en el primer ingreso con contraseña temporal
     @PostMapping("/cambiar-password")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Map<String, Object>> cambiarPassword(@Valid @RequestBody CambioPasswordDTO dto,

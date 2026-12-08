@@ -196,6 +196,10 @@ public class UsuarioService implements UserDetailsService {
         if (usuario.getRol() == Rol.ADM) {
             throw new ResourceConflictException("No se puede eliminar un usuario administrador");
         }
+        if (usuarioRepository.tieneTrabajoEnCurso(id)) {
+            throw new ResourceConflictException("El usuario tiene una guardia activa o incidentes en curso: "
+                    + "finalizá la guardia y reasigná o cerrá sus incidentes antes de darlo de baja");
+        }
         if (usuarioRepository.tieneHistorial(id)) {
             usuario.setActivo(false);
             usuarioRepository.save(usuario);

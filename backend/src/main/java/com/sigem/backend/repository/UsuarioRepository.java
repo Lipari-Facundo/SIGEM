@@ -51,4 +51,14 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
             THEN TRUE ELSE FALSE END
             """)
     boolean tieneHistorial(@Param("id") Long id);
+
+    /** Guardia ACTIVA o incidentes sin cerrar asignados: no se puede dar de baja hasta resolverlos. */
+    @Query(nativeQuery = true, value = """
+            SELECT CASE WHEN
+                EXISTS (SELECT 1 FROM guardias WHERE enfermero_id = :id AND estado = 'ACTIVA')
+                OR EXISTS (SELECT 1 FROM incidentes WHERE asignado_a_id = :id
+                           AND estado IN ('PENDIENTE', 'EN_PROCESO', 'PENDIENTE_REASIGNACION'))
+            THEN TRUE ELSE FALSE END
+            """)
+    boolean tieneTrabajoEnCurso(@Param("id") Long id);
 }

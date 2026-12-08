@@ -10,10 +10,6 @@ export const ESTILOS_TABLA = {
   styles: { overflow: 'linebreak', cellPadding: 2 },
 };
 
-/**
- * Dibuja la banda superior con el título y devuelve la posición Y donde empieza el contenido.
- * `datos`: pares [etiqueta, valor] que se listan debajo (móvil, período, usuario, etc.).
- */
 // Logo de SIGEM (public/favicon.png, el mismo de la pestaña) como dataURL para jsPDF.
 // Se precarga al importar el módulo; si todavía no cargó o falla, el encabezado sale sin logo.
 let logoPng = null;
@@ -32,6 +28,10 @@ function precargarLogo() {
 }
 precargarLogo();
 
+/**
+ * Dibuja la banda superior con el título y devuelve la posición Y donde empieza el contenido.
+ * `datos`: pares [etiqueta, valor] que se listan debajo (móvil, período, usuario, etc.).
+ */
 export function encabezadoInforme(doc, titulo, datos = []) {
   const ancho = doc.internal.pageSize.getWidth();
   doc.setFillColor(...VERDE_OSCURO);

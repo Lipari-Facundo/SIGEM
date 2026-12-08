@@ -130,7 +130,6 @@ class AuthServiceTest {
                 () -> service.login(login("enf1", "x")));
 
         assertEquals(inexistente.getMessage(), desactivado.getMessage());
-        verify(usuarioRepository, never()).save(any());
     }
 
     @Test
@@ -156,5 +155,30 @@ class AuthServiceTest {
         when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("Bad credentials"));
 
         assertThrows(CredencialesInvalidasException.class, () -> service.login(login("enf1", "mala")));
+    }
+
+    @Test
+    void unUsuarioInactivoTambienSeBloqueaTrasCincoIntentosFallidos() {
+        // Sin bloqueo, el aviso de "inactivo" serviría para adivinar su contraseña sin límite.
+        usuario.setActivo(false);
+        usuario.setPassword("hash");
+        usuario.setIntentosFallidos(4);
+        when(usuarioRepository.findByUsername("enf1")).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.matches("mala", "hash")).thenReturn(false);
+        when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("Bad credentials"));
+
+        assertThrows(CuentaBloqueadaException.class, () -> service.login(login("enf1", "mala")));
+
+        assertEquals(AHORA.plus(Duration.ofMinutes(15)), usuario.getBloqueadoHasta());
+    }
+
+    @Test
+    void unUsuarioInactivoBloqueadoNoRecibeElAvisoAunqueAcierteLaContrasena() {
+        usuario.setActivo(false);
+        usuario.setPassword("hash");
+        usuario.setBloqueadoHasta(AHORA.plus(Duration.ofMinutes(10)));
+        when(usuarioRepository.findByUsername("enf1")).thenReturn(Optional.of(usuario));
+
+        assertThrows(CuentaBloqueadaException.class, () -> service.login(login("enf1", "buena")));
     }
 }

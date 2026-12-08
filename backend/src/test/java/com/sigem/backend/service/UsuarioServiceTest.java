@@ -267,4 +267,14 @@ class UsuarioServiceTest {
         assertThrows(ResourceConflictException.class, () -> service.eliminar(7L));
         verify(usuarioRepository, never()).delete(any(Usuario.class));
     }
+
+    @Test
+    void noSeDaDeBajaAUnUsuarioConGuardiaActivaOIncidentesEnCurso() {
+        existente.setActivo(true);
+        when(usuarioRepository.tieneTrabajoEnCurso(7L)).thenReturn(true);
+
+        assertThrows(ResourceConflictException.class, () -> service.eliminar(7L));
+        assertTrue(existente.isActivo());
+        verify(usuarioRepository, never()).delete(any(Usuario.class));
+    }
 }

@@ -88,8 +88,9 @@ public class AuthService {
     }
 
     private void registrarIntentoFallido(Usuario usuario, Instant ahora) {
-        // Usuarios inexistentes o desactivados no acumulan intentos (mismo mensaje genérico).
-        if (usuario == null || !usuario.isActivo()) {
+        // Los inexistentes no acumulan intentos. Los desactivados sí: si no, el aviso de "inactivo"
+        // (que solo sale con la contraseña correcta) permitiría adivinarla sin límite.
+        if (usuario == null) {
             return;
         }
         int intentos = usuario.getIntentosFallidos() + 1;

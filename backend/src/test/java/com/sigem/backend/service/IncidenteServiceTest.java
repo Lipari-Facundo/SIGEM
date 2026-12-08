@@ -176,8 +176,22 @@ class IncidenteServiceTest {
     void elSeguimientoIncluyeLosIncidentesDeTodosLosDespachadores() {
         IncidenteRepository repo = mock(IncidenteRepository.class);
         Incidente deOtro = new Incidente();
-        when(repo.findAllByOrderByFechaAsignacionDescIdDesc()).thenReturn(java.util.List.of(deOtro));
+        when(repo.listarParaSeguimiento()).thenReturn(java.util.List.of(deOtro));
 
         assertEquals(java.util.List.of(deOtro), serviceCon(repo).listarSeguimiento());
+    }
+
+    @Test
+    void editarSinTituloConservaElTituloQueYaTenia() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        Incidente incidente = new Incidente();
+        incidente.setEstado(EstadoIncidente.PENDIENTE);
+        incidente.setTitulo("Paro cardíaco");
+        when(repo.findById(52L)).thenReturn(Optional.of(incidente));
+        when(repo.save(incidente)).thenReturn(incidente);
+        com.sigem.backend.dto.IncidenteEdicionDTO dto = edicion();
+        dto.setTitulo(null);
+
+        assertEquals("Paro cardíaco", serviceCon(repo).editar(52L, dto).getTitulo());
     }
 }

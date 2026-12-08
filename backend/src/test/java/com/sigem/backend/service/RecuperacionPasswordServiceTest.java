@@ -59,7 +59,7 @@ class RecuperacionPasswordServiceTest {
 
     private RecuperacionPasswordService crear(Instant ahora) {
         return new RecuperacionPasswordService(usuarioRepository, tokenRepository, passwordEncoder, mailService,
-                Clock.fixed(ahora, ZoneOffset.UTC));
+                Clock.fixed(ahora, ZoneOffset.UTC), Runnable::run);
     }
 
     @Test
@@ -93,7 +93,7 @@ class RecuperacionPasswordServiceTest {
 
     @Test
     void unNuevoPedidoAnulaLosEnlacesAnteriores() {
-        TokenRecuperacion anterior = new TokenRecuperacion(usuario, "h", AHORA.minusSeconds(60), AHORA.plusSeconds(600));
+        TokenRecuperacion anterior = new TokenRecuperacion(usuario, "h", AHORA.minusSeconds(600), AHORA.plusSeconds(1200));
         when(usuarioRepository.findByUsername("enf1")).thenReturn(Optional.of(usuario));
         when(tokenRepository.findByUsuarioIdAndUsadoEnIsNull(4L)).thenReturn(List.of(anterior));
 
@@ -145,5 +145,33 @@ class RecuperacionPasswordServiceTest {
 
         assertThrows(RuntimeException.class, () -> service.restablecer("tok", "corta"));
         assertEquals(null, registro.getUsadoEn());
+    }
+
+    @Test
+    void unPedidoRepetidoEnPocosMinutosNoGeneraOtroEnlaceNiOtroMail() {
+        TokenRecuperacion reciente = new TokenRecuperacion(usuario, "h", AHORA.minusSeconds(60), AHORA.plusSeconds(1700));
+        when(usuarioRepository.findByUsername("enf1")).thenReturn(Optional.of(usuario));
+        when(tokenRepository.findByUsuarioIdAndUsadoEnIsNull(4L)).thenReturn(List.of(reciente));
+
+        service.solicitar("enf1");
+
+        org.junit.jupiter.api.Assertions.assertNull(reciente.getUsadoEn());
+        verify(tokenRepository, org.mockito.Mockito.never()).save(any());
+        verify(mailService, org.mockito.Mockito.never()).enviarRecuperacion(any(), any());
+    }
+
+    @Test
+    void elMailDeRecuperacionSeEnviaPorElEjecutorYNoDentroDelPedido() {
+        java.util.List<Runnable> pendientes = new java.util.ArrayList<>();
+        RecuperacionPasswordService conEjecutor = new RecuperacionPasswordService(usuarioRepository, tokenRepository,
+                passwordEncoder, mailService, Clock.fixed(AHORA, ZoneOffset.UTC), pendientes::add);
+        when(usuarioRepository.findByUsername("enf1")).thenReturn(Optional.of(usuario));
+
+        conEjecutor.solicitar("enf1");
+
+        verify(mailService, org.mockito.Mockito.never()).enviarRecuperacion(any(), any());
+        assertEquals(1, pendientes.size());
+        pendientes.get(0).run();
+        verify(mailService).enviarRecuperacion(any(), any());
     }
 }

@@ -99,7 +99,7 @@ public class IncidenteService {
 
     // Seguimiento del despachador: todos los incidentes, sin importar quién los creó (más recientes primero)
     public List<Incidente> listarSeguimiento() {
-        return incidenteRepository.findAllByOrderByFechaAsignacionDescIdDesc();
+        return incidenteRepository.listarParaSeguimiento();
     }
 
     // Editar los datos de un incidente abierto (la asignación se cambia con reasignar)
@@ -110,7 +110,9 @@ public class IncidenteService {
         if (incidente.getEstado() == EstadoIncidente.FINALIZADO || incidente.getEstado() == EstadoIncidente.CANCELADO) {
             throw new ResourceConflictException("Un incidente finalizado o cancelado no se puede editar");
         }
-        incidente.setTitulo(dto.getTitulo() != null && !dto.getTitulo().isBlank() ? dto.getTitulo().trim() : "Sin título");
+        if (dto.getTitulo() != null && !dto.getTitulo().isBlank()) {
+            incidente.setTitulo(dto.getTitulo().trim());
+        }
         incidente.setDescripcion(dto.getDescripcion());
         incidente.setUbicacion(dto.getUbicacion().trim());
         incidente.setMotivo(dto.getMotivo().trim());
