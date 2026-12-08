@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { authService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { reglas, validar, hayErrores } from '../utils/validaciones';
+import CampoPassword from '../components/ui/CampoPassword';
 
 const ESQUEMA = {
   passwordActual: [reglas.requerido('Ingresá la contraseña temporal que recibiste por mail.')],
@@ -47,7 +48,7 @@ export default function CambiarPassword() {
   const campo = (nombre, etiqueta, placeholder) => (
     <div style={S.field}>
       <label style={S.label} htmlFor={nombre}>{etiqueta}</label>
-      <input id={nombre} style={S.input} type="password" placeholder={placeholder} autoComplete={nombre === 'passwordActual' ? 'current-password' : 'new-password'}
+      <CampoPassword id={nombre} style={S.input} placeholder={placeholder} autoComplete={nombre === 'passwordActual' ? 'current-password' : 'new-password'}
         value={form[nombre]} onChange={cambiar(nombre)}
         className={errores[nombre] ? 'campo-invalido' : undefined} aria-invalid={Boolean(errores[nombre])} />
       {errores[nombre] && <small className="campo-error" role="alert">{errores[nombre]}</small>}
@@ -57,6 +58,7 @@ export default function CambiarPassword() {
   return (
     <div style={S.page}>
       <div style={S.card}>
+        <img src="/favicon1.svg" alt="SIGEM" style={{ width: '52px', height: '52px', display: 'block', margin: '0 auto 10px' }} />
         <h2 style={S.title}>Elegí tu contraseña</h2>
         <p style={S.texto}>
           Hola {user.nombre || user.username}: entraste con una contraseña temporal. Para continuar, elegí una propia

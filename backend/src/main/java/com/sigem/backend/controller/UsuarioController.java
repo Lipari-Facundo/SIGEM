@@ -106,9 +106,12 @@ public class UsuarioController {
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADM')")
-    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
-        usuarioService.eliminar(id);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<Map<String, String>> eliminar(@PathVariable Long id) {
+        UsuarioService.ResultadoBaja resultado = usuarioService.eliminar(id);
+        String mensaje = resultado == UsuarioService.ResultadoBaja.ELIMINADO
+                ? "Usuario eliminado"
+                : "El usuario tiene historial registrado: se dio de baja (queda inactivo y sin acceso) para conservar los registros";
+        return ResponseEntity.ok(Map.of("resultado", resultado.name(), "message", mensaje));
     }
 
     @GetMapping("/export")

@@ -79,6 +79,11 @@ public class ApiExceptionHandler {
         return respuesta(HttpStatus.UNAUTHORIZED, ex.getMessage());
     }
 
+    @ExceptionHandler(CuentaInactivaException.class)
+    public ResponseEntity<Map<String, String>> handleCuentaInactiva(CuentaInactivaException ex) {
+        return respuesta(HttpStatus.FORBIDDEN, ex.getMessage());
+    }
+
     @ExceptionHandler(CuentaBloqueadaException.class)
     public ResponseEntity<Map<String, String>> handleBloqueo(CuentaBloqueadaException ex) {
         return respuesta(HttpStatus.LOCKED, ex.getMessage());

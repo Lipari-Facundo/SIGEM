@@ -238,8 +238,11 @@ export default function Usuarios() {
 
   const eliminar = async (id) => {
     try {
-      await usuarioService.eliminar(id);
-      mostrarMsg('✅ Usuario eliminado');
+      const { data } = await usuarioService.eliminar(id);
+      // Sin historial se borra; con historial se da de baja (queda inactivo) para conservar los registros.
+      mostrarMsg(data?.resultado === 'DESACTIVADO'
+        ? `✅ ${data.message}`
+        : '✅ Usuario eliminado');
       setConfirmId(null);
       cargar();
     } catch (e) {
@@ -747,7 +750,8 @@ export default function Usuarios() {
               ¿Eliminar usuario?
             </h3>
             <p style={{ color: '#666', fontSize: '14px', marginBottom: '24px' }}>
-              Esta acción no se puede deshacer. El usuario perderá acceso al sistema.
+              El usuario pierde el acceso al sistema. Si no tiene registros, se borra definitivamente;
+              si tiene historial (guardias, incidentes, pedidos), se da de baja y queda inactivo para conservar los informes.
             </p>
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
               <button onClick={() => setConfirmId(null)} style={S.btnSecondary}>Cancelar</button>

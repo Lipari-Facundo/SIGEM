@@ -66,6 +66,8 @@ export const tableroService = {
 export const authService = {
   login: (credentials) => api.post('/auth/login', credentials),
   cambiarPassword: (data) => api.post('/auth/cambiar-password', data),
+  recuperarPassword: (data) => api.post('/auth/recuperar-password', data),
+  restablecerPassword: (data) => api.post('/auth/restablecer-password', data),
 };
 
 export const usuarioService = {

@@ -4,6 +4,8 @@ import com.sigem.backend.dto.LoginRequestDTO;
 import com.sigem.backend.dto.LoginResponseDTO;
 import com.sigem.backend.exception.CredencialesInvalidasException;
 import com.sigem.backend.exception.CuentaBloqueadaException;
+import com.sigem.backend.exception.CuentaInactivaException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import com.sigem.backend.model.Usuario;
 import com.sigem.backend.repository.UsuarioRepository;
 import com.sigem.backend.security.JwtUtil;
@@ -25,15 +27,18 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final UsuarioRepository usuarioRepository;
     private final JwtUtil jwtUtil;
+    private final PasswordEncoder passwordEncoder;
     private final Clock clock;
 
     public AuthService(AuthenticationManager authenticationManager,
                        UsuarioRepository usuarioRepository,
                        JwtUtil jwtUtil,
+                       PasswordEncoder passwordEncoder,
                        Clock clock) {
         this.authenticationManager = authenticationManager;
         this.usuarioRepository = usuarioRepository;
         this.jwtUtil = jwtUtil;
+        this.passwordEncoder = passwordEncoder;
         this.clock = clock;
     }
 
@@ -44,6 +49,12 @@ public class AuthService {
 
         if (usuario != null && usuario.estaBloqueado(ahora)) {
             throw new CuentaBloqueadaException(minutosRestantes(usuario, ahora));
+        }
+
+        // Usuario dado de baja: solo se le avisa si la contraseña es correcta (no revela qué usuarios existen).
+        if (usuario != null && !usuario.isActivo() && usuario.getPassword() != null
+                && passwordEncoder.matches(request.getPassword(), usuario.getPassword())) {
+            throw new CuentaInactivaException();
         }
 
         try {

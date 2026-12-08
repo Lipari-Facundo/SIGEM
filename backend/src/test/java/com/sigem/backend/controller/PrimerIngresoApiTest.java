@@ -97,4 +97,36 @@ class PrimerIngresoApiTest {
                         .content("{\"passwordActual\":\"Temporal1abc\",\"passwordNueva\":\"MiClave2026\"}"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void recuperarContrasenaEsPublicoYRespondeIgualAunqueElUsuarioNoExista() throws Exception {
+        mockMvc.perform(post("/api/auth/recuperar-password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuarioOEmail\":\"no-existe\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value(
+                        com.sigem.backend.service.RecuperacionPasswordService.MENSAJE_SOLICITUD));
+    }
+
+    @Test
+    void restablecerConUnEnlaceInventadoDevuelveSolicitudInvalida() throws Exception {
+        mockMvc.perform(post("/api/auth/restablecer-password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"inventado\",\"passwordNueva\":\"Nueva1234\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void recuperarContrasenaEsPublicoYRespondeIgualAunqueElUsuarioNoExista() throws Exception {
+        mockMvc.perform(post("/api/auth/recuperar-password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuarioOEmail\":\"no-existe\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value(
+                        com.sigem.backend.service.RecuperacionPasswordService.MENSAJE_SOLICITUD));
+    }
+
+    @Test
+    void restablecerConUnEnlaceInventadoDevuelveSolicitudInvalida() throws Exception {
+        mockMvc.perform(post("/api/auth/restablecer-password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"inventado\",\"passwordNueva\":\"Nueva1234\"}"))
+                .andExpect(status().isBadRequest());
+    }
 }

@@ -239,4 +239,32 @@ class UsuarioServiceTest {
         assertEquals("hash-admin", existente.getPassword());
         assertTrue(existente.isDebeCambiarPassword());
     }
+
+    @Test
+    void eliminarUnUsuarioConHistorialLoDaDeBajaSinBorrarlo() {
+        existente.setActivo(true);
+        when(usuarioRepository.tieneHistorial(7L)).thenReturn(true);
+
+        UsuarioService.ResultadoBaja resultado = service.eliminar(7L);
+
+        assertEquals(UsuarioService.ResultadoBaja.DESACTIVADO, resultado);
+        assertFalse(existente.isActivo());
+        verify(usuarioRepository, never()).delete(any(Usuario.class));
+    }
+
+    @Test
+    void eliminarUnUsuarioSinHistorialLoBorra() {
+        when(usuarioRepository.tieneHistorial(7L)).thenReturn(false);
+
+        assertEquals(UsuarioService.ResultadoBaja.ELIMINADO, service.eliminar(7L));
+        verify(usuarioRepository).delete(existente);
+    }
+
+    @Test
+    void noSePuedeEliminarAUnAdministrador() {
+        existente.setRol(Rol.ADM);
+
+        assertThrows(ResourceConflictException.class, () -> service.eliminar(7L));
+        verify(usuarioRepository, never()).delete(any(Usuario.class));
+    }
 }

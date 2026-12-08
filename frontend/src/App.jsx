@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import PrivateRoute from './components/PrivateRoute';
 import Login      from './pages/Login';
+import RestablecerPassword from './pages/RestablecerPassword';
 import Dashboard  from './pages/Dashboard';
 import Usuarios   from './pages/Usuarios';
 import Moviles    from './pages/Moviles';
@@ -28,6 +29,7 @@ export default function App() {
           <Routes>
           <Route path="/login"      element={<Login />} />
           <Route path="/cambiar-password" element={<CambiarPassword />} />
+          <Route path="/restablecer-password" element={<RestablecerPassword />} />
           <Route path="/dashboard"  element={<PrivateRoute roles={['ADM', 'ENF', 'JEF', 'DES', 'DIR']}><Dashboard /></PrivateRoute>} />
           <Route path="/usuarios"   element={<PrivateRoute roles={['ADM']}><Usuarios /></PrivateRoute>} />
           <Route path="/moviles"    element={<PrivateRoute roles={['ADM']}><Moviles /></PrivateRoute>} />

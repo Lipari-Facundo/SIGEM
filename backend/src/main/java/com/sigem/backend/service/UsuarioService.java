@@ -186,22 +186,27 @@ public class UsuarioService implements UserDetailsService {
         return updated;
     }
 
-    // Eliminar usuario definitivamente
+    /** Resultado de "Eliminar": se borra solo si no tiene historial; si no, se da de baja. */
+    public enum ResultadoBaja { ELIMINADO, DESACTIVADO }
+
+    // Eliminar usuario: borrado físico solo sin historial; con historial, baja lógica (activo = false)
     @Transactional
-    public void eliminar(Long id) {
+    public ResultadoBaja eliminar(Long id) {
         Usuario usuario = buscarPorId(id);
         if (usuario.getRol() == Rol.ADM) {
-            throw new RuntimeException("No se puede eliminar un usuario administrador");
+            throw new ResourceConflictException("No se puede eliminar un usuario administrador");
         }
-        if (movimientoEquipoRepository.existsByActorIdOrResponsableId(id, id)
-                || mantenimientoEquipoRepository.existsByResponsableId(id)
-                || mantenimientoEquipoRepository.existsByActorId(id)) {
-            throw new IllegalStateException(
-                    "No se puede eliminar un usuario asociado al historial de equipos médicos; desactívelo");
+        if (usuarioRepository.tieneHistorial(id)) {
+            usuario.setActivo(false);
+            usuarioRepository.save(usuario);
+            return ResultadoBaja.DESACTIVADO;
         }
         usuarioRepository.delete(usuario);
         usuarioRepository.flush();
-        entityManager.clear();
+        if (entityManager != null) {
+            entityManager.clear();
+        }
+        return ResultadoBaja.ELIMINADO;
     }
 
     public List<Usuario> listarTodos() {
@@ -216,7 +221,8 @@ public class UsuarioService implements UserDetailsService {
         return usuarioRepository.findByNombreContainingIgnoreCaseOrApellidoContainingIgnoreCaseOrDniContaining(filtro, filtro, filtro);
     }
 
-    private void validarPassword(String password) {
+    /** Reglas de fortaleza compartidas con la recuperación de contraseña. */
+    static void validarPassword(String password) {
         if (password == null || password.isBlank()) {
             throw new RuntimeException("La contraseña es obligatoria");
         }

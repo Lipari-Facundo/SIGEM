@@ -40,13 +40,14 @@ class AuthServiceTest {
     @Mock private AuthenticationManager authenticationManager;
     @Mock private UsuarioRepository usuarioRepository;
     @Mock private JwtUtil jwtUtil;
+    @Mock private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
     private AuthService service;
     private Usuario usuario;
 
     @BeforeEach
     void setUp() {
-        service = new AuthService(authenticationManager, usuarioRepository, jwtUtil,
+        service = new AuthService(authenticationManager, usuarioRepository, jwtUtil, passwordEncoder,
                 Clock.fixed(AHORA, ZoneOffset.UTC));
         usuario = new Usuario();
         usuario.setId(1L);
@@ -130,5 +131,30 @@ class AuthServiceTest {
 
         assertEquals(inexistente.getMessage(), desactivado.getMessage());
         verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void unUsuarioInactivoConLaContrasenaCorrectaRecibeElAvisoDeContactarAlAdministrador() {
+        usuario.setActivo(false);
+        usuario.setPassword("hash");
+        when(usuarioRepository.findByUsername("enf1")).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.matches("buena", "hash")).thenReturn(true);
+
+        com.sigem.backend.exception.CuentaInactivaException ex = assertThrows(
+                com.sigem.backend.exception.CuentaInactivaException.class, () -> service.login(login("enf1", "buena")));
+
+        org.junit.jupiter.api.Assertions.assertTrue(ex.getMessage().contains("administrador"), ex.getMessage());
+        verify(authenticationManager, never()).authenticate(any());
+    }
+
+    @Test
+    void unUsuarioInactivoConLaContrasenaIncorrectaRecibeElMensajeGenerico() {
+        usuario.setActivo(false);
+        usuario.setPassword("hash");
+        when(usuarioRepository.findByUsername("enf1")).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.matches("mala", "hash")).thenReturn(false);
+        when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("Bad credentials"));
+
+        assertThrows(CredencialesInvalidasException.class, () -> service.login(login("enf1", "mala")));
     }
 }
