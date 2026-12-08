@@ -4,7 +4,8 @@ import { reposicionInternaService } from '../services/api';
 import { comoLista } from '../utils/listas';
 import { formatearFechaHora } from '../utils/fechas';
 
-export const ESTADOS_REABASTECIBLES = ['PENDIENTE', 'EN_PROCESO', 'PARCIAL'];
+// PARCIAL cierra la solicitud con lo recibido: lo que faltó se pide en una nueva.
+export const ESTADOS_REABASTECIBLES = ['PENDIENTE', 'EN_PROCESO'];
 
 // Catálogos de presentación compartidos con el historial (RegistrarReposicionEnfermeria):
 // replican los enums EstadoReposicion y la prioridad del backend; no son datos.

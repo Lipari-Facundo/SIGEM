@@ -26,7 +26,8 @@ const MOTIVOS_CAMBIO = {
   OTRO: 'Otro',
 };
 
-const ABIERTOS = ['PENDIENTE', 'PARCIAL'];
+// Una entrega PARCIAL cierra el pedido con lo entregado: solo PENDIENTE sigue abierto.
+const ABIERTOS = ['PENDIENTE'];
 const esEquipoReutilizable = item => item.tipo === 'REUTILIZABLE' || Boolean(item.motivoCambio);
 
 export default function SolicitudesReposicion() {

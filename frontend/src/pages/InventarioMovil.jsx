@@ -1059,7 +1059,7 @@ export default function InventarioMovil() {
                 <thead><tr><th>Insumo</th><th>Solicitado</th><th>Entregado</th><th>Pendiente</th></tr></thead>
                 <tbody>{(solicitudDetalle.items || []).map(item => {
                   const reutilizable = item.tipo === 'REUTILIZABLE' || item.motivoCambio;
-                  const solicitudAbierta = ['PENDIENTE', 'PARCIAL'].includes(solicitudDetalle.estado);
+                  const solicitudAbierta = solicitudDetalle.estado === 'PENDIENTE';
                   return (
                     <tr key={item.id}>
                       <td>

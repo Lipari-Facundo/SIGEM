@@ -347,11 +347,11 @@ public class InventarioMovilService {
         SolicitudReposicion solicitud = solicitudReposicionRepository.findByIdForUpdate(solicitudId)
                 .filter(SolicitudReposicion::isEsInterna)
                 .orElseThrow(() -> new ResourceNotFoundException("No se encontró la solicitud interna"));
+        // Una recepción PARCIAL cierra la solicitud: lo que faltó se pide en una nueva.
         if (solicitud.getEstado() != EstadoReposicion.PENDIENTE
-                && solicitud.getEstado() != EstadoReposicion.EN_PROCESO
-                && solicitud.getEstado() != EstadoReposicion.PARCIAL) {
+                && solicitud.getEstado() != EstadoReposicion.EN_PROCESO) {
             throw new ResourceConflictException("La solicitud está " + solicitud.getEstado()
-                    + ": solo se reabastecen solicitudes pendientes o parciales");
+                    + ": solo se reabastecen solicitudes pendientes. Lo que faltó se pide en una nueva solicitud");
         }
         if (solicitud.isArchivado()) {
             throw new ResourceConflictException("Desarchivá la solicitud antes de reabastecerla");
@@ -817,10 +817,9 @@ public class InventarioMovilService {
                 .findByIdAndEnfermeroUsername(solicitudId, enfermero.getUsername())
                 .filter(row -> !row.isEsInterna())
                 .orElseThrow(() -> new ResourceNotFoundException("No se encontró una solicitud propia"));
-        if (archivar && (solicitud.getEstado() == EstadoReposicion.PENDIENTE
-                || solicitud.getEstado() == EstadoReposicion.PARCIAL)) {
+        if (archivar && solicitud.getEstado() == EstadoReposicion.PENDIENTE) {
             throw new ResourceConflictException(
-                    "Solo podés archivar solicitudes resueltas (completadas, rechazadas o canceladas)");
+                    "Solo podés archivar solicitudes resueltas (completadas, parciales, rechazadas o canceladas)");
         }
         solicitud.setArchivadoEnfermero(archivar);
         return mapearSolicitud(solicitudReposicionRepository.save(solicitud));
@@ -864,7 +863,7 @@ public class InventarioMovilService {
         exigirGuardiaCentralActivaSiCoordinador(solicitante);
         return mapearSolicitudes(solicitudReposicionRepository
                 .findByEstadoInAndEsInternaFalseAndArchivadoFalseOrderByFechaDesc(
-                List.of(EstadoReposicion.PENDIENTE, EstadoReposicion.PARCIAL)));
+                List.of(EstadoReposicion.PENDIENTE)));
     }
 
     @Transactional(readOnly = true)
@@ -1183,10 +1182,12 @@ public class InventarioMovilService {
         return mapearSolicitud(guardada);
     }
 
+    // Solo PENDIENTE está abierta: una entrega PARCIAL cierra la solicitud con lo entregado.
     private void validarSolicitudAbierta(SolicitudReposicion solicitud) {
-        if (solicitud.getEstado() != EstadoReposicion.PENDIENTE
-                && solicitud.getEstado() != EstadoReposicion.PARCIAL) {
-            throw new RuntimeException("La solicitud ya no está abierta para despacho");
+        if (solicitud.getEstado() != EstadoReposicion.PENDIENTE) {
+            throw new ResourceConflictException("La solicitud ya fue "
+                    + (solicitud.getEstado() == EstadoReposicion.PARCIAL ? "repuesta parcialmente y quedó cerrada" : "cerrada")
+                    + ": lo que faltó se pide en una nueva solicitud");
         }
     }
 

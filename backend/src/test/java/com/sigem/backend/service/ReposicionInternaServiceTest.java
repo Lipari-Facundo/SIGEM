@@ -465,102 +465,6 @@ class ReposicionInternaServiceTest {
     }
 
     @Test
-    void modificarSolicitudParcialPreservaLoEntregadoYRegistraAuditoriaSinMoverStock() {
-        Usuario coordinador = usuarioCoordinador();
-        Usuario enfermero = usuarioEnfermero();
-        Movil movil = new Movil();
-        movil.setId(7L);
-        movil.setTipoMovil(TipoMovil.AMBULANCIA_UTIM);
-        SolicitudReposicion solicitud = new SolicitudReposicion();
-        solicitud.setId(42L);
-        solicitud.setMovil(movil);
-        solicitud.setEnfermero(enfermero);
-        solicitud.setEsInterna(false);
-        solicitud.setEstado(EstadoReposicion.PARCIAL);
-        solicitud.setFecha(LocalDateTime.now());
-        solicitud.setObservaciones("Antes");
-
-        Insumo guantes = insumo();
-        SolicitudReposicionItem existente = new SolicitudReposicionItem();
-        existente.setId(55L);
-        existente.setSolicitud(solicitud);
-        existente.setInsumo(guantes);
-        existente.setCantidadSolicitada(5);
-        existente.setCantidadEntregada(2);
-        existente.setCantidadActualAlMomento(1);
-
-        StockEstandarMovil estandar = new StockEstandarMovil();
-        estandar.setInsumo(guantes);
-        estandar.setCantidadRecomendada(8);
-        when(solicitudReposicionRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(solicitud));
-        when(solicitudReposicionItemRepository.findBySolicitudId(42L)).thenReturn(List.of(existente));
-        when(solicitudReposicionItemRepository.save(any(SolicitudReposicionItem.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-        when(stockEstandarMovilRepository.findByTipoMovilAndArchivadoFalseAndInsumo_ActivoTrue(TipoMovil.AMBULANCIA_UTIM))
-                .thenReturn(List.of(estandar));
-        when(movilInsumoRepository.findByMovilIdOrderByInsumoCategoriaAscInsumoNombreAsc(7L))
-                .thenReturn(List.of());
-        when(solicitudReposicionRepository.save(any(SolicitudReposicion.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        ReposicionItemDTO nuevoPedido = new ReposicionItemDTO();
-        nuevoPedido.setInsumoId(9L);
-        nuevoPedido.setCantidad(4);
-        ReposicionCreateDTO update = new ReposicionCreateDTO();
-        update.setItems(List.of(nuevoPedido));
-        update.setObservaciones("Después");
-
-        SolicitudReposicionDTO response = service.modificarSolicitudReposicion(42L, update, coordinador);
-
-        assertEquals(4, existente.getCantidadSolicitada());
-        assertEquals(2, existente.getCantidadEntregada());
-        assertEquals(EstadoReposicion.PARCIAL, response.getEstado());
-        assertEquals("Después", response.getObservaciones());
-        ArgumentCaptor<SolicitudReposicionGestion> gestionCaptor =
-                ArgumentCaptor.forClass(SolicitudReposicionGestion.class);
-        verify(solicitudReposicionGestionRepository).save(gestionCaptor.capture());
-        assertEquals("MODIFICACION", gestionCaptor.getValue().getAccion());
-        assertTrue(gestionCaptor.getValue().getDetalle().contains("solicitado=5, entregado=2"));
-        assertTrue(gestionCaptor.getValue().getDetalle().contains("solicitado=4, entregado=2"));
-        verify(movilInsumoRepository, never()).save(any());
-        verify(movimientoDepositoCentralRepository, never()).save(any());
-    }
-
-    @Test
-    void modificarSolicitudNoPermiteReducirDebajoDeLoYaEntregado() {
-        Usuario coordinador = usuarioCoordinador();
-        SolicitudReposicion solicitud = new SolicitudReposicion();
-        solicitud.setId(42L);
-        solicitud.setMovil(movilPrueba());
-        solicitud.setEsInterna(false);
-        solicitud.setEstado(EstadoReposicion.PARCIAL);
-        SolicitudReposicionItem existente = new SolicitudReposicionItem();
-        existente.setInsumo(insumo());
-        existente.setCantidadSolicitada(4);
-        existente.setCantidadEntregada(3);
-        StockEstandarMovil estandar = new StockEstandarMovil();
-        estandar.setInsumo(insumo());
-        estandar.setCantidadRecomendada(8);
-        when(solicitudReposicionRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(solicitud));
-        when(solicitudReposicionItemRepository.findBySolicitudId(42L)).thenReturn(List.of(existente));
-        when(stockEstandarMovilRepository.findByTipoMovilAndArchivadoFalseAndInsumo_ActivoTrue(TipoMovil.AMBULANCIA_UTIM))
-                .thenReturn(List.of(estandar));
-
-        ReposicionItemDTO pedido = new ReposicionItemDTO();
-        pedido.setInsumoId(9L);
-        pedido.setCantidad(2);
-        ReposicionCreateDTO update = new ReposicionCreateDTO();
-        update.setItems(List.of(pedido));
-
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-                () -> service.modificarSolicitudReposicion(42L, update, coordinador));
-
-        assertTrue(error.getMessage().contains("menor a lo ya entregado"));
-        verify(solicitudReposicionGestionRepository, never()).save(any());
-        verify(movimientoDepositoCentralRepository, never()).save(any());
-    }
-
-    @Test
     void historialIncluyeTodosLosCoordinadoresDeLosMovimientos() {
         Usuario nurse = usuarioEnfermero();
         Usuario firstCoordinator = usuarioCoordinador();
@@ -1031,7 +935,7 @@ class ReposicionInternaServiceTest {
     @Test
     void noSePuedeRecibirMasDeLoQueFaltaDeLaSolicitud() {
         Usuario jefe = jefeConGuardiaCentral();
-        SolicitudReposicion solicitud = solicitudInterna(EstadoReposicion.PARCIAL);
+        SolicitudReposicion solicitud = solicitudInterna(EstadoReposicion.PENDIENTE);
         SolicitudReposicionItem item = itemInterno(solicitud, insumo(), 5, 3);
         when(solicitudReposicionRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(solicitud));
         when(solicitudReposicionItemRepository.findBySolicitudId(42L)).thenReturn(List.of(item));
@@ -1085,5 +989,55 @@ class ReposicionInternaServiceTest {
 
         assertThrows(com.sigem.backend.exception.ResourceNotFoundException.class,
                 () -> service.obtenerSolicitudInterna(99L, jefe));
+    }
+
+    // Una solicitud PARCIAL queda cerrada con lo que se recibió/entregó: el faltante va en otro pedido.
+    private SolicitudReposicion externaParcial() {
+        SolicitudReposicion solicitud = new SolicitudReposicion();
+        solicitud.setId(42L);
+        solicitud.setMovil(movilPrueba());
+        solicitud.setEsInterna(false);
+        solicitud.setEstado(EstadoReposicion.PARCIAL);
+        return solicitud;
+    }
+
+    @Test
+    void unaSolicitudInternaParcialNoSePuedeVolverAReabastecer() {
+        Usuario jefe = jefeConGuardiaCentral();
+        when(solicitudReposicionRepository.findByIdForUpdate(42L))
+                .thenReturn(Optional.of(solicitudInterna(EstadoReposicion.PARCIAL)));
+
+        assertThrows(com.sigem.backend.exception.ResourceConflictException.class,
+                () -> service.reabastecerSolicitudInterna(42L, jefe, recepcion(7L, 1)));
+        verify(stockDepositoCentralRepository, never()).save(any());
+    }
+
+    @Test
+    void unaReposicionParcialNoSePuedeVolverAReponer() {
+        Usuario coordinador = usuarioCoordinador();
+        when(solicitudReposicionRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(externaParcial()));
+        ReposicionEntregaItemDTO entrega = new ReposicionEntregaItemDTO();
+        entrega.setItemId(55L);
+        entrega.setCantidad(1);
+        ReposicionEntregaDTO request = new ReposicionEntregaDTO();
+        request.setItems(List.of(entrega));
+
+        assertThrows(com.sigem.backend.exception.ResourceConflictException.class,
+                () -> service.entregarSolicitudReposicion(42L, request, coordinador));
+        verify(movimientoDepositoCentralRepository, never()).save(any());
+    }
+
+    @Test
+    void unaReposicionParcialNoSePuedeModificar() {
+        Usuario coordinador = usuarioCoordinador();
+        when(solicitudReposicionRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(externaParcial()));
+        ReposicionItemDTO pedido = new ReposicionItemDTO();
+        pedido.setInsumoId(9L);
+        pedido.setCantidad(2);
+        ReposicionCreateDTO update = new ReposicionCreateDTO();
+        update.setItems(List.of(pedido));
+
+        assertThrows(com.sigem.backend.exception.ResourceConflictException.class,
+                () -> service.modificarSolicitudReposicion(42L, update, coordinador));
     }
 }
