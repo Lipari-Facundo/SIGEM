@@ -21,12 +21,14 @@ import RegistrarReposicionEnfermeria from './pages/RegistrarReposicionEnfermeria
 import ExistenciasMovil from './pages/ExistenciasMovil';
 import { ControlMovilEstadoProvider } from './context/ControlMovilEstadoContext';
 import CambiarPassword from './pages/CambiarPassword';
+import { ConfirmProvider } from './components/ui/ConfirmDialog';
 
 export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
         <ControlMovilEstadoProvider>
+          <ConfirmProvider>
           <Routes>
           <Route path="/login"      element={<Login />} />
           <Route path="/cambiar-password" element={<CambiarPassword />} />
@@ -53,6 +55,7 @@ export default function App() {
           <Route path="/metricas-ugl" element={<Navigate to="/tablero" replace />} />
           <Route path="*"           element={<Navigate to="/login" replace />} />
           </Routes>
+          </ConfirmProvider>
         </ControlMovilEstadoProvider>
       </BrowserRouter>
     </AuthProvider>

@@ -157,7 +157,7 @@
 }
 
 .controlCategoryButton.is-active {
-  border-color: #b7dcda;
+  border-color: var(--color-border-strong);
   background: var(--color-primary-soft);
   color: var(--color-primary-strong);
 }
@@ -195,12 +195,12 @@
 
 .controlCategoryStatus.is-complete,
 .control-item-status.is-complete {
-  color: var(--color-success-strong, #17653a);
+  color: var(--color-success-strong, var(--color-success-strong));
 }
 
 .controlCategoryStatus.is-warning,
 .control-item-status.is-warning {
-  color: var(--color-warning-strong, #925600);
+  color: var(--color-warning-strong, var(--color-warning));
 }
 
 .controlCategoryActions {
@@ -321,21 +321,21 @@
 }
 
 .control-item-status.is-complete {
-  background: #e8f5ed;
+  background: var(--color-success-soft);
 }
 
 .control-item-status.is-warning {
-  background: #fff3d8;
+  background: var(--color-warning-soft);
 }
 
 .control-item-status.is-shortage {
-  color: var(--color-danger-strong, #9d2929);
-  background: #fce9e7;
+  color: var(--color-danger-strong, var(--color-danger-strong));
+  background: var(--color-danger-soft);
 }
 
 .control-item-status.is-unavailable {
-  color: var(--color-danger-strong, #9d2929);
-  background: #fce9e7;
+  color: var(--color-danger-strong, var(--color-danger-strong));
+  background: var(--color-danger-soft);
 }
 
 .control-count-controls {
@@ -556,7 +556,7 @@
   gap: 0 !important;
   overflow: hidden !important;
   padding: 0 !important;
-  border: 1px solid #cbdcde;
+  border: 1px solid var(--color-border);
   border-radius: 12px;
   box-shadow: 0 24px 70px rgba(8, 30, 34, 0.24);
 }
@@ -570,7 +570,7 @@
   flex: 0 0 auto;
   padding: 18px 22px 14px;
   border-bottom: 1px solid var(--color-border);
-  background: linear-gradient(115deg, #f8fcfc 0%, #fff 68%);
+  background: linear-gradient(115deg, var(--color-surface-alt) 0%, var(--color-surface) 68%);
 }
 
 .controlHistoryTitleBlock {
@@ -663,15 +663,15 @@
 
 .controlHistoryStatus.is-complete,
 .controlHistoryStatus.is-conforming {
-  border-color: #c6e5d1;
-  background: #edf8f1;
-  color: #17653a;
+  border-color: var(--color-success-soft);
+  background: var(--color-success-soft);
+  color: var(--color-success-strong);
 }
 
 .controlHistoryStatus.is-nonconforming {
-  border-color: #eddcb5;
-  background: #fff7e6;
-  color: #8a5700;
+  border-color: var(--color-warning-soft);
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
 }
 
 .controlPage .controlHistoryBody {
@@ -714,12 +714,12 @@
 }
 
 .controlHistoryMetrics > div:nth-child(2) strong {
-  color: var(--color-danger-strong, #9d2929);
+  color: var(--color-danger-strong, var(--color-danger-strong));
 }
 
 .controlHistoryMetrics > div:nth-child(3) strong,
 .controlHistoryMetrics > div:nth-child(4) strong {
-  color: var(--color-warning-strong, #925600);
+  color: var(--color-warning-strong, var(--color-warning));
 }
 
 .controlHistoryGeneralNote {
@@ -794,13 +794,13 @@
 }
 
 .controlHistoryCategoryState.is-ok {
-  background: #edf8f1;
-  color: #17653a;
+  background: var(--color-success-soft);
+  color: var(--color-success-strong);
 }
 
 .controlHistoryCategoryState.is-warning {
-  background: #fff5df;
-  color: #8a5700;
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
 }
 
 .controlHistoryCategoryIssues {
@@ -808,7 +808,7 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px 8px;
-  color: #8a5700;
+  color: var(--color-warning);
   font-size: 0.67rem;
   font-weight: 700;
 }
@@ -845,7 +845,7 @@
 
 .controlHistoryTable th {
   padding: 7px 9px;
-  background: #f2f7f7;
+  background: var(--color-surface-hover);
   color: var(--color-text-secondary);
   font-size: 0.67rem;
   font-weight: 800;
@@ -860,13 +860,13 @@
 
 .controlHistoryTable td {
   padding: 7px 9px;
-  border-top: 1px solid #e8eeee;
+  border-top: 1px solid var(--color-surface-muted);
   vertical-align: top;
   overflow-wrap: anywhere;
 }
 
 .controlHistoryTable tbody tr.has-issues td {
-  background: #fffcf5;
+  background: var(--color-surface);
 }
 
 .controlHistoryTable tbody tr.has-issues td:first-child {
@@ -883,13 +883,13 @@
 .controlHistoryItemNote {
   display: block;
   margin-top: 5px;
-  color: #815511;
+  color: var(--color-warning-strong);
   font-size: 0.7rem;
   line-height: 1.35;
 }
 
 .controlHistoryItemNote strong {
-  color: #704700;
+  color: var(--color-warning-strong);
 }
 
 .controlHistoryDifference {
@@ -897,7 +897,7 @@
 }
 
 .controlHistoryDifference.is-negative {
-  color: var(--color-danger-strong, #9d2929);
+  color: var(--color-danger-strong, var(--color-danger-strong));
   font-weight: 800;
 }
 
@@ -911,7 +911,7 @@
 }
 
 .controlHistoryItemState.is-warning {
-  color: #8a5700;
+  color: var(--color-warning);
   font-weight: 800;
 }
 

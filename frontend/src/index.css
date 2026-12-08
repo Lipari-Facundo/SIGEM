@@ -54,9 +54,9 @@ button {
 .align-middle { vertical-align: middle; }
 .px-4 { padding-left: 1rem !important; padding-right: 1rem !important; }
 .py-3 { padding-top: 0.75rem !important; padding-bottom: 0.75rem !important; }
-.bg-white { background-color: #fff; }
-.bg-red-50 { background-color: #fef2f2; }
-.hover\:bg-gray-50:hover { background-color: #f9fafb; }
+.bg-white { background-color: var(--color-surface); }
+.bg-red-50 { background-color: var(--color-danger-soft); }
+.hover\:bg-gray-50:hover { background-color: var(--color-surface-alt); }
 .flex { display: flex; }
 .flex-col { flex-direction: column; }
 .items-center { align-items: center; }
@@ -66,6 +66,48 @@ button {
 a {
   color: inherit;
   text-decoration: none;
+}
+
+/* Foco de teclado visible en todo el sistema. El !important gana sobre los
+   `outline: none` inline que todavía quedan en algunas pantallas. */
+:focus-visible {
+  outline: 2px solid var(--color-primary) !important;
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--color-primary-soft);
+  color: var(--color-text-primary);
+}
+
+/* Texto solo para lectores de pantalla */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Números alineados en tablas y contadores */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 h1 {
@@ -102,7 +144,7 @@ h2 {
   display: block;
   margin-top: 4px;
   color: var(--color-danger);
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 600;
 }
 

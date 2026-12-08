@@ -1,7 +1,13 @@
 export { default as Button } from './Button';
+export { default as IconButton } from './IconButton';
 export { default as Card } from './Card';
 export { default as KpiCard } from './KpiCard';
 export { default as SectionHeader } from './SectionHeader';
 export { default as EmptyState } from './EmptyState';
 export { default as LoadingSkeleton } from './LoadingSkeleton';
 export { default as Tabs } from './Tabs';
+export { default as StatusBadge } from './StatusBadge';
+export { default as Alert } from './Alert';
+export { default as Field, Input, Select, Textarea } from './Field';
+export { default as Modal } from './Modal';
+export { ConfirmProvider } from './ConfirmDialog';

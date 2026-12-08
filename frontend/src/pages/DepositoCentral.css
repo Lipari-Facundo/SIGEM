@@ -135,7 +135,7 @@
 
 .central-stock-expand:hover {
   color: var(--color-text-secondary);
-  background: var(--color-surface-hover, #f8fafc);
+  background: var(--color-surface-hover, var(--color-surface-alt));
 }
 
 .central-stock-expand:focus-visible {
@@ -169,32 +169,32 @@
 }
 
 .central-stock-row:hover {
-  background: var(--color-surface-hover, #f8fafc);
+  background: var(--color-surface-hover, var(--color-surface-alt));
 }
 
 .central-stock-row.is-low {
   border-inline-start: 5px solid #d97706;
-  background: #fffbeb;
+  background: var(--color-warning-soft);
 }
 
 .central-stock-row.is-empty {
   border-inline-start-color: var(--color-danger);
-  background: #fef2f2;
+  background: var(--color-danger-soft);
 }
 
 .central-stock-low-badge {
   padding: 0.15rem 0.5rem;
   border-radius: var(--radius-sm);
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--color-warning-soft);
+  color: var(--color-warning-strong);
   font-size: var(--font-size-xxs, 0.7rem);
   font-weight: 700;
   white-space: nowrap;
 }
 
 .central-stock-low-badge.is-empty {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--color-danger-soft);
+  color: var(--color-danger-strong);
 }
 
 .central-stock-summary-low {
@@ -210,14 +210,14 @@
   border: 1px solid #f59e0b;
   border-inline-start-width: 6px;
   border-radius: var(--radius-md);
-  background: #fffbeb;
-  color: #78350f;
+  background: var(--color-warning-soft);
+  color: var(--color-warning-strong);
 }
 
 .central-stock-alert.is-critical {
   border-color: var(--color-danger);
-  background: #fef2f2;
-  color: #7f1d1d;
+  background: var(--color-danger-soft);
+  color: var(--color-danger-strong);
 }
 
 .central-stock-alert-icon {
@@ -254,15 +254,15 @@
   margin-left: 6px;
   padding: 1px 7px;
   border-radius: 999px;
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--color-warning-soft);
+  color: var(--color-warning-strong);
   font-size: 0.72rem;
   font-weight: 800;
 }
 
 .central-stock-quick-list p {
   margin: 0 0 var(--spacing-2);
-  color: #92400e;
+  color: var(--color-warning-strong);
   font-size: var(--font-size-sm);
 }
 
@@ -280,7 +280,7 @@
   padding: 0.5rem 0.6rem;
   border: 1px solid #fcd34d;
   border-radius: var(--radius-md);
-  background: #fffbeb;
+  background: var(--color-warning-soft);
   color: var(--color-text-primary);
   font: inherit;
   font-size: 0.8rem;
@@ -289,7 +289,7 @@
 }
 
 .central-stock-quick-item span {
-  color: #92400e;
+  color: var(--color-warning-strong);
   font-size: 0.72rem;
 }
 

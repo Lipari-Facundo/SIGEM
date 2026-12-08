@@ -91,7 +91,7 @@
 
 .reposiciones-feedback.error {
   border-color: var(--color-danger);
-  background: #fff0f0;
+  background: var(--color-danger-soft);
   color: var(--color-danger);
 }
 
@@ -300,8 +300,8 @@
   align-items: center;
   padding: 0.28rem 0.55rem;
   border-radius: var(--radius-pill);
-  background: #fff3d6;
-  color: #825400;
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
   font-size: var(--font-size-xs);
   font-weight: 800;
   white-space: nowrap;
@@ -319,7 +319,7 @@
 
 .status-rechazada,
 .status-cancelada {
-  background: #fff0f0;
+  background: var(--color-danger-soft);
   color: var(--color-danger-strong);
 }
 
@@ -612,7 +612,7 @@
   padding: 0.65rem;
   border-left: 3px solid var(--color-warning);
   border-radius: var(--radius-sm);
-  background: #fff8e8;
+  background: var(--color-warning-soft);
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
 }

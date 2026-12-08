@@ -35,15 +35,41 @@
   --color-border-strong: #b6c7ca;
   --color-text-primary: #0f2a30;
   --color-text-secondary: #4d6d75;
-  --color-text-muted: #6b7f85;
+  --color-text-muted: #587076; /* AA: 5.26 sobre blanco, 4.73 sobre el fondo */
   --color-primary: #1b6b6b;
   --color-primary-soft: #def4f3;
   --color-primary-strong: #0f4f55;
   --color-success: #1f7d43;
-  --color-warning: #b36b00;
+  --color-warning: #965a00; /* AA como texto: 5.59 sobre blanco */
   --color-danger: #b91f1f;
   --color-info: #166aab;
   --color-on-primary: #ffffff;
+
+  /* Fondos suaves y texto fuerte por estado (badges, avisos, filas resaltadas) */
+  --color-success-soft: #e6f4ea;
+  --color-success-strong: #155c31;
+  --color-warning-soft: #fff2d6;
+  --color-warning-strong: #7a4300;
+  --color-danger-soft: #fdecec;
+  --color-danger-strong: #8f1717;
+  --color-info-soft: #e7f1fa;
+  --color-info-strong: #0f4f80;
+  --color-surface-hover: #eef6f6;
+  --color-background: var(--color-page-bg);
+  --color-border-input: #7f969b; /* 3.12:1, mínimo para bordes de controles */
+  --color-overlay: rgba(15, 42, 48, 0.45);
+
+  /* Foco de teclado */
+  --focus-ring: 0 0 0 3px rgba(27, 107, 107, 0.35);
+  --focus-ring-danger: 0 0 0 3px rgba(185, 31, 31, 0.3);
+
+  /* Gráficos: series en orden, derivadas de la paleta */
+  --chart-1: #1b6b6b;
+  --chart-2: #3a9c8f;
+  --chart-3: #166aab;
+  --chart-4: #965a00;
+  --chart-5: #7a5ea8;
+  --chart-6: #b91f1f;
 
   /* Border radius */
   --radius-sm: 0.5rem;
@@ -51,6 +77,13 @@
   --radius-lg: 1rem;
   --radius-xl: 1.5rem;
   --radius-pill: 999px;
+  --radius-full: 999px;
+  --line-height-relaxed: 1.6;
+
+  /* Alturas de controles (botones, inputs) */
+  --control-h-sm: 32px;
+  --control-h-md: 40px;
+  --control-h-lg: 48px;
 
   /* Shadows */
   --shadow-sm: 0 1px 4px rgba(15, 43, 48, 0.08);
@@ -59,16 +92,22 @@
   --shadow-panel: 0 12px 30px rgba(15, 43, 48, 0.08);
 
   /* Transitions */
-  --transition-fast: 150ms ease;
-  --transition-base: 220ms ease;
-  --transition-smooth: 320ms ease;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --duration-press: 160ms;
+  --duration-ui: 200ms;
+  --transition-fast: 150ms var(--ease-out);
+  --transition-base: 200ms var(--ease-out);
+  --transition-smooth: 280ms var(--ease-out);
 
-  /* Z-index */
+  /* Z-index: contenido < encabezado < sidebar < cajón móvil < popovers < avisos < modales */
   --z-header: 20;
-  --z-sidebar: 15;
-  --z-modal: 50;
-  --z-popover: 40;
-  --z-tooltip: 60;
+  --z-sidebar: 30;
+  --z-drawer-overlay: 49;
+  --z-drawer: 50;
+  --z-popover: 60;
+  --z-toast: 70;
+  --z-modal: 80;
+  --z-tooltip: 90;
 
   /* Layout */
   --max-content-width: 1800px;

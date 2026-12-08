@@ -214,7 +214,7 @@
 
 .inventario-stock-expand:hover {
   color: var(--color-text-secondary);
-  background: var(--color-surface-hover, #f8fafc);
+  background: var(--color-surface-hover, var(--color-surface-alt));
 }
 
 .inventario-stock-expand:focus-visible {

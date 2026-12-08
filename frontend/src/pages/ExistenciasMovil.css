@@ -270,7 +270,7 @@
 
 .existencias-expand-button:hover {
   color: var(--color-text-secondary);
-  background: var(--color-surface-hover, #f8fafc);
+  background: var(--color-surface-hover, var(--color-surface-alt));
 }
 
 .existencias-expand-button:focus-visible {

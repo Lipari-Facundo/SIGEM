@@ -4,7 +4,7 @@
   gap: 28px;
   align-items: center;
   padding: 24px 0 12px;
-  border-bottom: 1px solid #E8F5F5;
+  border-bottom: 1px solid var(--color-surface-hover);
 }
 
 .dashboard-header__filter-group {
@@ -20,15 +20,15 @@
 .dashboard-header__label {
   font-size: 12px;
   font-weight: 700;
-  color: #47525D;
+  color: var(--color-text-secondary);
 }
 
 .dashboard-header__input {
   width: 100%;
   padding: 12px 14px;
   border-radius: 12px;
-  border: 1px solid #D1D5DB;
-  background: #fff;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
   color: #0F172A;
   font-size: 13px;
 }
@@ -41,10 +41,10 @@
 
 .dashboard-header__preset-btn {
   appearance: none;
-  background: #0F2A2A;
+  background: var(--color-text-primary);
   border: none;
   border-radius: 12px;
-  color: #fff;
+  color: var(--color-surface);
   padding: 11px 16px;
   cursor: pointer;
   font-size: 13px;
