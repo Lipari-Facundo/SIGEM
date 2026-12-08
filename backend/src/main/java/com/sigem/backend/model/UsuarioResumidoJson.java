@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
 
 /**
  * Para un {@link Usuario} anidado en otra entidad (incidente, guardia, control, consumo, solicitud):
- * al serializar solo salen id, nombre, apellido, usuario, rol, activo y disponible.
+ * al serializar solo salen id, nombre, apellido, username, rol, activo y disponible.
  * Los datos personales (DNI, mail, teléfono, domicilio, nacimiento, foto) y los de la cuenta
  * se ven únicamente en /usuarios (ADM) y en el perfil propio.
  */

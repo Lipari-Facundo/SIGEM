@@ -300,9 +300,9 @@ export default function IncidentCharts({ startDate = '', endDate = '', filtros =
                 <ResponsiveContainer width="100%" height={260}>
                   <RechartsBarChart data={incidentsByPriority} margin={{ top: 8, right: 12, left: -12, bottom: 8 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke={C.grilla} />
-                    <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                    <Tooltip content={<CustomTooltip />} />
+                    <XAxis dataKey="label" tick={{ fill: C.eje, fontSize: 11 }} />
+                    <YAxis allowDecimals={false} tick={{ fill: C.eje, fontSize: 11 }} />
+                    <Tooltip content={<CustomTooltip />} cursor={{ fill: C.cursor }} />
                     <Legend wrapperStyle={S.legend} />
                     <Bar dataKey="ALTA" name="Alta" stackId="priority" fill={C.estado.ALTA} />
                     <Bar dataKey="MEDIA" name="Media" stackId="priority" fill={C.estado.MEDIA} />

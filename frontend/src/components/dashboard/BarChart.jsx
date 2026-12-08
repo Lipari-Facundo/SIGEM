@@ -1,5 +1,3 @@
-import { CHART } from '../../utils/chartColors';
-
 // Una sola serie: un solo color (antes cada barra tenía uno distinto, sin significado)
 const COLOR_BARRA = 'var(--chart-1)'; // HTML, no SVG: sigue al tema solo
 

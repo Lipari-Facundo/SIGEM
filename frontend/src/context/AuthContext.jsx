@@ -1,4 +1,5 @@
 import { createContext, useContext, useState } from 'react';
+import { limpiarSesion } from '../utils/sesion';
 
 const AuthContext = createContext(null);
 
@@ -21,7 +22,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
-    localStorage.clear();
+    limpiarSesion();
     setUser(null);
   };
 

@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-
-const CLAVE = 'sigem.tema';
+import { CLAVE_TEMA as CLAVE } from '../utils/sesion';
 const TemaContext = createContext(null);
 const consultaOscuro = () => window.matchMedia?.('(prefers-color-scheme: dark)');
 
@@ -15,6 +14,7 @@ function leerPreferencia() {
 
 /**
  * Tema claro/oscuro. Sin elección guardada sigue al sistema operativo (y lo escucha si cambia).
+ * Elegir el mismo tema que el sistema borra la elección: vuelve a seguir al sistema.
  * Aplica `data-theme="dark"` en <html>; los colores salen de styles/tokens.css.
  */
 export function TemaProvider({ children }) {
@@ -25,8 +25,13 @@ export function TemaProvider({ children }) {
     const consulta = consultaOscuro();
     if (!consulta) return undefined;
     const alCambiar = (evento) => setSistemaOscuro(evento.matches);
-    consulta.addEventListener('change', alCambiar);
-    return () => consulta.removeEventListener('change', alCambiar);
+    // Safari < 14 solo tiene addListener/removeListener
+    if (consulta.addEventListener) {
+      consulta.addEventListener('change', alCambiar);
+      return () => consulta.removeEventListener('change', alCambiar);
+    }
+    consulta.addListener(alCambiar);
+    return () => consulta.removeListener(alCambiar);
   }, []);
 
   const tema = preferencia === 'sistema' ? (sistemaOscuro ? 'oscuro' : 'claro') : preferencia;
@@ -39,9 +44,13 @@ export function TemaProvider({ children }) {
 
   const alternarTema = useCallback(() => {
     const siguiente = tema === 'oscuro' ? 'claro' : 'oscuro';
-    setPreferencia(siguiente);
-    try { localStorage.setItem(CLAVE, siguiente); } catch { /* modo privado: solo para esta sesión */ }
-  }, [tema]);
+    const igualAlSistema = siguiente === (sistemaOscuro ? 'oscuro' : 'claro');
+    setPreferencia(igualAlSistema ? 'sistema' : siguiente);
+    try {
+      if (igualAlSistema) localStorage.removeItem(CLAVE);
+      else localStorage.setItem(CLAVE, siguiente);
+    } catch { /* modo privado: solo para esta sesión */ }
+  }, [tema, sistemaOscuro]);
 
   const valor = useMemo(() => ({ tema, preferencia, alternarTema }), [tema, preferencia, alternarTema]);
   return <TemaContext.Provider value={valor}>{children}</TemaContext.Provider>;

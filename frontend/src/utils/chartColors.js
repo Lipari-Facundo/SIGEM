@@ -3,7 +3,7 @@
  * así que acá van los mismos valores que styles/tokens.css, en hex.
  * Reglas: una sola serie = un solo color; los colores por estado tienen significado fijo.
  * Estos son los del tema claro (los usa también el PDF, que siempre sale claro). En pantalla,
- * los gráficos toman los del tema activo con useColoresGrafico().
+ * los gráficos toman los del tema activo con paletaGrafico(useTema().tema).
  */
 export const CHART = {
   primario: '#1b6b6b',
