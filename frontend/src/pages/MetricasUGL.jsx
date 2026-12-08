@@ -37,15 +37,20 @@ const ICONO_ESTADO = { PENDIENTE: '⏳', PENDIENTE_REASIGNACION: '🔁', EN_PROC
  * Listado y conteos de incidentes del Tablero gerencial (pestaña "Detalle de incidentes").
  * `desde`/`hasta` ("YYYY-MM-DD", vacío = sin límite) vienen del filtro del tablero.
  */
-export default function MetricasUGL({ desde = '', hasta = '' }) {
+export default function MetricasUGL({ desde = '', hasta = '', filtros }) {
   const [incidents, setIncidents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   // Estados de Filtros
-  const [filtroPrioridad, setFiltroPrioridad] = useState('TODAS');
-  const [filtroEstado, setFiltroEstado]       = useState('TODOS');
-  const [filtroTexto, setFiltroTexto]         = useState('');
+  // Dentro del Tablero los filtros vienen de su barra superior (`filtros`); suelta, usa los propios
+  const controlado = filtros !== undefined;
+  const [filtroPrioridadPropio, setFiltroPrioridad] = useState('TODAS');
+  const [filtroEstadoPropio, setFiltroEstado]       = useState('TODOS');
+  const [filtroTextoPropio, setFiltroTexto]         = useState('');
+  const filtroPrioridad = controlado ? (filtros.prioridad || 'TODAS') : filtroPrioridadPropio;
+  const filtroEstado = controlado ? (filtros.estado || 'TODOS') : filtroEstadoPropio;
+  const filtroTexto = controlado ? (filtros.texto || '') : filtroTextoPropio;
 
   useEffect(() => {
     const loadData = async () => {
@@ -82,6 +87,7 @@ export default function MetricasUGL({ desde = '', hasta = '' }) {
       const q = filtroTexto.toLowerCase();
       return (
         inc.titulo?.toLowerCase().includes(q) ||
+        inc.motivo?.toLowerCase().includes(q) ||
         inc.ubicacion?.toLowerCase().includes(q) ||
         `${inc.asignadoA?.nombre || ''} ${inc.asignadoA?.apellido || ''}`.toLowerCase().includes(q) ||
         `${inc.creadoPor?.nombre || ''} ${inc.creadoPor?.apellido || ''}`.toLowerCase().includes(q) ||
@@ -138,7 +144,8 @@ export default function MetricasUGL({ desde = '', hasta = '' }) {
             {renderStatusCards()}
           </section>
 
-          {/* Panel de Filtros */}
+          {/* Panel de Filtros (solo cuando no los maneja el Tablero) */}
+          {!controlado && (
           <section style={S.filterCard}>
             <div style={S.filtrosHeader}>
               <h2 style={S.filterCardTitle}>Filtros</h2>
@@ -151,7 +158,7 @@ export default function MetricasUGL({ desde = '', hasta = '' }) {
 
             <input
               style={S.searchInput}
-              placeholder="Buscar por título, ubicación, asignado o paciente..."
+              placeholder="Buscar por título, motivo, ubicación, asignado o paciente..."
               value={filtroTexto}
               onChange={(e) => setFiltroTexto(e.target.value)}
             />
@@ -213,6 +220,13 @@ export default function MetricasUGL({ desde = '', hasta = '' }) {
               {hayFiltros && ' (filtros activos)'}
             </p>
           </section>
+          )}
+          {controlado && (
+            <p style={S.resultadoTexto}>
+              Mostrando <strong>{filtrados.length}</strong> de <strong>{enRango.length}</strong> incidentes del período
+              {hayFiltros && ' (filtros activos)'}
+            </p>
+          )}
 
           <section style={S.tableSection}>
             <div style={S.tableHeader}>

@@ -11,7 +11,12 @@ import { useAuth } from '../context/AuthContext';
 import { diaLocalServidor, enRangoDias, formatearFechaHora, formatearSoloFecha, haceDiasIso } from '../utils/fechas';
 import { hoyIso } from '../utils/validaciones';
 import { ESTILOS_TABLA, encabezadoInforme, graficoBarras, graficoColumnas, nombreArchivo, pieInforme, tituloSeccion } from '../utils/pdf';
+import { FILTROS_VACIOS, describirFiltros, filtrarIncidentes, hayFiltrosActivos, serieDesdeIncidentes } from '../utils/tableroFiltros';
+import { etiquetaEstado } from '../utils/estados';
 import './TableroGerencial.css';
+
+const PRIORIDADES = ['ALTA', 'MEDIA', 'BAJA'];
+const ETIQUETAS_FILTRO = { prioridad: 'Prioridad', movil: 'Móvil', estado: 'Estado', texto: 'Búsqueda', categoria: 'Categoría' };
 
 const PESTANAS = [
   { id: 'incidentes', label: 'Incidentes' },
@@ -28,7 +33,9 @@ const ETIQUETA = {
   RECHAZADA: 'Rechazada', CANCELADA: 'Cancelada', PENDIENTE_REASIGNACION: 'Pend. reasignación',
   FINALIZADO: 'Finalizado', RECHAZADO: 'Rechazado', CANCELADO: 'Cancelado',
 };
-const etiqueta = (clave) => ETIQUETA[clave] || String(clave || '—').replaceAll('_', ' ').toLowerCase();
+const etiqueta = (clave) => ETIQUETA[clave] || etiquetaEstado(clave);
+// BAJA es "De baja" en equipos y "Baja" en prioridad: la prioridad tiene su propio texto
+const etiquetaPrioridad = (clave) => ({ ALTA: 'Alta', MEDIA: 'Media', BAJA: 'Baja' }[clave] || clave);
 
 const PRESETS = [
   { dias: 7, label: '7 días' },
@@ -104,6 +111,27 @@ export default function TableroGerencial() {
     [incidentes, rango],
   );
 
+  // ─── Filtros de la pestaña actual (se aplican en pantalla y en el PDF) ───
+  const [filtros, setFiltros] = useState(FILTROS_VACIOS);
+  const filtrosPestana = filtros[pestana] || {};
+  const cambiarFiltro = (campo, valor) => setFiltros((prev) => ({ ...prev, [pestana]: { ...prev[pestana], [campo]: valor } }));
+  const limpiarFiltrosPestana = () => setFiltros((prev) => ({ ...prev, [pestana]: FILTROS_VACIOS[pestana] }));
+
+  const unicos = (lista) => [...new Set(lista.filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'es'));
+  const opcionesMovil = useMemo(() => unicos(incidentesEnRango.map((inc) => inc.movil?.numeroInterno)), [incidentesEnRango]);
+  const opcionesEstadoIncidente = useMemo(() => unicos(incidentesEnRango.map((inc) => inc.estado)), [incidentesEnRango]);
+
+  const serieVista = useMemo(() => {
+    if (!hayFiltrosActivos(filtros.incidentes)) return serie;
+    const lista = filtrarIncidentes(incidentes, { desde: rango.desde, hasta: rango.hasta, ...filtros.incidentes });
+    return serieDesdeIncidentes(lista, rango, serie || {});
+  }, [serie, incidentes, rango, filtros.incidentes]);
+  const incidentesDetalle = useMemo(
+    () => filtrarIncidentes(incidentes, { desde: rango.desde, hasta: rango.hasta, ...filtros.detalle }),
+    [incidentes, rango, filtros.detalle],
+  );
+  const flotaVista = filtros.flota.estado ? { [filtros.flota.estado]: flota[filtros.flota.estado] || 0 } : flota;
+
   const flotaTotal = Object.values(flota).reduce((total, n) => total + (Number(n) || 0), 0);
   // En servicio = todo lo que no está en mantenimiento ni fuera de servicio (incluye en servicio / en traslado).
   const flotaOperativa = flotaTotal - (Number(flota.EN_MANTENIMIENTO) || 0) - (Number(flota.FUERA_DE_SERVICIO) || 0);
@@ -119,6 +147,10 @@ export default function TableroGerencial() {
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     let y = encabezadoInforme(doc, `Tablero gerencial — ${titulo}`, [
       ['Período', textoRango],
+      ['Filtros', describirFiltros(filtrosPestana, ETIQUETAS_FILTRO, (valor, campo) => {
+        if (campo === 'prioridad') return etiquetaPrioridad(valor);
+        return campo === 'movil' || campo === 'texto' ? valor : etiqueta(valor);
+      })],
       ['Emitido por', `${nombreCompleto(user) || user?.username || ''} (${user?.rol || ''})`],
     ]);
     const tabla = (cabecera, filas, tituloTabla) => {
@@ -136,27 +168,27 @@ export default function TableroGerencial() {
 
     if (pestana === 'incidentes') {
       tabla(['Indicador', 'Valor'], [
-        ['Incidentes en el período', serie?.totalIncidents ?? 0],
-        ['Promedio diario', serie?.averageIncidentsPerDay ?? 0],
-        ['Día con más incidentes', serie?.peakIncidentDay && serie.peakIncidentDay !== 'N/A' ? formatearSoloFecha(serie.peakIncidentDay) : '—'],
-        ['Motivo más frecuente', serie?.mostFrequentMotive || '—'],
-        ['Móviles con incidentes', serie?.vehiclesWithIncidents ?? 0],
+        ['Incidentes en el período', serieVista?.totalIncidents ?? 0],
+        ['Promedio diario', serieVista?.averageIncidentsPerDay ?? 0],
+        ['Día con más incidentes', serieVista?.peakIncidentDay && serieVista.peakIncidentDay !== 'N/A' ? formatearSoloFecha(serieVista.peakIncidentDay) : '—'],
+        ['Motivo más frecuente', serieVista?.mostFrequentMotive || '—'],
+        ['Móviles con incidentes', serieVista?.vehiclesWithIncidents ?? 0],
       ], 'Indicadores');
-      y = graficoColumnas(doc, y, 'Incidentes por día', (serie?.overTime || []).map((d) => ({ etiqueta: diaCorto(d.period), valor: d.count })));
-      barras('Motivos de llamada', (serie?.motives || []).map((m) => ({ etiqueta: m.name, valor: m.count })));
-      barras('Móviles con más incidentes', (serie?.vehicles || []).map((v) => ({ etiqueta: v.name, valor: v.count })));
-      tabla(['Motivo', 'Incidentes'], (serie?.motives || []).map((m) => [m.name, m.count]), 'Detalle: motivos de llamada');
-      tabla(['Móvil', 'Incidentes'], (serie?.vehicles || []).map((v) => [v.name, v.count]), 'Detalle: móviles con más incidentes');
+      y = graficoColumnas(doc, y, 'Incidentes por día', (serieVista?.overTime || []).map((d) => ({ etiqueta: diaCorto(d.period), valor: d.count })));
+      barras('Motivos de llamada', (serieVista?.motives || []).map((m) => ({ etiqueta: m.name, valor: m.count })));
+      barras('Móviles con más incidentes', (serieVista?.vehicles || []).map((v) => ({ etiqueta: v.name, valor: v.count })));
+      tabla(['Motivo', 'Incidentes'], (serieVista?.motives || []).map((m) => [m.name, m.count]), 'Detalle: motivos de llamada');
+      tabla(['Móvil', 'Incidentes'], (serieVista?.vehicles || []).map((v) => [v.name, v.count]), 'Detalle: móviles con más incidentes');
     } else if (pestana === 'detalle') {
-      barras('Incidentes por prioridad', contarPor(incidentesEnRango, 'prioridad'), { porEstado: true });
-      barras('Incidentes por estado', contarPor(incidentesEnRango, 'estado'));
-      tabla(['N°', 'Fecha', 'Prioridad', 'Estado', 'Ubicación', 'Asignado a'], incidentesEnRango.map((inc) => [
+      barras('Incidentes por prioridad', contarPor(incidentesDetalle, 'prioridad'), { porEstado: true });
+      barras('Incidentes por estado', contarPor(incidentesDetalle, 'estado'));
+      tabla(['N°', 'Fecha', 'Prioridad', 'Estado', 'Ubicación', 'Asignado a'], incidentesDetalle.map((inc) => [
         inc.numeroIncidente ?? inc.id, formatearFechaHora(inc.fechaAsignacion), inc.prioridad || '—',
         etiqueta(inc.estado), inc.ubicacion || '—', nombreCompleto(inc.asignadoA) || '—',
-      ]), `Incidentes del período (${incidentesEnRango.length})`);
+      ]), `Incidentes del período (${incidentesDetalle.length})`);
     } else if (pestana === 'flota') {
-      barras('Distribución de la flota por estado', Object.entries(flota).map(([clave, n]) => ({ clave, etiqueta: etiqueta(clave), valor: Number(n) || 0 })), { porEstado: true });
-      tabla(['Estado', 'Móviles'], Object.entries(flota).map(([estado, n]) => [etiqueta(estado), n]), `Estado de la flota (${porcentajeOperativo}% en servicio)`);
+      barras('Distribución de la flota por estado', Object.entries(flotaVista).map(([clave, n]) => ({ clave, etiqueta: etiqueta(clave), valor: Number(n) || 0 })), { porEstado: true });
+      tabla(['Estado', 'Móviles'], Object.entries(flotaVista).map(([estado, n]) => [etiqueta(estado), n]), `Estado de la flota (${porcentajeOperativo}% en servicio)`);
       tabla(['Móvil', 'Incidentes'], (serie?.vehicles || []).map((v) => [v.name, v.count]), 'Móviles con más incidentes en el período');
     } else if (pestana === 'insumos') {
       const ins = resumen?.insumos || {};
@@ -169,15 +201,15 @@ export default function TableroGerencial() {
         ['Solicitudes internas', rep.totalInternas ?? 0],
         ['Tiempo promedio de atención (horas)', rep.horasPromedioAtencion ?? 0],
       ], 'Indicadores');
-      barras('Insumos críticos: unidades que faltan', (ins.criticos || []).map((c) => ({ etiqueta: c.nombre, valor: c.faltan })), { vacio: 'No hay insumos bajo mínimo.' });
-      barras('Reposiciones por estado (móviles + internas)', estadosReposicion(rep).map((e) => ({ clave: e, etiqueta: etiqueta(e), valor: (rep.movilesPorEstado?.[e] || 0) + (rep.internasPorEstado?.[e] || 0) })));
-      tabla(['Insumo', 'Actual', 'Mínimo', 'Faltan'], (ins.criticos || []).map((c) => [c.nombre, c.actual, c.minimo, c.faltan]), 'Insumos críticos del depósito');
-      tabla(['Estado', 'Pedidos de móviles', 'Solicitudes internas'], estadosReposicion(rep).map((e) => [etiqueta(e), rep.movilesPorEstado?.[e] || 0, rep.internasPorEstado?.[e] || 0]), 'Reposiciones por estado');
+      barras('Insumos críticos: unidades que faltan', criticosVista.map((c) => ({ etiqueta: c.nombre, valor: c.faltan })), { vacio: 'No hay insumos bajo mínimo.' });
+      barras('Reposiciones por estado (móviles + internas)', estadosReposicionVista.map((e) => ({ clave: e, etiqueta: etiqueta(e), valor: (rep.movilesPorEstado?.[e] || 0) + (rep.internasPorEstado?.[e] || 0) })));
+      tabla(['Insumo', 'Actual', 'Mínimo', 'Faltan'], criticosVista.map((c) => [c.nombre, c.actual, c.minimo, c.faltan]), 'Insumos críticos del depósito');
+      tabla(['Estado', 'Pedidos de móviles', 'Solicitudes internas'], estadosReposicionVista.map((e) => [etiqueta(e), rep.movilesPorEstado?.[e] || 0, rep.internasPorEstado?.[e] || 0]), 'Reposiciones por estado');
     } else if (pestana === 'equipos') {
       const eq = resumen?.equipos || {};
-      barras('Equipos por estado', Object.entries(eq.porEstado || {}).map(([clave, n]) => ({ clave, etiqueta: etiqueta(clave), valor: Number(n) || 0 })));
-      tabla(['Estado', 'Equipos'], Object.entries(eq.porEstado || {}).map(([estado, n]) => [etiqueta(estado), n]), `Equipos por estado (total ${eq.total ?? 0})`);
-      tabla(['Equipo', 'N° de serie', 'Estado'], (eq.fueraDeServicio || []).map((e) => [e.nombre, e.numeroSerie || '—', etiqueta(e.estado)]), 'Equipos fuera de servicio');
+      barras('Equipos por estado', equiposPorEstadoVista.map(([clave, n]) => ({ clave, etiqueta: etiqueta(clave), valor: Number(n) || 0 })));
+      tabla(['Estado', 'Equipos'], equiposPorEstadoVista.map(([estado, n]) => [etiqueta(estado), n]), `Equipos por estado (total ${eq.total ?? 0})`);
+      tabla(['Equipo', 'N° de serie', 'Estado'], fueraDeServicioVista.map((e) => [e.nombre, e.numeroSerie || '—', etiqueta(e.estado)]), 'Equipos fuera de servicio');
     }
 
     pieInforme(doc, nombreCompleto(user) || user?.username);
@@ -187,6 +219,39 @@ export default function TableroGerencial() {
   const insumos = resumen?.insumos || {};
   const reposiciones = resumen?.reposiciones || {};
   const equipos = resumen?.equipos || {};
+  const criticosVista = (insumos.criticos || []).filter((c) => !filtros.insumos.categoria || c.categoria === filtros.insumos.categoria);
+  const estadosReposicionVista = estadosReposicion(reposiciones).filter((e) => !filtros.insumos.estado || e === filtros.insumos.estado);
+  const equiposPorEstadoVista = Object.entries(equipos.porEstado || {}).filter(([estado]) => !filtros.equipos.estado || estado === filtros.equipos.estado);
+  const consultaEquipo = filtros.equipos.texto.trim().toLowerCase();
+  const fueraDeServicioVista = (equipos.fueraDeServicio || []).filter((e) => (!filtros.equipos.estado || e.estado === filtros.equipos.estado)
+    && (!consultaEquipo || `${e.nombre || ''} ${e.numeroSerie || ''}`.toLowerCase().includes(consultaEquipo)));
+
+  // Controles de filtro de cada pestaña, junto al rango de fechas
+  const selectFiltro = (campo, etiquetaCampo, opciones, formatear = etiqueta) => (
+    <label key={campo}>
+      {etiquetaCampo}
+      <select value={filtrosPestana[campo] || ''} onChange={(e) => cambiarFiltro(campo, e.target.value)}>
+        <option value="">Todos</option>
+        {opciones.map((op) => <option key={op} value={op}>{formatear(op)}</option>)}
+      </select>
+    </label>
+  );
+  const textoFiltro = (campo, etiquetaCampo, placeholder) => (
+    <label key={campo}>
+      {etiquetaCampo}
+      <input type="search" value={filtrosPestana[campo] || ''} placeholder={placeholder} onChange={(e) => cambiarFiltro(campo, e.target.value)} />
+    </label>
+  );
+  const sinFormato = (valor) => valor;
+  const CONTROLES = {
+    incidentes: () => [selectFiltro('prioridad', 'Prioridad', PRIORIDADES, etiquetaPrioridad), selectFiltro('movil', 'Móvil', opcionesMovil, sinFormato)],
+    detalle: () => [selectFiltro('prioridad', 'Prioridad', PRIORIDADES, etiquetaPrioridad), selectFiltro('estado', 'Estado', opcionesEstadoIncidente),
+      textoFiltro('texto', 'Buscar', 'Motivo, ubicación, asignado o paciente')],
+    flota: () => [selectFiltro('estado', 'Estado del móvil', Object.keys(flota))],
+    insumos: () => [selectFiltro('categoria', 'Categoría', [...new Set((insumos.criticos || []).map((c) => c.categoria).filter(Boolean))].sort()),
+      selectFiltro('estado', 'Estado de reposición', estadosReposicion(reposiciones))],
+    equipos: () => [selectFiltro('estado', 'Estado del equipo', Object.keys(equipos.porEstado || {})), textoFiltro('texto', 'Buscar', 'Equipo o N° de serie')],
+  };
 
   return (
     <div className="tablero-page">
@@ -226,14 +291,21 @@ export default function TableroGerencial() {
             {rangoInvalido && <small className="campo-error" role="alert">La fecha "desde" no puede ser posterior a "hasta".</small>}
           </div>
 
+          <div className="tablero-filtro tablero-filtro--pestana" role="group" aria-label="Filtros de la pestaña">
+            {CONTROLES[pestana]?.()}
+            <button type="button" className="tablero-btn tablero-btn--limpiar" onClick={limpiarFiltrosPestana} disabled={!hayFiltrosActivos(filtrosPestana)}>
+              Limpiar filtros
+            </button>
+          </div>
+
           <Tabs items={PESTANAS} value={pestana} onChange={setPestana} ariaLabel="Secciones del tablero" />
         </header>
 
         <div className="tablero-contenido">
           {error && <div className="tablero-error" role="alert">{error}</div>}
 
-          {pestana === 'incidentes' && <IncidentCharts startDate={rango.desde} endDate={rango.hasta} />}
-          {pestana === 'detalle' && <MetricasUGL desde={rango.desde} hasta={rango.hasta} />}
+          {pestana === 'incidentes' && <IncidentCharts startDate={rango.desde} endDate={rango.hasta} filtros={filtros.incidentes} />}
+          {pestana === 'detalle' && <MetricasUGL desde={rango.desde} hasta={rango.hasta} filtros={filtros.detalle} />}
 
           {pestana === 'flota' && (
             <section className="tablero-seccion">
@@ -246,7 +318,7 @@ export default function TableroGerencial() {
               <div className="tablero-grilla">
                 <TablaSimple titulo="Móviles con más incidentes en el período" cabecera={['Móvil', 'Incidentes']}
                   filas={(serie?.vehicles || []).map((v) => [v.name, v.count])} />
-                <BarrasPorcentaje titulo="Distribución por estado" datos={Object.entries(flota).map(([k, v]) => [etiqueta(k), Number(v) || 0])} />
+                <BarrasPorcentaje titulo="Distribución por estado" datos={Object.entries(flotaVista).map(([k, v]) => [etiqueta(k), Number(v) || 0])} />
               </div>
             </section>
           )}
@@ -261,9 +333,9 @@ export default function TableroGerencial() {
               </div>
               <div className="tablero-grilla">
                 <TablaSimple titulo="Insumos críticos del depósito (estado actual)" cabecera={['Insumo', 'Actual', 'Mínimo', 'Faltan']}
-                  filas={(insumos.criticos || []).map((c) => [c.nombre, c.actual, c.minimo, c.faltan])} vacio="No hay insumos bajo mínimo." />
+                  filas={criticosVista.map((c) => [c.nombre, c.actual, c.minimo, c.faltan])} vacio={filtros.insumos.categoria ? 'No hay insumos bajo mínimo en esa categoría.' : 'No hay insumos bajo mínimo.'} />
                 <TablaSimple titulo="Reposiciones por estado (período)" cabecera={['Estado', 'Móviles', 'Internas']}
-                  filas={estadosReposicion(reposiciones).map((e) => [etiqueta(e), reposiciones.movilesPorEstado?.[e] || 0, reposiciones.internasPorEstado?.[e] || 0])} />
+                  filas={estadosReposicionVista.map((e) => [etiqueta(e), reposiciones.movilesPorEstado?.[e] || 0, reposiciones.internasPorEstado?.[e] || 0])} />
               </div>
             </section>
           )}
@@ -277,9 +349,9 @@ export default function TableroGerencial() {
                 <KpiCard icon="⚠️" label="Averiados" value={equipos.porEstado?.AVERIADO || 0} meta="Equipos" />
               </div>
               <div className="tablero-grilla">
-                <BarrasPorcentaje titulo="Equipos por estado" datos={Object.entries(equipos.porEstado || {}).map(([k, v]) => [etiqueta(k), v])} />
+                <BarrasPorcentaje titulo="Equipos por estado" datos={equiposPorEstadoVista.map(([k, v]) => [etiqueta(k), v])} />
                 <TablaSimple titulo="Equipos fuera de servicio" cabecera={['Equipo', 'N° de serie', 'Estado']}
-                  filas={(equipos.fueraDeServicio || []).map((e) => [e.nombre, e.numeroSerie || '—', etiqueta(e.estado)])} vacio="Todos los equipos están en servicio." />
+                  filas={fueraDeServicioVista.map((e) => [e.nombre, e.numeroSerie || '—', etiqueta(e.estado)])} vacio="Todos los equipos están en servicio." />
               </div>
             </section>
           )}

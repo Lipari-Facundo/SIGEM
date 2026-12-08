@@ -17,6 +17,7 @@ import ChartCard from './ChartCard';
 import KpiSummary from './KpiSummary';
 import BarChart from './BarChart';
 import { incidenteService, movilService } from '../../services/api';
+import { filtrarIncidentes, hayFiltrosActivos, serieDesdeIncidentes } from '../../utils/tableroFiltros';
 import { diaLocalServidor, enRangoDias } from '../../utils/fechas';
 import { CHART, COLOR_ESTADO, colorDe } from '../../utils/chartColors';
 import { etiquetaEstado } from '../../utils/estados';
@@ -100,7 +101,7 @@ function SkeletonCard() {
 }
 
 /** Gráficos de incidentes del Tablero gerencial. El rango ("YYYY-MM-DD", vacío = sin límite) lo maneja el tablero. */
-export default function IncidentCharts({ startDate = '', endDate = '' }) {
+export default function IncidentCharts({ startDate = '', endDate = '', filtros = {} }) {
   const [series, setSeries] = useState(null);
   const [fleetStatus, setFleetStatus] = useState({});
   const [incidents, setIncidents] = useState([]);
@@ -138,8 +139,25 @@ export default function IncidentCharts({ startDate = '', endDate = '' }) {
     };
   }, [startDate, endDate]);
 
+  // Con filtros de la pestaña (prioridad, móvil) los gráficos se recalculan desde los incidentes cargados
+  const filtrosActivos = hayFiltrosActivos(filtros);
+  const { prioridad = '', movil = '' } = filtros;
+  const incidentesFiltrados = useMemo(
+    () => (filtrosActivos ? filtrarIncidentes(incidents, { prioridad, movil }) : incidents),
+    [filtrosActivos, incidents, prioridad, movil],
+  );
+  const seriesVista = useMemo(() => {
+    if (!series || !filtrosActivos) return series;
+    return serieDesdeIncidentes(
+      filtrarIncidentes(incidentesFiltrados, { desde: startDate, hasta: endDate }),
+      { desde: startDate, hasta: endDate },
+      series,
+    );
+  }, [series, filtrosActivos, incidentesFiltrados, startDate, endDate]);
+
   const kpis = useMemo(() => {
-    if (!series) return [];
+    if (!seriesVista) return [];
+    const series = seriesVista;
     return [
       {
         icon: '🚨',
@@ -178,22 +196,22 @@ export default function IncidentCharts({ startDate = '', endDate = '' }) {
         subtitle: 'Mayor actividad del período',
       },
     ];
-  }, [series]);
+  }, [seriesVista]);
 
   const lineData = useMemo(() => {
-    if (!series?.overTime?.length) return [];
-    return series.overTime.map((item) => ({ label: item.period, value: item.count }));
-  }, [series]);
+    if (!seriesVista?.overTime?.length) return [];
+    return seriesVista.overTime.map((item) => ({ label: item.period, value: item.count }));
+  }, [seriesVista]);
 
   const vehicles = useMemo(() => {
-    if (!series?.vehicles?.length) return [];
-    return series.vehicles.slice(0, 6).map((item) => ({ label: item.name, value: item.count }));
-  }, [series]);
+    if (!seriesVista?.vehicles?.length) return [];
+    return seriesVista.vehicles.slice(0, 6).map((item) => ({ label: item.name, value: item.count }));
+  }, [seriesVista]);
 
   const motives = useMemo(() => {
-    if (!series?.motives?.length) return [];
-    return series.motives.slice(0, 6).map((item) => ({ label: item.name, value: item.count }));
-  }, [series]);
+    if (!seriesVista?.motives?.length) return [];
+    return seriesVista.motives.slice(0, 6).map((item) => ({ label: item.name, value: item.count }));
+  }, [seriesVista]);
 
   const fleetStatusData = useMemo(() => Object.entries(fleetStatus).map(([status, value]) => ({
     clave: status,
@@ -203,7 +221,7 @@ export default function IncidentCharts({ startDate = '', endDate = '' }) {
 
   const incidentsByPriority = useMemo(() => {
     const grouped = new Map();
-    incidents.forEach((incident) => {
+    incidentesFiltrados.forEach((incident) => {
       const date = diaLocalServidor(incident.fechaAsignacion);
       if (!date || !enRangoDias(date, startDate, endDate)) return;
       if (!grouped.has(date)) grouped.set(date, { date, ALTA: 0, MEDIA: 0, BAJA: 0 });
@@ -214,7 +232,7 @@ export default function IncidentCharts({ startDate = '', endDate = '' }) {
       ...item,
       label: new Date(`${item.date}T00:00:00`).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }),
     }));
-  }, [incidents, startDate, endDate]);
+  }, [incidentesFiltrados, startDate, endDate]);
 
   return (
     <div style={S.container}>
@@ -238,15 +256,15 @@ export default function IncidentCharts({ startDate = '', endDate = '' }) {
             <div style={S.insightList}>
               <div style={S.insightItem}>
                 <span style={S.insightLabel}>Incidentes totales</span>
-                <strong style={S.insightValue}>{series?.totalIncidents ?? '-'}</strong>
+                <strong style={S.insightValue}>{seriesVista?.totalIncidents ?? '-'}</strong>
               </div>
               <div style={S.insightItem}>
                 <span style={S.insightLabel}>Motivo principal</span>
-                <strong style={S.insightValue}>{series?.mostFrequentMotive ?? '-'}</strong>
+                <strong style={S.insightValue}>{seriesVista?.mostFrequentMotive ?? '-'}</strong>
               </div>
               <div style={S.insightItem}>
                 <span style={S.insightLabel}>Día de mayor presión</span>
-                <strong style={S.insightValue}>{series?.peakIncidentDay ?? '-'}</strong>
+                <strong style={S.insightValue}>{seriesVista?.peakIncidentDay ?? '-'}</strong>
               </div>
             </div>
           </ChartCard>
