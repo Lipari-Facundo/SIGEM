@@ -159,6 +159,7 @@ public class SecurityConfig {
                     .hasAnyRole("ENF", "JEF", "ADM", "DIR")
 
                 // ── Guardias ──────────────────────────────────────────────
+                .requestMatchers(HttpMethod.GET, "/api/guardias/panel-enfermeros").hasRole("JEF")
                 .requestMatchers("/api/guardias/**").hasAnyRole("ENF", "JEF")
 
                 // ── Notificaciones ────────────────────────────────────────

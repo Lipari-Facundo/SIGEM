@@ -219,6 +219,7 @@ export const guardiaService = {
   iniciar:   (data)   => api.post('/guardias', data),
   finalizar: (id)     => api.put(`/guardias/${id}/finalizar`),
   turnos:    ()       => api.get('/guardias/turnos'),
+  panelEnfermeros: () => api.get('/guardias/panel-enfermeros'),
 };
 
 export const notificacionService = {

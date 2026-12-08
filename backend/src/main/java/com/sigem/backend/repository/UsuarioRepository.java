@@ -27,6 +27,8 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     List<Usuario> findByRolAndActivoTrueAndDisponibleTrueOrderByApellidoAscNombreAsc(Rol rol);
 
+    List<Usuario> findByRolOrderByApellidoAscNombreAsc(Rol rol);
+
     /**
      * true si el usuario figura en algún registro operativo (tablas con FK a usuarios).
      * Esos usuarios no se borran: se dan de baja para conservar el historial de los informes.

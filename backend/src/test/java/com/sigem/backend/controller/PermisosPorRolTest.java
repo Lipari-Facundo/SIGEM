@@ -122,4 +122,22 @@ class PermisosPorRolTest {
     void elDespachadorNoVeElTableroGerencial() throws Exception {
         prohibido(get("/api/tablero/resumen"));
     }
+
+    @Test
+    @WithMockUser(roles = "JEF")
+    void elCoordinadorVeElPanelDeEnfermeros() throws Exception {
+        permitido(get("/api/guardias/panel-enfermeros"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ENF")
+    void elEnfermeroNoVeElPanelDeEnfermeros() throws Exception {
+        prohibido(get("/api/guardias/panel-enfermeros"));
+    }
+
+    @Test
+    @WithMockUser(roles = "DES")
+    void elDespachadorNoVeElPanelDeEnfermeros() throws Exception {
+        prohibido(get("/api/guardias/panel-enfermeros"));
+    }
 }

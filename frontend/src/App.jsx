@@ -3,6 +3,7 @@ import { AuthProvider } from './context/AuthContext';
 import PrivateRoute from './components/PrivateRoute';
 import Login      from './pages/Login';
 import RestablecerPassword from './pages/RestablecerPassword';
+import PanelEnfermeros from './pages/PanelEnfermeros';
 import Dashboard  from './pages/Dashboard';
 import Usuarios   from './pages/Usuarios';
 import Moviles    from './pages/Moviles';
@@ -34,6 +35,7 @@ export default function App() {
           <Route path="/usuarios"   element={<PrivateRoute roles={['ADM']}><Usuarios /></PrivateRoute>} />
           <Route path="/moviles"    element={<PrivateRoute roles={['ADM']}><Moviles /></PrivateRoute>} />
           <Route path="/guardias"   element={<PrivateRoute roles={['ENF', 'JEF']}><Guardias /></PrivateRoute>} />
+          <Route path="/panel-enfermeros" element={<PrivateRoute roles={['JEF']}><PanelEnfermeros /></PrivateRoute>} />
           <Route path="/inventario" element={<PrivateRoute roles={['ENF']}><InventarioMovil /></PrivateRoute>} />
           <Route path="/control-movil" element={<PrivateRoute roles={['ENF']}><ControlMovil /></PrivateRoute>} />
           <Route path="/informes-control" element={<PrivateRoute roles={['JEF', 'ADM', 'DIR']}><InformesControl /></PrivateRoute>} />
