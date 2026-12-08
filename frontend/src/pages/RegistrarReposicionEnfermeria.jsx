@@ -10,6 +10,9 @@ import useMensajeTemporal from '../hooks/useMensajeTemporal';
 import SolicitudInternaModal, { ESTADOS_REABASTECIBLES, ESTADO_BADGE_CLASSES, PRIORIDAD_BADGE_CLASSES, etiquetaEnum } from './SolicitudInternaModal';
 import Modal from '../components/ui/Modal';
 import { etiquetaEstado } from '../utils/estados';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { ESTILOS_TABLA, encabezadoInforme, nombreArchivo, pieInforme, tituloSeccion } from '../utils/pdf';
 
 const PRIORIDADES = [
   { value: 'URGENTE', label: 'Urgente' },
@@ -244,8 +247,37 @@ export default function RegistrarReposicionEnfermeria() {
     }
   };
 
-  const descargarPdf = async (solicitudId) => {
-    if (!solicitudId) return;
+  // PDF con el formato común de SIGEM (logo y franjas). Si la solicitud no trae sus ítems,
+  // se usa el PDF que arma el servidor.
+  const descargarPdf = async (pedido) => {
+    if (!pedido?.id) return;
+    if (!Array.isArray(pedido.items)) {
+      await descargarPdfServidor(pedido.id);
+      return;
+    }
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const fecha = pedido.fechaEmision || pedido.fecha;
+    let y = encabezadoInforme(doc, `Solicitud interna #${pedido.id}`, [
+      ['Solicitante', pedido.solicitanteNombre || pedido.enfermeroNombre],
+      ['Fecha y hora', fecha ? fechaServidor(fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : ''],
+      ['Prioridad', etiquetaEnum(pedido.prioridad)],
+      ['Estado', etiquetaEstado(pedido.estado)],
+      ['Observaciones', pedido.observaciones],
+    ]);
+    y = tituloSeccion(doc, `Insumos solicitados (${pedido.items.length})`, y);
+    autoTable(doc, {
+      ...ESTILOS_TABLA,
+      startY: y,
+      head: [['Insumo', 'Categoría', 'Cantidad']],
+      body: pedido.items.map((item) => [item.insumoNombre || '—', etiquetaEnum(item.categoria), item.cantidadSolicitada ?? '—']),
+      columnStyles: { 2: { halign: 'right' } },
+      margin: { left: 14, right: 14, bottom: 20 },
+    });
+    pieInforme(doc, user ? `${user.nombre || ''} ${user.apellido || ''}`.trim() || user.username : '');
+    doc.save(nombreArchivo(`Solicitud_interna_${pedido.id}`));
+  };
+
+  const descargarPdfServidor = async (solicitudId) => {
     setDescargandoId(solicitudId);
     setDescargando(true);
     setError('');
@@ -266,6 +298,7 @@ export default function RegistrarReposicionEnfermeria() {
       setDescargandoId(null);
     }
   };
+
 
   const abrirEdicion = (request) => {
     setSolicitudEditando(request);
@@ -391,7 +424,7 @@ export default function RegistrarReposicionEnfermeria() {
                   : ' · Fecha registrada automáticamente'}
               </span>
             </div>
-            <Button type="button" disabled={descargando} onClick={() => descargarPdf(solicitud.id)}>
+            <Button type="button" disabled={descargando} onClick={() => descargarPdf(solicitud)}>
               {descargando ? 'Preparando PDF…' : 'Descargar PDF'}
             </Button>
           </div>
@@ -651,7 +684,7 @@ export default function RegistrarReposicionEnfermeria() {
                             className="internal-requisition-action"
                             type="button"
                             disabled={descargando}
-                            onClick={() => descargarPdf(request.id)}
+                            onClick={() => descargarPdf(request)}
                           >
                             {descargandoId === request.id ? 'Preparando…' : 'PDF'}
                           </Button>

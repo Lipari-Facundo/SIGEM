@@ -13,6 +13,8 @@
 import React, { useEffect, useState } from 'react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { encabezadoInforme, nombreArchivo, pieInforme } from '../utils/pdf';
+import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/Sidebar';
 import { usuarioService } from '../services/api';
 import Tabs from '../components/ui/Tabs';
@@ -84,6 +86,7 @@ const EMPTY_FORM = {
 // ─── Componente principal ─────────────────────────────────────────────────────
 
 export default function Usuarios() {
+  const { user } = useAuth();
   const confirmar = useConfirm();
   const [lista, setLista]         = useState([]);
   const [busqueda, setBusqueda]   = useState('');
@@ -298,29 +301,14 @@ export default function Usuarios() {
 
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
 
-    // ── Encabezado del documento ──
-    doc.setFillColor(15, 42, 42);
-    doc.rect(0, 0, 297, 22, 'F');
-
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(16);
-    doc.setFont('helvetica', 'bold');
-    doc.text('SIGEM — Sistema Integral de Gestión de Emergencias Médicas', 14, 10);
-
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.text(tituloPDF, 14, 17);
-
-    // Fecha de generación alineada a la derecha
-    const ahora = new Date().toLocaleString('es-AR', {
-      day: '2-digit', month: '2-digit', year: 'numeric',
-      hour: '2-digit', minute: '2-digit',
-    });
-    doc.text(`Generado: ${ahora}`, 283, 17, { align: 'right' });
+    // Encabezado común (logo + franja de colores)
+    const inicioTabla = encabezadoInforme(doc, tituloPDF, [
+      ['Total de personal', `${usuariosParaPDF.length} usuario${usuariosParaPDF.length !== 1 ? 's' : ''}`],
+    ]);
 
     // ── Tabla ──
     autoTable(doc, {
-      startY: 28,
+      startY: inicioTabla,
       head: [[
         { content: 'Apellido', styles: { halign: 'left' } },
         { content: 'Nombre',   styles: { halign: 'left' } },
@@ -354,7 +342,7 @@ export default function Usuarios() {
         0: { cellWidth: 45 },
         1: { cellWidth: 40 },
         2: { cellWidth: 30, halign: 'center' },
-        3: { cellWidth: 70 },
+        3: { cellWidth: 'auto' },
         4: { cellWidth: 35, halign: 'center' },
         5: { cellWidth: 25, halign: 'center' },
       },
@@ -390,39 +378,17 @@ export default function Usuarios() {
           }
         }
       },
-      margin: { left: 14, right: 14 },
+      margin: { left: 14, right: 14, bottom: 20 },
       tableLineColor: [200, 220, 220],
       tableLineWidth: 0.2,
     });
 
-    // ── Pie de página ──
-    const totalPaginas = doc.getNumberOfPages();
-    for (let i = 1; i <= totalPaginas; i++) {
-      doc.setPage(i);
-      doc.setFontSize(8);
-      doc.setTextColor(150);
-      doc.text(
-        `Página ${i} de ${totalPaginas} — Documento generado por SIGEM`,
-        148.5, 205, { align: 'center' }
-      );
-    }
+    // Pie común (franja de colores, emisor y páginas)
+    pieInforme(doc, user ? `${user.nombre || ''} ${user.apellido || ''}`.trim() || user.username : '');
 
-    // ── Resumen al final ──
-    const yFinal = doc.lastAutoTable.finalY + 8;
-    doc.setFontSize(9);
-    doc.setTextColor(80);
-    doc.text(
-      `Total de personal listado: ${usuariosParaPDF.length} usuario${usuariosParaPDF.length !== 1 ? 's' : ''}`,
-      14, yFinal
-    );
-
-    const fecha   = new Date().toISOString().split('T')[0];
-    const sufijo  = tabActivo === 'TODOS'
-      ? 'Todo_el_Personal'
-      : ROL_LABELS[tabActivo].replace(/\s+/g, '_');
-    const nombreArchivo = `SIGEM_${sufijo}_${fecha}.pdf`;
-    doc.save(nombreArchivo);
-    mostrarMsg(`PDF generado: ${nombreArchivo}`);
+    const archivo = nombreArchivo(tabActivo === 'TODOS' ? 'Todo_el_Personal' : ROL_LABELS[tabActivo].replace(/\s+/g, '_'));
+    doc.save(archivo);
+    mostrarMsg(`PDF generado: ${archivo}`);
   };
 
   const exportarCSV = async () => {

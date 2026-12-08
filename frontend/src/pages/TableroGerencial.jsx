@@ -10,7 +10,7 @@ import { incidenteService, movilService, tableroService } from '../services/api'
 import { useAuth } from '../context/AuthContext';
 import { diaLocalServidor, enRangoDias, formatearFechaHora, formatearSoloFecha, haceDiasIso } from '../utils/fechas';
 import { hoyIso } from '../utils/validaciones';
-import { ESTILOS_TABLA, encabezadoInforme, nombreArchivo, pieInforme, tituloSeccion } from '../utils/pdf';
+import { ESTILOS_TABLA, encabezadoInforme, graficoBarras, graficoColumnas, nombreArchivo, pieInforme, tituloSeccion } from '../utils/pdf';
 import './TableroGerencial.css';
 
 const PESTANAS = [
@@ -115,7 +115,7 @@ export default function TableroGerencial() {
 
   // ─── Exportar PDF de la pestaña actual ─────────────────────────────
   const exportarPdf = () => {
-    const titulo = PESTANAS.find((p) => p.id === pestana)?.label.replace(/^\S+\s/, '') || 'Tablero';
+    const titulo = PESTANAS.find((p) => p.id === pestana)?.label || 'Tablero';
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     let y = encabezadoInforme(doc, `Tablero gerencial — ${titulo}`, [
       ['Período', textoRango],
@@ -126,6 +126,13 @@ export default function TableroGerencial() {
       autoTable(doc, { ...ESTILOS_TABLA, startY: y, head: [cabecera], body: filas.length ? filas : [[{ content: 'Sin datos en el período', colSpan: cabecera.length }]], margin: { left: 14, right: 14, bottom: 20 } });
       y = doc.lastAutoTable.finalY + 10;
     };
+    const barras = (tituloGrafico, datos, opciones) => { y = graficoBarras(doc, y, tituloGrafico, datos, opciones); };
+    const diaCorto = (periodo) => (/^\d{4}-\d{2}-\d{2}$/.test(periodo) ? `${periodo.slice(8, 10)}/${periodo.slice(5, 7)}` : periodo);
+    const contarPor = (lista, campo) => Object.entries(lista.reduce((acc, item) => {
+      const clave = item[campo] || 'SIN_DATO';
+      acc[clave] = (acc[clave] || 0) + 1;
+      return acc;
+    }, {})).map(([clave, valor]) => ({ clave, etiqueta: etiqueta(clave), valor }));
 
     if (pestana === 'incidentes') {
       tabla(['Indicador', 'Valor'], [
@@ -135,14 +142,20 @@ export default function TableroGerencial() {
         ['Motivo más frecuente', serie?.mostFrequentMotive || '—'],
         ['Móviles con incidentes', serie?.vehiclesWithIncidents ?? 0],
       ], 'Indicadores');
-      tabla(['Motivo', 'Incidentes'], (serie?.motives || []).map((m) => [m.name, m.count]), 'Motivos de llamada');
-      tabla(['Móvil', 'Incidentes'], (serie?.vehicles || []).map((v) => [v.name, v.count]), 'Móviles con más incidentes');
+      y = graficoColumnas(doc, y, 'Incidentes por día', (serie?.overTime || []).map((d) => ({ etiqueta: diaCorto(d.period), valor: d.count })));
+      barras('Motivos de llamada', (serie?.motives || []).map((m) => ({ etiqueta: m.name, valor: m.count })));
+      barras('Móviles con más incidentes', (serie?.vehicles || []).map((v) => ({ etiqueta: v.name, valor: v.count })));
+      tabla(['Motivo', 'Incidentes'], (serie?.motives || []).map((m) => [m.name, m.count]), 'Detalle: motivos de llamada');
+      tabla(['Móvil', 'Incidentes'], (serie?.vehicles || []).map((v) => [v.name, v.count]), 'Detalle: móviles con más incidentes');
     } else if (pestana === 'detalle') {
+      barras('Incidentes por prioridad', contarPor(incidentesEnRango, 'prioridad'), { porEstado: true });
+      barras('Incidentes por estado', contarPor(incidentesEnRango, 'estado'));
       tabla(['N°', 'Fecha', 'Prioridad', 'Estado', 'Ubicación', 'Asignado a'], incidentesEnRango.map((inc) => [
         inc.numeroIncidente ?? inc.id, formatearFechaHora(inc.fechaAsignacion), inc.prioridad || '—',
         etiqueta(inc.estado), inc.ubicacion || '—', nombreCompleto(inc.asignadoA) || '—',
       ]), `Incidentes del período (${incidentesEnRango.length})`);
     } else if (pestana === 'flota') {
+      barras('Distribución de la flota por estado', Object.entries(flota).map(([clave, n]) => ({ clave, etiqueta: etiqueta(clave), valor: Number(n) || 0 })), { porEstado: true });
       tabla(['Estado', 'Móviles'], Object.entries(flota).map(([estado, n]) => [etiqueta(estado), n]), `Estado de la flota (${porcentajeOperativo}% en servicio)`);
       tabla(['Móvil', 'Incidentes'], (serie?.vehicles || []).map((v) => [v.name, v.count]), 'Móviles con más incidentes en el período');
     } else if (pestana === 'insumos') {
@@ -156,10 +169,13 @@ export default function TableroGerencial() {
         ['Solicitudes internas', rep.totalInternas ?? 0],
         ['Tiempo promedio de atención (horas)', rep.horasPromedioAtencion ?? 0],
       ], 'Indicadores');
+      barras('Insumos críticos: unidades que faltan', (ins.criticos || []).map((c) => ({ etiqueta: c.nombre, valor: c.faltan })), { vacio: 'No hay insumos bajo mínimo.' });
+      barras('Reposiciones por estado (móviles + internas)', estadosReposicion(rep).map((e) => ({ clave: e, etiqueta: etiqueta(e), valor: (rep.movilesPorEstado?.[e] || 0) + (rep.internasPorEstado?.[e] || 0) })));
       tabla(['Insumo', 'Actual', 'Mínimo', 'Faltan'], (ins.criticos || []).map((c) => [c.nombre, c.actual, c.minimo, c.faltan]), 'Insumos críticos del depósito');
       tabla(['Estado', 'Pedidos de móviles', 'Solicitudes internas'], estadosReposicion(rep).map((e) => [etiqueta(e), rep.movilesPorEstado?.[e] || 0, rep.internasPorEstado?.[e] || 0]), 'Reposiciones por estado');
     } else if (pestana === 'equipos') {
       const eq = resumen?.equipos || {};
+      barras('Equipos por estado', Object.entries(eq.porEstado || {}).map(([clave, n]) => ({ clave, etiqueta: etiqueta(clave), valor: Number(n) || 0 })));
       tabla(['Estado', 'Equipos'], Object.entries(eq.porEstado || {}).map(([estado, n]) => [etiqueta(estado), n]), `Equipos por estado (total ${eq.total ?? 0})`);
       tabla(['Equipo', 'N° de serie', 'Estado'], (eq.fueraDeServicio || []).map((e) => [e.nombre, e.numeroSerie || '—', etiqueta(e.estado)]), 'Equipos fuera de servicio');
     }
