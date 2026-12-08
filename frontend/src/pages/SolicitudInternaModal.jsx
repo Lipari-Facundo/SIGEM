@@ -29,17 +29,6 @@ export const etiquetaEnum = (valor) => {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 };
 
-/** Resumen de los ítems para la fila del historial: "3 insumos · 25 u." */
-export function resumenItems(items) {
-  const lista = Array.isArray(items) ? items : [];
-  const unidades = lista.reduce((total, item) => total + (Number(item.cantidadSolicitada) || 0), 0);
-  return {
-    cantidad: lista.length,
-    unidades,
-    primero: lista[0] ? (lista[0].insumoNombre || `Insumo #${lista[0].insumoId}`) : '',
-  };
-}
-
 const pendienteDe = (item) => Math.max(0, (item.cantidadSolicitada || 0) - (item.cantidadEntregada || 0));
 
 /**

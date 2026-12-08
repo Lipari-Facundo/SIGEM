@@ -167,6 +167,7 @@ public class SecurityConfig {
 
                 // ── Incidentes ────────────────────────────────────────────
                 .requestMatchers(HttpMethod.POST, "/api/incidentes").hasRole("DES")
+                .requestMatchers(HttpMethod.PUT, "/api/incidentes/*").hasRole("DES")
                 .requestMatchers(HttpMethod.GET, "/api/incidentes/guardias-disponibles")
                     .hasRole("DES")
                 .requestMatchers(HttpMethod.GET, "/api/incidentes/seguimiento")

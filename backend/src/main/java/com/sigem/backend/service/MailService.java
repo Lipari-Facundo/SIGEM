@@ -131,7 +131,7 @@ public class MailService {
 
     /** Logo y nombre de la app arriba de cada mail. */
     private String encabezadoHtml() {
-        String logo = HtmlUtils.htmlEscape(urlApp.replaceAll("/+$", "") + "/favicon1.svg");
+        String logo = HtmlUtils.htmlEscape(urlApp.replaceAll("/+$", "") + "/favicon.png");
         return """
                 <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
                   <img src="%s" alt="SIGEM" width="40" height="40" style="display:block">

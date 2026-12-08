@@ -50,7 +50,7 @@ export default function RestablecerPassword() {
   return (
     <div style={S.page}>
       <div style={S.card}>
-        <img src="/favicon1.svg" alt="SIGEM" style={S.logo} />
+        <img src="/favicon.png" alt="SIGEM" style={S.logo} />
         <h2 style={S.title}>Restablecer contraseña</h2>
         {!token ? (
           <div style={S.error} role="alert">El enlace no es válido. Pedí uno nuevo desde el inicio de sesión.</div>

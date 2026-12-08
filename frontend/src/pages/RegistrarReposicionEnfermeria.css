@@ -73,24 +73,23 @@
 }
 
 .internal-requisition-history-table .history-col-date {
+  width: 16%;
+}
+
+.internal-requisition-history-table .history-col-status {
+  width: 13%;
+}
+
+.internal-requisition-history-table .history-col-priority {
   width: 12%;
 }
 
-.internal-requisition-history-table .history-col-status,
-.internal-requisition-history-table .history-col-priority {
-  width: 10%;
-}
-
 .internal-requisition-history-table .history-col-requester {
-  width: 15%;
-}
-
-.internal-requisition-history-table .history-col-supplies {
-  width: 30%;
+  width: 27%;
 }
 
 .internal-requisition-history-table .history-col-actions {
-  width: 23%;
+  width: 32%;
 }
 
 .internal-requisition-history-table th,
@@ -560,9 +559,6 @@
   font-size: 0.85rem;
 }
 
-/* Historial: insumos resumidos (el detalle completo está en "Ver detalle") */
-.history-cell-items strong { display: block; font-size: 0.8rem; color: #0F2A2A; }
-.internal-requisition-history-first { display: block; color: #6B7280; font-size: 0.72rem; margin-top: 2px; }
 /* Ver detalle */
 .internal-requisition-detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; color: #47525D; font-size: 0.8rem; }
 .internal-requisition-detail-gestion { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 12px 0 0; padding: 10px 12px; background: #F7FAFA; border: 1px solid #E3EEEE; border-radius: 8px; font-size: 0.82rem; }
@@ -570,9 +566,6 @@
 .internal-requisition-detail-gestion dd { margin: 0; color: #333; }
 .internal-requisition-table tfoot td { border-top: 2px solid #CFE3E3; }
 
-/* Historial: insumos con su cantidad y acciones en grilla */
-.internal-requisition-history-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
-.internal-requisition-history-list li { display: flex; justify-content: space-between; gap: 8px; font-size: 0.76rem; color: #333; border-bottom: 1px dashed #E3EEEE; padding: 1px 0; }
-.internal-requisition-history-list li b { color: #1B4F4F; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Historial: acciones en grilla */
 .history-cell-actions .internal-requisition-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .history-cell-actions .internal-requisition-action { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-width: 0; padding: 0.4rem 0.5rem !important; font-size: 0.74rem !important; white-space: nowrap; }

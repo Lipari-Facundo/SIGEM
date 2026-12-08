@@ -140,4 +140,10 @@ class PermisosPorRolTest {
     void elDespachadorNoVeElPanelDeEnfermeros() throws Exception {
         prohibido(get("/api/guardias/panel-enfermeros"));
     }
+
+    @Test
+    @WithMockUser(roles = "ENF")
+    void soloElDespachadorEditaIncidentes() throws Exception {
+        prohibido(put("/api/incidentes/1"));
+    }
 }

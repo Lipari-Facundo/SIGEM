@@ -7,7 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import './RegistrarReposicionEnfermeria.css';
 import { fechaServidor } from '../utils/fechas';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
-import SolicitudInternaModal, { ESTADOS_REABASTECIBLES, ESTADO_BADGE_CLASSES, PRIORIDAD_BADGE_CLASSES, etiquetaEnum, resumenItems } from './SolicitudInternaModal';
+import SolicitudInternaModal, { ESTADOS_REABASTECIBLES, ESTADO_BADGE_CLASSES, PRIORIDAD_BADGE_CLASSES, etiquetaEnum } from './SolicitudInternaModal';
 
 const PRIORIDADES = [
   { value: 'URGENTE', label: 'Urgente' },
@@ -33,8 +33,6 @@ const getRequestTimestamp = (request) => {
   return parseRequestDate(request.fechaEmision || request.fecha)?.getTime() ?? null;
 };
 
-/** Insumos que se listan en la fila del historial; el resto queda en "Ver detalle". */
-const MAX_INSUMOS_FILA = 4;
 const ESTADOS_FILTRO = ['PENDIENTE', 'EN_PROCESO', 'PARCIAL', 'COMPLETADA', 'RECHAZADA', 'CANCELADA'];
 const FILTROS_VACIOS = { desde: '', hasta: '', solicitante: '', estado: '', prioridad: '' };
 
@@ -581,7 +579,6 @@ export default function RegistrarReposicionEnfermeria() {
                   <col className="history-col-status" />
                   <col className="history-col-priority" />
                   <col className="history-col-requester" />
-                  <col className="history-col-supplies" />
                   <col className="history-col-actions" />
                 </colgroup>
                 <thead>
@@ -590,7 +587,6 @@ export default function RegistrarReposicionEnfermeria() {
                     <th>Estado</th>
                     <th>Prioridad</th>
                     <th>Solicitante</th>
-                    <th>Insumos</th>
                     <th>Acciones</th>
                   </tr>
                 </thead>
@@ -625,32 +621,6 @@ export default function RegistrarReposicionEnfermeria() {
                       </td>
                       <td className="history-cell-requester">
                         {request.solicitanteNombre || request.enfermeroNombre || '—'}
-                      </td>
-                      <td className="history-cell-items">
-                        {(() => {
-                          const lista = Array.isArray(request.items) ? request.items : [];
-                          if (lista.length === 0) return 'Sin insumos';
-                          const resumen = resumenItems(lista);
-                          const visibles = lista.slice(0, MAX_INSUMOS_FILA);
-                          return (
-                            <>
-                              <strong>{resumen.cantidad} {resumen.cantidad === 1 ? 'insumo' : 'insumos'} · {resumen.unidades} u.</strong>
-                              <ul className="internal-requisition-history-list">
-                                {visibles.map((item) => (
-                                  <li key={item.id || item.insumoId}>
-                                    <span>{item.insumoNombre || `Insumo #${item.insumoId}`}</span>
-                                    <b>× {item.cantidadSolicitada ?? 0}</b>
-                                  </li>
-                                ))}
-                              </ul>
-                              {lista.length > MAX_INSUMOS_FILA && (
-                                <small className="internal-requisition-history-first">
-                                  + {lista.length - MAX_INSUMOS_FILA} más (ver detalle)
-                                </small>
-                              )}
-                            </>
-                          );
-                        })()}
                       </td>
                       <td className="history-cell-actions">
                         <div className="internal-requisition-actions">

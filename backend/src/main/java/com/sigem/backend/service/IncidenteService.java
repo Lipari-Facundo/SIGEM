@@ -1,5 +1,6 @@
 package com.sigem.backend.service;
 
+import com.sigem.backend.dto.IncidenteEdicionDTO;
 import com.sigem.backend.exception.ResourceConflictException;
 import com.sigem.backend.exception.ResourceNotFoundException;
 import com.sigem.backend.dto.IncidenteCreateDTO;
@@ -94,6 +95,29 @@ public class IncidenteService {
             guardia.getEnfermero(), incidenteGuardado);
 
         return incidenteGuardado;
+    }
+
+    // Seguimiento del despachador: todos los incidentes, sin importar quién los creó (más recientes primero)
+    public List<Incidente> listarSeguimiento() {
+        return incidenteRepository.findAllByOrderByFechaAsignacionDescIdDesc();
+    }
+
+    // Editar los datos de un incidente abierto (la asignación se cambia con reasignar)
+    @Transactional
+    public Incidente editar(Long id, IncidenteEdicionDTO dto) {
+        Incidente incidente = incidenteRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró el incidente " + id));
+        if (incidente.getEstado() == EstadoIncidente.FINALIZADO || incidente.getEstado() == EstadoIncidente.CANCELADO) {
+            throw new ResourceConflictException("Un incidente finalizado o cancelado no se puede editar");
+        }
+        incidente.setTitulo(dto.getTitulo() != null && !dto.getTitulo().isBlank() ? dto.getTitulo().trim() : "Sin título");
+        incidente.setDescripcion(dto.getDescripcion());
+        incidente.setUbicacion(dto.getUbicacion().trim());
+        incidente.setMotivo(dto.getMotivo().trim());
+        incidente.setPacienteNombre(dto.getPacienteNombre() != null ? dto.getPacienteNombre().trim() : "");
+        incidente.setPacienteDni(dto.getPacienteDni() != null ? dto.getPacienteDni().trim() : "");
+        incidente.setPrioridad(dto.getPrioridad());
+        return incidenteRepository.save(incidente);
     }
 
     public List<Incidente> listarPorUsuarioRelacionado(Long userId) {

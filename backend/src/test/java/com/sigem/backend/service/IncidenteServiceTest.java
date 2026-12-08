@@ -131,4 +131,53 @@ class IncidenteServiceTest {
 
         assertEquals(java.util.List.of(nuevo, viejoCerrado), service.listarAsignados(enfermero()));
     }
+
+    private com.sigem.backend.dto.IncidenteEdicionDTO edicion() {
+        com.sigem.backend.dto.IncidenteEdicionDTO dto = new com.sigem.backend.dto.IncidenteEdicionDTO();
+        dto.setTitulo("Caída en vía pública");
+        dto.setUbicacion("Av. Colón 1200");
+        dto.setMotivo("Traumatismo");
+        dto.setPacienteDni("30111222");
+        dto.setPrioridad(com.sigem.backend.model.PrioridadIncidente.ALTA);
+        return dto;
+    }
+
+    @Test
+    void editarActualizaLosDatosDeUnIncidenteAbiertoSinTocarSuAsignacion() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        Incidente incidente = new Incidente();
+        incidente.setEstado(EstadoIncidente.PENDIENTE);
+        incidente.setUbicacion("Vieja");
+        Usuario enfermero = enfermero();
+        incidente.setAsignadoA(enfermero);
+        when(repo.findById(50L)).thenReturn(Optional.of(incidente));
+        when(repo.save(incidente)).thenReturn(incidente);
+
+        Incidente editado = serviceCon(repo).editar(50L, edicion());
+
+        assertEquals("Av. Colón 1200", editado.getUbicacion());
+        assertEquals(com.sigem.backend.model.PrioridadIncidente.ALTA, editado.getPrioridad());
+        assertSame(enfermero, editado.getAsignadoA());
+        assertEquals(EstadoIncidente.PENDIENTE, editado.getEstado());
+    }
+
+    @Test
+    void unIncidenteFinalizadoNoSePuedeEditar() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        Incidente incidente = new Incidente();
+        incidente.setEstado(EstadoIncidente.FINALIZADO);
+        when(repo.findById(51L)).thenReturn(Optional.of(incidente));
+
+        assertThrows(com.sigem.backend.exception.ResourceConflictException.class,
+                () -> serviceCon(repo).editar(51L, edicion()));
+    }
+
+    @Test
+    void elSeguimientoIncluyeLosIncidentesDeTodosLosDespachadores() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        Incidente deOtro = new Incidente();
+        when(repo.findAllByOrderByFechaAsignacionDescIdDesc()).thenReturn(java.util.List.of(deOtro));
+
+        assertEquals(java.util.List.of(deOtro), serviceCon(repo).listarSeguimiento());
+    }
 }

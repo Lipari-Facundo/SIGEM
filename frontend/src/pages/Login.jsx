@@ -57,7 +57,7 @@ export default function Login() {
     <div style={S.page}>
       <div style={S.card}>
         <div style={S.header}>
-          <img src="/favicon1.svg" alt="" style={S.logo} />
+          <img src="/favicon.png" alt="" style={S.logo} />
           <div style={S.logoText}>
             <span style={{ color: '#1B6B6B' }}>SIGE</span>
             <span style={{ color: '#4CAF50' }}>M</span>

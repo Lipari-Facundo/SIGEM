@@ -10,7 +10,7 @@ const items = [
   { path: '/dashboard',          label: 'Panel de control',   icon: '🏠', roles: ['ADM','ENF','JEF','DES','DIR'] },
   { path: '/tablero',            label: 'Tablero gerencial',   icon: '📊', roles: ['DIR','ADM'] },
   { path: '/guardias',           label: 'Guardia',           icon: '🩺', roles: ['ENF','JEF'] },
-  { path: '/panel-enfermeros',   label: 'Panel de enfermeros', icon: '🧑‍⚕️', roles: ['JEF'] },
+  { path: '/panel-enfermeros',   label: 'Panel de enfermeros', icon: '🧑', roles: ['JEF'] },
   { path: '/inventario',          label: 'Inventario Móvil',  icon: '🎒', roles: ['ENF'] },
   { path: '/control-movil',       label: 'Control de Móvil', icon: '✅', roles: ['ENF'] },
   { path: '/informes-control',    label: 'Informes de Control', icon: '📑', roles: ['JEF','ADM','DIR'], requiresCentralShift: true },
@@ -113,7 +113,7 @@ export default function Sidebar() {
           ×
         </button>
       <div style={S.logo}>
-        <div style={S.logoIcon}>🛡</div>
+        <img src="/favicon.png" alt="" style={S.logoImg} />
         <div>
           <div style={S.logoText}>SIGEM</div>
           <div style={S.logoSub}>Desarrollo de la salud</div>
@@ -200,6 +200,7 @@ const S = {
     paddingBottom: 'var(--spacing-3)',
     borderBottom: '1px solid var(--color-border)',
   },
+  logoImg: { width: '2.3rem', height: '2.3rem', flexShrink: 0, objectFit: 'contain' },
   logoIcon: {
     width: '2.3rem',
     height: '2.3rem',

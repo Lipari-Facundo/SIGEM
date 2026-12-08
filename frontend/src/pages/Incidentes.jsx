@@ -37,6 +37,9 @@ const PRIORIDADES = [
   { value: 'BAJA',  label: '🟢 Baja' },
 ];
 
+// La edición no cambia a quién está asignado (eso se hace con "Reasignar").
+const CAMPOS_EDITABLES = ['prioridad', 'ubicacion', 'motivo', 'pacienteNombre', 'pacienteDni', 'descripcion'];
+
 const EMPTY_FORM = {
   guardiaId:      '',
   ubicacion:      '',
@@ -77,6 +80,9 @@ export default function Incidentes() {
   const [incidenteCancelar, setIncidenteCancelar] = useState(null);
   const [motivoCancelacion, setMotivoCancelacion] = useState('');
   const [filtros, setFiltros] = useState(FILTROS_VACIOS);
+  const [incidenteEditar, setIncidenteEditar] = useState(null);
+  const [formEdicion, setFormEdicion] = useState({});
+  const [erroresEdicion, setErroresEdicion] = useState({});
 
   useEffect(() => { cargarDatos(); }, [user]);
 
@@ -220,6 +226,39 @@ export default function Incidentes() {
   const abrirCancelacion = (incidente) => {
     setIncidenteCancelar(incidente);
     setMotivoCancelacion('');
+  };
+
+  const abrirEdicion = (inc) => {
+    setIncidenteEditar(inc);
+    setErroresEdicion({});
+    setFormEdicion(Object.fromEntries(CAMPOS_EDITABLES.map(c => [c, inc[c] ?? ''])));
+  };
+
+  const guardarEdicion = async () => {
+    const esquema = Object.fromEntries(CAMPOS_EDITABLES.map(c => [c, ESQUEMA_INCIDENTE[c]]));
+    const errores = validar(formEdicion, esquema);
+    setErroresEdicion(errores);
+    if (hayErrores(errores)) {
+      mostrarError(MENSAJE_REVISAR);
+      return;
+    }
+    setLoading(true);
+    try {
+      await incidenteService.editar(incidenteEditar.id, {
+        ...formEdicion,
+        ubicacion: formEdicion.ubicacion.trim(),
+        motivo: formEdicion.motivo.trim(),
+        pacienteNombre: formEdicion.pacienteNombre.trim(),
+        pacienteDni: formEdicion.pacienteDni.trim(),
+      });
+      mostrarMsg(`Incidente #${incidenteEditar.id} actualizado.`);
+      setIncidenteEditar(null);
+      await cargarDatos();
+    } catch (e) {
+      mostrarError(e.response?.data?.message || 'No se pudo editar el incidente.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const cancelarIncidente = async () => {
@@ -407,7 +446,7 @@ export default function Incidentes() {
                 </section>
               )}
               <FiltrosSeguimiento incidentes={incidentes} filtros={filtros} onChange={setFiltros} />
-              <TableSeguimiento incidentes={filtrarSeguimiento(incidentes, filtros)} onReasignar={abrirReasignacion} onCancelar={abrirCancelacion} />
+              <TableSeguimiento incidentes={filtrarSeguimiento(incidentes, filtros)} onEditar={abrirEdicion} onReasignar={abrirReasignacion} onCancelar={abrirCancelacion} />
             </section>
           </>
         )}
@@ -545,6 +584,55 @@ export default function Incidentes() {
         </div>
       )}
 
+      {incidenteEditar && (
+        <div style={S.overlay}>
+          <div style={{ ...S.modal, width: 'min(40rem, 100%)' }} role="dialog" aria-modal="true" aria-labelledby="titulo-editar-incidente">
+            <h2 id="titulo-editar-incidente" style={S.modalTitle}>Editar incidente #{incidenteEditar.id}</h2>
+            <p style={S.modalText}>La asignación no cambia: para asignarlo a otro móvil usá "Reasignar".</p>
+            <div style={S.grid2}>
+              <Field label="Prioridad *" error={erroresEdicion.prioridad}>
+                <select
+                  style={S.input}
+                  className={erroresEdicion.prioridad ? 'campo-invalido' : undefined}
+                  value={formEdicion.prioridad}
+                  onChange={e => setFormEdicion({ ...formEdicion, prioridad: e.target.value })}
+                >
+                  {PRIORIDADES.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
+                </select>
+              </Field>
+              {[
+                ['ubicacion', 'Ubicación *'],
+                ['motivo', 'Motivo *'],
+                ['pacienteNombre', 'Nombre del paciente'],
+                ['pacienteDni', 'DNI del paciente'],
+              ].map(([campo, etiqueta]) => (
+                <Field key={campo} label={etiqueta} error={erroresEdicion[campo]}>
+                  <input
+                    style={S.input}
+                    className={erroresEdicion[campo] ? 'campo-invalido' : undefined}
+                    aria-invalid={Boolean(erroresEdicion[campo])}
+                    value={formEdicion[campo]}
+                    onChange={e => setFormEdicion({ ...formEdicion, [campo]: e.target.value })}
+                  />
+                </Field>
+              ))}
+            </div>
+            <Field label="Detalles ubicación" error={erroresEdicion.descripcion}>
+              <textarea
+                style={{ ...S.input, minHeight: '80px', resize: 'vertical' }}
+                className={erroresEdicion.descripcion ? 'campo-invalido' : undefined}
+                value={formEdicion.descripcion}
+                onChange={e => setFormEdicion({ ...formEdicion, descripcion: e.target.value })}
+              />
+            </Field>
+            <div style={S.modalActions}>
+              <button style={S.btnCancel} onClick={() => setIncidenteEditar(null)}>Volver</button>
+              <button style={S.btnPrimary} disabled={loading} onClick={guardarEdicion}>Guardar cambios</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {incidenteCancelar && (
         <div style={S.overlay}>
           <div style={S.modal}>
@@ -668,11 +756,15 @@ function DataRow({ icon, label, value }) {
 
 // ─── Sub-componente: tabla de seguimiento (DES) ───────────────────────────────
 
-const FILTROS_VACIOS = { prioridad: '', asignado: '', movil: '' };
+const FILTROS_VACIOS = { estado: '', prioridad: '', asignado: '', movil: '' };
+const ESTADOS_ACTIVOS = ['PENDIENTE', 'PENDIENTE_REASIGNACION', 'EN_PROCESO'];
+const esCerrado = (inc) => inc.estado === 'FINALIZADO' || inc.estado === 'CANCELADO';
 
 function filtrarSeguimiento(incidentes, filtros) {
   return incidentes.filter(inc =>
-    (!filtros.prioridad || inc.prioridad === filtros.prioridad)
+    (!filtros.estado
+      || (filtros.estado === 'ACTIVOS' ? ESTADOS_ACTIVOS.includes(inc.estado) : inc.estado === filtros.estado))
+    && (!filtros.prioridad || inc.prioridad === filtros.prioridad)
     && (!filtros.asignado || String(inc.asignadoA?.id ?? '') === filtros.asignado)
     && (!filtros.movil || String(inc.movil?.id ?? '') === filtros.movil));
 }
@@ -697,6 +789,13 @@ function FiltrosSeguimiento({ incidentes, filtros, onChange }) {
   const cambiar = (campo) => (e) => onChange({ ...filtros, [campo]: e.target.value });
   return (
     <div style={S.filtrosBar} role="search" aria-label="Filtros de seguimiento">
+      <label style={S.filtroCampo}>Estado
+        <select style={S.filtroSelect} value={filtros.estado} onChange={cambiar('estado')}>
+          <option value="">Todos</option>
+          <option value="ACTIVOS">Activos (sin cerrar)</option>
+          {Object.entries(ESTADO_LABELS).map(([valor, etiqueta]) => <option key={valor} value={valor}>{etiqueta}</option>)}
+        </select>
+      </label>
       <label style={S.filtroCampo}>Prioridad
         <select style={S.filtroSelect} value={filtros.prioridad} onChange={cambiar('prioridad')}>
           <option value="">Todas</option>
@@ -724,7 +823,7 @@ function FiltrosSeguimiento({ incidentes, filtros, onChange }) {
   );
 }
 
-function TableSeguimiento({ incidentes, onReasignar, onCancelar }) {
+function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar }) {
   if (incidentes.length === 0) {
     return <p style={S.emptyText}>No hay incidentes que coincidan con los filtros.</p>;
   }
@@ -791,6 +890,11 @@ function TableSeguimiento({ incidentes, onReasignar, onCancelar }) {
                 </td>
                 <td className="text-center align-middle px-4 py-3" style={{ ...S.td, textAlign: 'center' }}>
                   <div className="flex flex-col items-center justify-center gap-2">
+                  {!esCerrado(inc) && (
+                    <button style={S.btnSmall} title="Editar los datos del incidente" onClick={() => onEditar(inc)}>
+                      ✏️ Editar
+                    </button>
+                  )}
                   {(inc.estado === 'PENDIENTE'
                     || inc.estado === 'PENDIENTE_REASIGNACION'
                     || inc.estado === 'EN_PROCESO') && (

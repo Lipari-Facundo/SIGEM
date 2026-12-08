@@ -2,6 +2,7 @@ package com.sigem.backend.controller;
 
 import jakarta.validation.Valid;
 import com.sigem.backend.dto.IncidenteCreateDTO;
+import com.sigem.backend.dto.IncidenteEdicionDTO;
 import com.sigem.backend.dto.IncidenteEstadoDTO;
 import com.sigem.backend.dto.IncidenteRechazoDTO;
 import com.sigem.backend.dto.IncidenteReasignarDTO;
@@ -55,7 +56,14 @@ public class IncidenteController {
         if (!(principal instanceof Usuario usuario)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        return ResponseEntity.ok(incidenteService.listarPorUsuarioRelacionado(usuario.getId()));
+        return ResponseEntity.ok(incidenteService.listarSeguimiento());
+    }
+
+    // Editar datos de un incidente abierto (DES)
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('DES')")
+    public ResponseEntity<Incidente> editar(@PathVariable Long id, @Valid @RequestBody IncidenteEdicionDTO dto) {
+        return ResponseEntity.ok(incidenteService.editar(id, dto));
     }
 
     // Crear incidente (DES)

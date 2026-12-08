@@ -22,6 +22,8 @@ public interface IncidenteRepository extends JpaRepository<Incidente, Long> {
 
     List<Incidente> findByAsignadoAIdAndEstadoIn(Long enfermeroId, List<EstadoIncidente> estados);
 
+    List<Incidente> findAllByOrderByFechaAsignacionDescIdDesc();
+
     Optional<Incidente> findFirstByAsignadoAIdAndEstadoInOrderByFechaAsignacionDesc(
             Long enfermeroId, List<EstadoIncidente> estados);
 

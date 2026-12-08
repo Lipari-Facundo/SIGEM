@@ -231,6 +231,7 @@ export const notificacionService = {
 export const incidenteService = {
   listarAsignados:   ()       => api.get('/incidentes/asignados'),
   listarSeguimiento: ()       => api.get('/incidentes/seguimiento'),
+  editar:            (id, data) => api.put(`/incidentes/${id}`, data),
   listarGuardias:    ()       => api.get('/incidentes/guardias-disponibles'),
   listarTodos:       ()       => api.get('/incidentes'),
   metricasUGL:       ()       => api.get('/incidentes/metricas-ugl'),

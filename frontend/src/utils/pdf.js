@@ -14,6 +14,24 @@ export const ESTILOS_TABLA = {
  * Dibuja la banda superior con el título y devuelve la posición Y donde empieza el contenido.
  * `datos`: pares [etiqueta, valor] que se listan debajo (móvil, período, usuario, etc.).
  */
+// Logo de SIGEM (public/favicon.png, el mismo de la pestaña) como dataURL para jsPDF.
+// Se precarga al importar el módulo; si todavía no cargó o falla, el encabezado sale sin logo.
+let logoPng = null;
+function precargarLogo() {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+  fetch('/favicon.png')
+    .then((respuesta) => (respuesta.ok ? respuesta.blob() : Promise.reject(new Error('sin logo'))))
+    .then((blob) => new Promise((resolver, rechazar) => {
+      const lector = new FileReader();
+      lector.onload = () => resolver(lector.result);
+      lector.onerror = rechazar;
+      lector.readAsDataURL(blob);
+    }))
+    .then((dataUrl) => { logoPng = dataUrl; })
+    .catch(() => { logoPng = null; });
+}
+precargarLogo();
+
 export function encabezadoInforme(doc, titulo, datos = []) {
   const ancho = doc.internal.pageSize.getWidth();
   doc.setFillColor(...VERDE_OSCURO);
@@ -21,10 +39,21 @@ export function encabezadoInforme(doc, titulo, datos = []) {
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
-  doc.text(`SIGEM — ${titulo}`, 14, 10);
+  let xTexto = 14;
+  if (logoPng) {
+    try {
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(9, 3, 16, 16, 2, 2, 'F');
+      doc.addImage(logoPng, 'PNG', 10, 4, 14, 14);
+      xTexto = 29;
+    } catch {
+      xTexto = 14;
+    }
+  }
+  doc.text(`SIGEM — ${titulo}`, xTexto, 10);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.text(`Generado: ${new Date().toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}`, 14, 17);
+  doc.text(`Generado: ${new Date().toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}`, xTexto, 17);
 
   let y = 29;
   doc.setTextColor(40, 40, 40);

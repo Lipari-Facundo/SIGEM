@@ -58,7 +58,7 @@ export default function CambiarPassword() {
   return (
     <div style={S.page}>
       <div style={S.card}>
-        <img src="/favicon1.svg" alt="SIGEM" style={{ width: '52px', height: '52px', display: 'block', margin: '0 auto 10px' }} />
+        <img src="/favicon.png" alt="SIGEM" style={{ width: '52px', height: '52px', display: 'block', margin: '0 auto 10px' }} />
         <h2 style={S.title}>Elegí tu contraseña</h2>
         <p style={S.texto}>
           Hola {user.nombre || user.username}: entraste con una contraseña temporal. Para continuar, elegí una propia
