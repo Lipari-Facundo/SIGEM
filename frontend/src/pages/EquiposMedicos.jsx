@@ -346,7 +346,7 @@ export default function EquiposMedicos() {
               </label>
             </div>
             <div className="medical-table-wrap">
-              <table className="medical-table">
+              <table className="medical-table tabla-apilable">
                 <thead><tr>
                   <th>Tipo / equipo</th><th>Número de serie</th><th>Estado</th><th>Ubicación</th><th>Preventivo</th><th>Próximo vencimiento</th><th>Acciones</th>
                 </tr></thead>
@@ -405,7 +405,7 @@ export default function EquiposMedicos() {
           <section className="medical-panel">
             <div className="medical-panel-heading"><div><h2>Historial inmutable</h2><p>Movimientos y mantenimientos ordenados cronológicamente</p></div></div>
             <div className="medical-table-wrap">
-              <table className="medical-table">
+              <table className="medical-table tabla-apilable">
                 <thead><tr><th>Fecha</th><th>Evento</th><th>Equipo</th><th>Móvil</th><th>Actor / responsable</th><th>Motivo</th><th>Estado / ubicación</th></tr></thead>
                 <tbody>
                   {historial.map((item) => (

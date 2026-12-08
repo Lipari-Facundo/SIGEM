@@ -192,7 +192,7 @@ export default function Usuarios() {
         avisarEnvioCredenciales(res.data, 'Usuario creado');
       } else {
         await usuarioService.modificar(editId, payload);
-        mostrarMsg('✅ Usuario modificado correctamente');
+        mostrarMsg('Usuario modificado correctamente');
       }
       setModal(null);
       cargar();
@@ -208,10 +208,10 @@ export default function Usuarios() {
   const avisarEnvioCredenciales = (data, accion) => {
     const detalle = data?.mensaje || '';
     if (data?.envioMail === 'ENVIADO') {
-      mostrarMsg(`✅ ${accion}. ${detalle}`);
+      mostrarMsg(`${accion}. ${detalle}`);
     } else {
       // Si el mail no salió, el aviso queda visible hasta cerrarlo o hacer otra acción.
-      setError(`⚠️ ${accion}, pero ${detalle.charAt(0).toLowerCase()}${detalle.slice(1)}`);
+      setError(`${accion}, pero ${detalle.charAt(0).toLowerCase()}${detalle.slice(1)}`);
     }
   };
 
@@ -230,7 +230,7 @@ export default function Usuarios() {
   const toggleEstado = async (u) => {
     try {
       await usuarioService.cambiarEstado(u.id, !u.activo);
-      mostrarMsg(`✅ Usuario ${!u.activo ? 'activado' : 'desactivado'}`);
+      mostrarMsg(`Usuario ${!u.activo ? 'activado' : 'desactivado'}`);
       cargar();
     } catch {
       mostrarError('No se pudo cambiar el estado del usuario');
@@ -244,8 +244,8 @@ export default function Usuarios() {
       const { data } = await usuarioService.eliminar(id);
       // Sin historial se borra; con historial se da de baja (queda inactivo) para conservar los registros.
       mostrarMsg(data?.resultado === 'DESACTIVADO'
-        ? `✅ ${data.message}`
-        : '✅ Usuario eliminado');
+        ? `${data.message}`
+        : 'Usuario eliminado');
       setConfirmId(null);
       cargar();
     } catch (e) {
@@ -422,7 +422,7 @@ export default function Usuarios() {
       : ROL_LABELS[tabActivo].replace(/\s+/g, '_');
     const nombreArchivo = `SIGEM_${sufijo}_${fecha}.pdf`;
     doc.save(nombreArchivo);
-    mostrarMsg(`✅ PDF generado: ${nombreArchivo}`);
+    mostrarMsg(`PDF generado: ${nombreArchivo}`);
   };
 
   const exportarCSV = async () => {
@@ -453,7 +453,7 @@ export default function Usuarios() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-      mostrarMsg(`✅ CSV generado: ${link.download}`);
+      mostrarMsg(`CSV generado: ${link.download}`);
     } catch {
       mostrarError('No se pudo generar el archivo CSV.');
     }
@@ -503,7 +503,7 @@ export default function Usuarios() {
                     ...(formatoExportacion === tipo ? S.exportOptionActive : {}),
                   }}
                 >
-                  {tipo === 'PDF' ? '📄 PDF' : '📊 CSV'}
+                  {tipo === 'PDF' ? 'PDF' : 'CSV'}
                 </button>
               ))}
             </div>
@@ -540,7 +540,7 @@ export default function Usuarios() {
         <div style={S.searchRow}>
           <input
             style={S.searchInput}
-            placeholder="🔍 Buscar por usuario, nombre, apellido o DNI..."
+            placeholder="Buscar por usuario, nombre, apellido o DNI..."
             value={busqueda}
             onChange={e => setBusqueda(e.target.value)}
           />
@@ -674,7 +674,7 @@ export default function Usuarios() {
       {modal && (
         <Modal open sinMarco onClose={() => setModal(null)} panelStyle={S.modal} etiqueta="Formulario de usuario">
             <h3 style={S.modalTitle}>
-              {modal === 'crear' ? '👤 Nuevo Usuario' : '✏️ Editar Usuario'}
+              {modal === 'crear' ? 'Nuevo Usuario' : 'Editar Usuario'}
             </h3>
 
             {error && <div style={{ ...S.errorBar, marginBottom: '16px' }}>{error}</div>}
@@ -726,7 +726,7 @@ export default function Usuarios() {
               </Field>
               {modal === 'crear' ? (
                 <p style={S.notaCredenciales}>
-                  🔑 El sistema genera una contraseña temporal y la envía al correo del usuario.
+                  El sistema genera una contraseña temporal y la envía al correo del usuario.
                   En el primer ingreso se le pide elegir una propia.
                 </p>
               ) : (

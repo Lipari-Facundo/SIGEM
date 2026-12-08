@@ -67,7 +67,7 @@ export default function Guardias() {
     setLoading(true);
     try {
       await guardiaService.iniciar(esCoordinador ? { turno } : { movilId: Number(movilId), turno });
-      mostrarMsg('✅ Guardia iniciada correctamente');
+      mostrarMsg('Guardia iniciada correctamente');
       window.dispatchEvent(new Event('sigem:guardia-actualizada'));
       setMovilId('');
       await cargarDatos();
@@ -82,7 +82,7 @@ export default function Guardias() {
     setLoading(true);
     try {
       await guardiaService.finalizar(id);
-      mostrarMsg('✅ Guardia finalizada correctamente');
+      mostrarMsg('Guardia finalizada correctamente');
       window.dispatchEvent(new Event('sigem:guardia-actualizada'));
       await cargarDatos();
     } catch (e) {
@@ -109,7 +109,7 @@ export default function Guardias() {
 
         {Math.abs(desfasaje) > DESFASAJE_MAXIMO_MIN && (
           <div style={S.warnBar} role="alert">
-            ⚠️ El reloj de esta computadora está {Math.abs(desfasaje)} minutos {desfasaje > 0 ? 'adelantado' : 'atrasado'} respecto
+            El reloj de esta computadora está {Math.abs(desfasaje)} minutos {desfasaje > 0 ? 'adelantado' : 'atrasado'} respecto
             del servidor. Los horarios de guardia se toman con la hora del servidor (Argentina); revisá la hora del equipo.
           </div>
         )}
@@ -196,7 +196,7 @@ export default function Guardias() {
             disabled={iniciarDeshabilitado}
             title={guardiaActiva ? 'Ya tenés una guardia activa' : undefined}
           >
-            {loading ? 'Procesando...' : '🩺 Iniciar guardia'}
+            {loading ? 'Procesando...' : 'Iniciar guardia'}
           </button>
         </section>
 

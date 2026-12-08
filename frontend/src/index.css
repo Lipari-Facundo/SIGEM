@@ -179,3 +179,18 @@ th.celda-num {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* Textos largos sin espacios (correos, nombres compuestos): se cortan antes que desbordar.
+   En títulos y párrafos se permite cortar en cualquier punto; en tablas solo si no hay otra,
+   para no partir palabras normales en columnas angostas. */
+body { overflow-wrap: break-word; }
+h1, h2, h3, h4, p, dd, dt, li, label, legend, figcaption, strong, span, a { overflow-wrap: anywhere; }
+/* En tablas, botones y badges no: ahí "anywhere" achica el ancho mínimo y aplasta el texto */
+td, th, td *, th *, button, button *, .ui-btn, .ui-btn *, .ui-badge, select { overflow-wrap: break-word; }
+
+/* Celular: sin destello gris al tocar (ya hay foco y estado presionado propios) y sin zoom
+   automático de iOS al enfocar campos con letra menor a 16 px */
+a, button, [role="button"], [role="tab"], [role="switch"], summary { -webkit-tap-highlight-color: transparent; }
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: max(16px, 1em) !important; }
+}

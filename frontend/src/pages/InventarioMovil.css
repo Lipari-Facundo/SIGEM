@@ -237,3 +237,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* En celular el ícono decorativo del encabezado le quita lugar a los botones */
+@media (max-width: 640px) {
+  .inventario-encabezado__icono { display: none !important; }
+}

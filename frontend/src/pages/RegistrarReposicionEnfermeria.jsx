@@ -466,7 +466,7 @@ export default function RegistrarReposicionEnfermeria() {
               <div className="internal-requisition-empty">Todavía no agregaste insumos.</div>
             ) : (
               <div className="internal-requisition-table-wrap">
-                <table className="internal-requisition-table">
+                <table className="internal-requisition-table tabla-apilable">
                   <thead>
                     <tr><th>Insumo</th><th>Unidad</th><th>Stock actual</th><th>Cantidad</th><th>Acción</th></tr>
                   </thead>
@@ -575,7 +575,7 @@ export default function RegistrarReposicionEnfermeria() {
               : 'Ninguna solicitud coincide con los filtros.'}</div>
           ) : (
             <div className="internal-requisition-table-wrap internal-requisition-history-wrap">
-              <table className="internal-requisition-table internal-requisition-history-table">
+              <table className="internal-requisition-table internal-requisition-history-table tabla-apilable">
                 <colgroup>
                   <col className="history-col-date" />
                   <col className="history-col-status" />
@@ -739,7 +739,7 @@ export default function RegistrarReposicionEnfermeria() {
                 </label>
 
                 <div className="internal-requisition-table-wrap internal-requisition-edit-items">
-                  <table className="internal-requisition-table">
+                  <table className="internal-requisition-table tabla-apilable">
                     <thead><tr><th>Insumo</th><th>Cantidad</th></tr></thead>
                     <tbody>
                       {itemsEdicion.map((item) => (
@@ -807,7 +807,7 @@ export default function RegistrarReposicionEnfermeria() {
                 <div className="internal-requisition-empty">No hay solicitudes archivadas.</div>
               ) : (
                 <div className="internal-requisition-table-wrap internal-requisition-archived-table-wrap">
-                  <table className="internal-requisition-table internal-requisition-archived-table">
+                  <table className="internal-requisition-table internal-requisition-archived-table tabla-apilable">
                     <thead>
                       <tr>
                         <th>Fecha</th>

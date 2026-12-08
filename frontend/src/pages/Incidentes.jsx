@@ -44,9 +44,9 @@ const PRIORIDAD_COLORS = {
 };
 
 const PRIORIDADES = [
-  { value: 'ALTA',  label: '🔴 Alta' },
-  { value: 'MEDIA', label: '🟡 Media' },
-  { value: 'BAJA',  label: '🟢 Baja' },
+  { value: 'ALTA',  label: 'Alta' },
+  { value: 'MEDIA', label: 'Media' },
+  { value: 'BAJA',  label: 'Baja' },
 ];
 
 // La edición no cambia a quién está asignado (eso se hace con "Reasignar").
@@ -149,7 +149,7 @@ export default function Incidentes() {
         ...form,
         guardiaId: Number(form.guardiaId),
       });
-      mostrarMsg('✅ Incidente creado y asignado correctamente');
+      mostrarMsg('Incidente creado y asignado correctamente');
       setForm(EMPTY_FORM);
       setErroresCampo({});
       await cargarDatos();
@@ -166,7 +166,7 @@ export default function Incidentes() {
     setLoading(true);
     try {
       await incidenteService.cambiarEstado(id, estado);
-      mostrarMsg(`✅ Incidente ${ESTADO_LABELS[estado].toLowerCase()}`);
+      mostrarMsg(`Incidente ${ESTADO_LABELS[estado].toLowerCase()}`);
       await cargarDatos();
     } catch (e) {
       mostrarError(e.response?.data?.message || 'Error al actualizar el incidente');
@@ -432,7 +432,7 @@ export default function Incidentes() {
 
               <div style={{ marginTop: '20px' }}>
                 <button style={S.btnPrimary} onClick={crearIncidente} disabled={loading}>
-                  {loading ? 'Guardando...' : '🚨 Crear incidente'}
+                  {loading ? 'Guardando...' : 'Crear incidente'}
                 </button>
               </div>
             </section>
@@ -442,12 +442,12 @@ export default function Incidentes() {
               <h2 style={S.sectionTitle}>Seguimiento de incidentes</h2>
               {pendientesReasignacion.length > 0 && (
                 <section style={S.urgentSection}>
-                  <h3 style={S.urgentTitle}>🚨 Incidentes pendientes de reasignación</h3>
+                  <h3 style={S.urgentTitle}>Incidentes pendientes de reasignación</h3>
                   {pendientesReasignacion.map(incidente => (
                     <div key={incidente.id} style={S.urgentItem}>
                       <div>
                         <strong>Incidente #{incidente.id}: {incidente.motivo}</strong>
-                        <div>📍 {incidente.ubicacion}</div>
+                        <div>{incidente.ubicacion}</div>
                         <div><b>Motivo del rechazo:</b> {incidente.motivoUltimoRechazo || 'No informado'}</div>
                       </div>
                       <button style={S.btnUrgent} onClick={() => abrirReasignacion(incidente)}>
@@ -506,7 +506,7 @@ export default function Incidentes() {
                 <p style={S.emptyText}>No hay atenciones registradas hoy.</p>
               ) : (
                 <div style={{ overflowX: 'auto' }}>
-                  <table style={S.table}>
+                  <table className="tabla-apilable" style={S.table}>
                     <thead>
                       <tr>
                         {['#','Ubicación','Motivo','Paciente','Prioridad','Estado','Hora'].map(h => (
@@ -677,12 +677,12 @@ function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading
           <span style={{ ...SC.badge, ...ec }}>{ESTADO_LABELS[inc.estado]}</span>
           {inc.estado === 'EN_PROCESO' && !inc.fechaLlegadaLugar && (
             <span style={{ ...SC.badge, background: 'var(--color-info-soft)', color: 'var(--color-info)' }}>
-              🚗 En camino
+              En camino
             </span>
           )}
           {inc.estado === 'EN_PROCESO' && inc.fechaLlegadaLugar && (
             <span style={{ ...SC.badge, background: 'var(--color-success-soft)', color: 'var(--color-success)' }}>
-              📍 En el lugar
+              En el lugar
             </span>
           )}
         </div>
@@ -712,7 +712,7 @@ function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading
               disabled={loading}
               onClick={() => onLlegada(inc.id)}
             >
-              📍 Marcar llegada al lugar
+              Marcar llegada al lugar
             </button>
           )}
           {acciones.includes('EN_PROCESO') && (
@@ -721,7 +721,7 @@ function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading
               disabled={loading}
               onClick={() => onAccion(inc.id, 'EN_PROCESO')}
             >
-              ✅ Aceptar
+              Aceptar
             </button>
           )}
           {acciones.includes('RECHAZAR') && (
@@ -730,7 +730,7 @@ function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading
               disabled={loading}
               onClick={() => onRechazar(inc)}
             >
-              ❌ Rechazar
+              Rechazar
             </button>
           )}
           {acciones.includes('FINALIZADO') && (
@@ -739,7 +739,7 @@ function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading
               disabled={loading}
               onClick={() => onAccion(inc.id, 'FINALIZADO')}
             >
-              🏁 Finalizar
+              Finalizar
             </button>
           )}
         </div>
@@ -833,7 +833,7 @@ function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar }) {
   }
   return (
     <div style={{ overflowX: 'auto' }}>
-      <table style={S.table}>
+      <table className="tabla-apilable" style={S.table}>
         <thead>
           <tr>
             {['#','Ubicación','Motivo','Asignado a','Móvil','Prioridad','Estado','Paciente','Asignación','Acción'].map(h => (
@@ -884,7 +884,7 @@ function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar }) {
                         : { background: 'var(--color-info-soft)', color: 'var(--color-info)' }),
                       marginTop: '5px',
                     }}>
-                      {inc.fechaLlegadaLugar ? '📍 En el lugar' : '🚗 En camino'}
+                      {inc.fechaLlegadaLugar ? 'En el lugar' : 'En camino'}
                     </span>
                   )}
                 </td>
@@ -973,7 +973,7 @@ const S = {
   cardGrid:   { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', gap: '16px' },
   urgentSection: { background: 'var(--color-danger-soft)', border: '2px solid var(--color-danger)', borderRadius: '12px', padding: '14px', marginBottom: '18px' },
   urgentTitle: { color: 'var(--color-danger)', margin: '0 0 12px', fontSize: '16px' },
-  urgentItem: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '14px', padding: '12px', background: 'var(--color-surface)', borderRadius: '8px', marginTop: '8px', color: '#4a1c1c' },
+  urgentItem: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '14px', padding: '12px', background: 'var(--color-surface)', borderRadius: '8px', marginTop: '8px', color: '#4a1c1c' },
   btnUrgent: { background: 'var(--color-danger)', color: 'var(--color-surface)', border: 'none', borderRadius: '8px', padding: '9px 14px', cursor: 'pointer', fontWeight: '700', whiteSpace: 'nowrap' },
   btnSmall: { background: 'var(--color-primary)', color: 'var(--color-surface)', border: 'none', borderRadius: '7px', padding: '8px 16px', cursor: 'pointer', fontSize: '12px', fontWeight: '700' },
   btnSmallDanger: { background: 'var(--color-danger)', color: 'var(--color-surface)' },

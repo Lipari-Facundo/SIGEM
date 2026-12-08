@@ -268,3 +268,68 @@ textarea.ui-input { min-height: 5.5rem; resize: vertical; }
   animation: ui-modal-entrar var(--duration-ui) var(--ease-out);
 }
 .ui-modal-panel:focus { outline: none; }
+
+/* ---------- Tablas apilables (utils/tablasApilables.js) ---------- */
+@media (max-width: 640px) {
+  table.tabla-apilable,
+  table.tabla-apilable > tbody,
+  table.tabla-apilable > tbody > tr,
+  table.tabla-apilable > tbody > tr > td {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  table.tabla-apilable > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  table.tabla-apilable > tbody > tr {
+    margin-bottom: var(--spacing-3);
+    padding: var(--spacing-2) var(--spacing-3);
+    border: 1px solid var(--color-border) !important;
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  table.tabla-apilable > tbody > tr > td {
+    display: grid !important;
+    grid-template-columns: minmax(6.5rem, 38%) minmax(0, 1fr);
+    align-items: center;
+    gap: 0.15rem var(--spacing-2);
+    padding: 0.45rem 0 !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--color-surface-muted) !important;
+    text-align: left !important;
+    white-space: normal !important;
+  }
+
+  table.tabla-apilable > tbody > tr > td:last-child { border-bottom: 0 !important; }
+  /* La etiqueta ocupa la primera columna; todo el contenido de la celda va en la segunda
+     y no se estira (badges, botones, líneas secundarias) */
+  table.tabla-apilable > tbody > tr > td::before { grid-column: 1; grid-row: 1 / span 4; align-self: start; }
+  table.tabla-apilable > tbody > tr > td > * { grid-column: 2; justify-self: start; }
+  table.tabla-apilable > tbody > tr > td[data-label=""] > *,
+  table.tabla-apilable > tbody > tr > td:not([data-label]) > * { grid-column: 1; }
+
+  table.tabla-apilable > tbody > tr > td::before {
+    content: attr(data-label);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-xs);
+    font-weight: 700;
+  }
+
+  /* Sin título de columna (celdas que ocupan toda la fila, acciones sin encabezado) */
+  table.tabla-apilable > tbody > tr > td[data-label=""],
+  table.tabla-apilable > tbody > tr > td:not([data-label]) { grid-template-columns: minmax(0, 1fr); }
+  table.tabla-apilable > tbody > tr > td[data-label=""]::before,
+  table.tabla-apilable > tbody > tr > td:not([data-label])::before { content: none; }
+
+  /* Las acciones de la fila se alinean a la izquierda y pueden bajar de renglón */
+  table.tabla-apilable > tbody > tr > td > div { justify-content: flex-start !important; flex-wrap: wrap; }
+}

@@ -14,11 +14,11 @@ import { ESTILOS_TABLA, encabezadoInforme, nombreArchivo, pieInforme, tituloSecc
 import './TableroGerencial.css';
 
 const PESTANAS = [
-  { id: 'incidentes', label: '📊 Incidentes' },
-  { id: 'detalle', label: '📋 Detalle de incidentes' },
-  { id: 'flota', label: '🚑 Flota' },
-  { id: 'insumos', label: '📦 Insumos y reposiciones' },
-  { id: 'equipos', label: '🩺 Equipos médicos' },
+  { id: 'incidentes', label: 'Incidentes' },
+  { id: 'detalle', label: 'Detalle de incidentes' },
+  { id: 'flota', label: 'Flota' },
+  { id: 'insumos', label: 'Insumos y reposiciones' },
+  { id: 'equipos', label: 'Equipos médicos' },
 ];
 
 const ETIQUETA = {
@@ -204,7 +204,7 @@ export default function TableroGerencial() {
                 <button key={p.dias} type="button" className="tablero-btn" onClick={() => aplicarPreset(p.dias)}>{p.label}</button>
               ))}
               <button type="button" className="tablero-btn tablero-btn--limpiar" onClick={limpiarFiltro} disabled={!desde && !hasta}>
-                ✕ Limpiar filtro
+                Limpiar filtro
               </button>
             </div>
             {rangoInvalido && <small className="campo-error" role="alert">La fecha "desde" no puede ser posterior a "hasta".</small>}

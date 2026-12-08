@@ -41,6 +41,8 @@ export default function SolicitudesReposicion() {
   const [solicitudes, setSolicitudes] = useState([]);
   const [stockCentral, setStockCentral] = useState([]);
   const [cantidadesEntrega, setCantidadesEntrega] = useState({});
+  // Ítems cuya cantidad escrita superaba el máximo y se ajustó (para explicarlo al lado del campo)
+  const [cantidadesAjustadas, setCantidadesAjustadas] = useState({});
   const [observacionesEntrega, setObservacionesEntrega] = useState('');
   const [solicitudSeleccionada, setSolicitudSeleccionada] = useState(null);
   const [filtroFecha, setFiltroFecha] = useState('');
@@ -51,6 +53,8 @@ export default function SolicitudesReposicion() {
   const [archivandoId, setArchivandoId] = useState(null);
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useMensajeTemporal();
+  // Archivar es reversible: en lugar de pedir confirmación se ofrece "Deshacer" unos segundos
+  const [archivada, setArchivada] = useMensajeTemporal(8000);
   const [motivoRechazo, setMotivoRechazo] = useState('');
   const [editando, setEditando] = useState(false);
   const [cargandoCatalogo, setCargandoCatalogo] = useState(false);
@@ -134,6 +138,7 @@ export default function SolicitudesReposicion() {
     const iniciales = {};
     (solicitud.items || []).forEach(item => { iniciales[item.id] = 0; });
     setCantidadesEntrega(iniciales);
+    setCantidadesAjustadas({});
     navigate(`/solicitudes-reposicion/${solicitud.id}${enfocarEntrega ? '?accion=reponer' : ''}`);
   }
 
@@ -145,9 +150,6 @@ export default function SolicitudesReposicion() {
   }
 
   async function archivarSolicitud(solicitud) {
-    const confirmado = await confirmar({ titulo: 'Archivar solicitud', mensaje: `¿Archivar la solicitud #${solicitud.id}? Se moverá a "Archivados" y podés desarchivarla cuando quieras.`, textoConfirmar: 'Archivar' });
-    if (!confirmado) return;
-
     setArchivandoId(solicitud.id);
     setError('');
     setMensaje('');
@@ -155,7 +157,7 @@ export default function SolicitudesReposicion() {
       if (esEnfermero) await inventarioService.archivarMiReposicion(solicitud.id);
       else await inventarioService.archivarReposicion(solicitud.id);
       setSolicitudes(actuales => actuales.filter(item => item.id !== solicitud.id));
-      setMensaje(`La solicitud #${solicitud.id} se movió a Archivados.`);
+      setArchivada(solicitud);
     } catch (exception) {
       setError(exception.response?.data?.message || 'No se pudo archivar la solicitud.');
     } finally {
@@ -164,13 +166,16 @@ export default function SolicitudesReposicion() {
   }
 
   async function desarchivarSolicitud(solicitud) {
+    setArchivada('');
     setArchivandoId(solicitud.id);
     setError('');
     setMensaje('');
     try {
       if (esEnfermero) await inventarioService.desarchivarMiReposicion(solicitud.id);
       else await inventarioService.desarchivarReposicion(solicitud.id);
-      setSolicitudes(actuales => actuales.filter(item => item.id !== solicitud.id));
+      // Desde "Archivados" se quita de la vista; al deshacer desde el historial vuelve a la lista
+      if (verArchivados) setSolicitudes(actuales => actuales.filter(item => item.id !== solicitud.id));
+      else await cargarSolicitudes();
       setMensaje(`La solicitud #${solicitud.id} volvió al historial.`);
     } catch (exception) {
       setError(exception.response?.data?.message || 'No se pudo desarchivar la solicitud.');
@@ -348,7 +353,7 @@ export default function SolicitudesReposicion() {
             {puedeArchivar ? (
               <button type="button" className="reposiciones-archived-toggle" onClick={alternarVistaArchivados}
                 aria-pressed={verArchivados}>
-                {verArchivados ? '← Volver al historial' : '🗄️ Archivados'}
+                {verArchivados ? '← Volver al historial' : 'Archivados'}
               </button>
             ) : (
               <div className="reposiciones-header-icon" aria-hidden="true">📋</div>
@@ -356,6 +361,13 @@ export default function SolicitudesReposicion() {
           </header>
 
           {mensaje && <div className="reposiciones-feedback success" role="status">{mensaje}</div>}
+          {archivada && (
+            <div className="reposiciones-feedback success reposiciones-feedback--accion" role="status">
+              <span>La solicitud #{archivada.id} se movió a Archivados.</span>
+              <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm"
+                disabled={archivandoId === archivada.id} onClick={() => desarchivarSolicitud(archivada)}>Deshacer</button>
+            </div>
+          )}
           {error && <div className="reposiciones-feedback error" role="alert">{error}</div>}
 
           <section className="reposiciones-history" aria-label="Historial de reposición">
@@ -410,7 +422,7 @@ export default function SolicitudesReposicion() {
                 />
               ) : (
                 <div className="reposiciones-table-scroll">
-                  <table className="reposiciones-table">
+                  <table className="reposiciones-table tabla-apilable">
                     <thead>
                       <tr>
                         <th>Fecha</th>
@@ -606,7 +618,7 @@ export default function SolicitudesReposicion() {
                   <h2>Insumos solicitados</h2>
                 </div>
                 <div className="reposiciones-table-scroll">
-                  <table className="reposiciones-table detail-table reposiciones-items-table">
+                  <table className="reposiciones-table detail-table reposiciones-items-table tabla-apilable">
                     <thead><tr>
                       <th>Insumo</th><th>Solicitada</th><th>Entregada</th>
                       <th>Cantidad a entregar</th><th>Pendiente luego de entrega</th>
@@ -644,6 +656,7 @@ export default function SolicitudesReposicion() {
                                     aria-label={`Cantidad a entregar de ${item.insumoNombre}`}
                                     onChange={event => {
                                       const ingresada = event.target.value === '' ? 0 : Number(event.target.value);
+                                      setCantidadesAjustadas(actual => ({ ...actual, [item.id]: ingresada > maximo }));
                                       setCantidadesEntrega(actual => ({
                                         ...actual,
                                         [item.id]: Number.isFinite(ingresada)
@@ -653,6 +666,12 @@ export default function SolicitudesReposicion() {
                                     }}
                                   />
                                   <small>{stock ? `Disponible: ${disponible}` : 'Sin stock central'}</small>
+                                  {cantidadesAjustadas[item.id] && (
+                                    <small className="reposiciones-quantity-aviso" role="status">
+                                      Se ajustó a {maximo}: {maximo === disponible && disponible < pendiente
+                                        ? 'es todo el stock disponible' : 'es lo que falta entregar'}.
+                                    </small>
+                                  )}
                                 </label>
                               ) : '—'}
                             </td>
@@ -728,7 +747,7 @@ export default function SolicitudesReposicion() {
                     ? <p className="section-help">No se solicitaron cambios de equipos.</p>
                     : (
                       <div className="reposiciones-table-scroll">
-                        <table className="reposiciones-table detail-table">
+                        <table className="reposiciones-table detail-table tabla-apilable">
                           <thead><tr><th>Elemento</th><th>Motivo</th><th>Control de móvil relacionado</th></tr></thead>
                           <tbody>{solicitudSeleccionada.items.filter(esEquipoReutilizable).map(item => (
                             <tr key={item.id}>
@@ -783,7 +802,7 @@ export default function SolicitudesReposicion() {
                       <span className="section-index" aria-hidden="true">6</span><h2>Observaciones de entrega</h2>
                     </div>
                     <div className="reposiciones-table-scroll">
-                      <table className="reposiciones-table detail-table">
+                      <table className="reposiciones-table detail-table tabla-apilable">
                         <thead><tr><th>Fecha y hora</th><th>Coordinador</th><th>Insumo y cantidad</th><th>Observación</th></tr></thead>
                         <tbody>{solicitudSeleccionada.entregas.map((entrega, index) => (
                           <tr key={`${entrega.fecha}-${index}`}>
@@ -805,7 +824,7 @@ export default function SolicitudesReposicion() {
                   </div>
                   {solicitudSeleccionada.gestiones?.length ? (
                     <div className="reposiciones-table-scroll">
-                      <table className="reposiciones-table detail-table">
+                      <table className="reposiciones-table detail-table tabla-apilable">
                         <thead><tr><th>Fecha y hora</th><th>Coordinador</th><th>Acción y cantidades</th><th>Observaciones</th></tr></thead>
                         <tbody>{solicitudSeleccionada.gestiones.map((gestion, index) => (
                           <tr key={`${gestion.fecha}-${index}`}>
@@ -824,7 +843,7 @@ export default function SolicitudesReposicion() {
                     <details className="reposiciones-movement-details">
                       <summary>Movimientos de stock registrados ({solicitudSeleccionada.entregas.length})</summary>
                       <div className="reposiciones-table-scroll">
-                        <table className="reposiciones-table detail-table">
+                        <table className="reposiciones-table detail-table tabla-apilable">
                           <thead><tr><th>Fecha y hora</th><th>Coordinador</th><th>Insumo y cantidad</th><th>Detalle</th></tr></thead>
                           <tbody>{solicitudSeleccionada.entregas.map((entrega, index) => (
                             <tr key={`${entrega.fecha}-${index}`}>

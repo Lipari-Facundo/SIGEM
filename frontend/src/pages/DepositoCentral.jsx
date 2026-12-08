@@ -10,15 +10,14 @@ import './DepositoCentral.css';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
 import { fechaServidor } from '../utils/fechas';
 import Modal from '../components/ui/Modal';
-import useConfirm from '../hooks/useConfirm';
 
 const CATEGORIAS_DEPOSITO = {
   MEDICACION: { label: 'Medicación', icon: '💊' },
   DESCARTABLE: { label: 'Descartables', icon: '🧤' },
   TRAUMA: { label: 'Trauma', icon: '🩹' },
-  VIA_AEREA: { label: 'Vía aérea', icon: '🫁' },
+  VIA_AEREA: { label: 'Vía aérea', icon: '🌬️' },
   EQUIPO_MEDICO: { label: 'Equipos médicos', icon: '🩺' },
-  OXIGENO: { label: 'Oxígeno', icon: '🫧' },
+  OXIGENO: { label: 'Oxígeno', icon: '💨' },
   ANTISEPTICO: { label: 'Antisépticos', icon: '🧴' },
   KIT: { label: 'Kits', icon: '🧰' },
   MONITOREO: { label: 'Monitoreo', icon: '📟' },
@@ -44,7 +43,6 @@ function cantidadSugerida(item) {
 }
 
 export default function DepositoCentral() {
-  const confirmar = useConfirm();
   const navigate = useNavigate();
   const { user } = useAuth();
   const [stock, setStock] = useState([]);
@@ -55,6 +53,8 @@ export default function DepositoCentral() {
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useMensajeTemporal();
+  // Archivar es reversible: en lugar de pedir confirmación se ofrece "Deshacer" unos segundos
+  const [archivado, setArchivado] = useMensajeTemporal(8000);
   const [modalAlta, setModalAlta] = useState(false);
   const [formData, setFormData] = useState({
     nombre: '',
@@ -213,12 +213,12 @@ export default function DepositoCentral() {
   };
 
   const archivarInsumo = async (item) => {
-    if (!(await confirmar({ titulo: 'Archivar insumo', mensaje: `¿Archivar ${item.nombre} del depósito? El historial de movimientos se conserva.`, textoConfirmar: 'Archivar' }))) return;
     setGuardando(true);
     setError('');
     try {
       await depositoCentralService.archivarInsumo(item.insumoId);
-      setMensaje(`${item.nombre} archivado del depósito.`);
+      setMensaje('');
+      setArchivado({ item, texto: `${item.nombre} se archivó del depósito. El historial de movimientos se conserva.` });
       await cargarDatos();
     } catch (exception) {
       setError(exception.response?.data?.message || 'No se pudo archivar el insumo.');
@@ -228,6 +228,7 @@ export default function DepositoCentral() {
   };
 
   const desarchivarInsumo = async (item) => {
+    setArchivado('');
     setGuardando(true);
     setError('');
     try {
@@ -304,6 +305,12 @@ export default function DepositoCentral() {
         </header>
 
         {mensaje && <div style={S.success} role="status">{mensaje}</div>}
+        {archivado && (
+          <div style={{ ...S.success, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }} role="status">
+            <span>{archivado.texto}</span>
+            <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" disabled={guardando} onClick={() => desarchivarInsumo(archivado.item)}>Deshacer</button>
+          </div>
+        )}
         {error && !modalAlta && <div style={S.error} role="alert">{error}</div>}
 
         <Tabs
@@ -458,7 +465,7 @@ export default function DepositoCentral() {
                                       ? <span style={S.lowBadge}>Archivado</span>
                                       : alerta && (
                                         <span className={`central-stock-low-badge${agotado ? ' is-empty' : ''}`}>
-                                          {agotado ? '⛔ Sin stock' : `⚠️ Bajo mínimo · faltan ${Math.max((Number(item.cantidadMinima) || 0) - cantidad, 0)}`}
+                                          {agotado ? 'Sin stock' : `Bajo mínimo · faltan ${Math.max((Number(item.cantidadMinima) || 0) - cantidad, 0)}`}
                                         </span>
                                       )}
                                   </div>

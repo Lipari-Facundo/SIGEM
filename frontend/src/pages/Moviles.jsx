@@ -159,10 +159,10 @@ export default function Moviles() {
 
       if (modal === 'crear') {
         await movilService.registrar(payload);
-        mostrarMsg('✅ Móvil registrado correctamente');
+        mostrarMsg('Móvil registrado correctamente');
       } else {
         await movilService.modificar(editId, payload);
-        mostrarMsg('✅ Móvil modificado correctamente');
+        mostrarMsg('Móvil modificado correctamente');
       }
       setModal(null);
       setEditId(null);
@@ -184,11 +184,11 @@ export default function Moviles() {
   const eliminar = async (id) => {
     try {
       await movilService.eliminar(id);
-      mostrarMsg('✅ Móvil eliminado correctamente');
+      mostrarMsg('Móvil eliminado correctamente');
       setConfirmId(null);
       cargar();
     } catch (e) {
-      mostrarError(e.response?.data?.message || '❌ Error al eliminar el móvil');
+      mostrarError(e.response?.data?.message || 'Error al eliminar el móvil');
       setConfirmId(null);
     }
   };
@@ -213,7 +213,7 @@ export default function Moviles() {
         <div style={S.searchBar}>
           <input
             style={S.searchInput}
-            placeholder="🔍 Buscar por número interno, patente, marca, modelo o base..."
+            placeholder="Buscar por número interno, patente, marca, modelo o base..."
             value={filtro}
             onChange={e => setFiltro(e.target.value)}
           />
@@ -276,7 +276,7 @@ export default function Moviles() {
       {modal && (
         <Modal open sinMarco onClose={() => setModal(null)} panelStyle={S.modal} etiqueta="Formulario de móvil">
             <h3 style={S.modalTitle}>
-              {modal === 'crear' ? '🚑 Registrar Nuevo Móvil' : '✏️ Modificar Móvil'}
+              {modal === 'crear' ? 'Registrar Nuevo Móvil' : 'Modificar Móvil'}
             </h3>
 
             {error && <div style={{ ...S.errorBar, marginBottom: '16px' }}>{error}</div>}

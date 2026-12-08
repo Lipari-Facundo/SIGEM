@@ -815,3 +815,16 @@
     flex-direction: column;
   }
 }
+
+.reposiciones-quantity-field .reposiciones-quantity-aviso {
+  color: var(--color-warning-strong);
+  font-weight: 600;
+}
+
+.reposiciones-feedback--accion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+}

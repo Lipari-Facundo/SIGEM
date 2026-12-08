@@ -141,10 +141,10 @@ export default function MetricasUGL({ desde = '', hasta = '' }) {
           {/* Panel de Filtros */}
           <section style={S.filterCard}>
             <div style={S.filtrosHeader}>
-              <h2 style={S.filterCardTitle}>🔍 Filtros</h2>
+              <h2 style={S.filterCardTitle}>Filtros</h2>
               {hayFiltros && (
                 <button onClick={limpiarFiltros} style={S.btnLimpiar}>
-                  ✕ Limpiar filtros
+                  Limpiar filtros
                 </button>
               )}
             </div>

@@ -15,9 +15,9 @@ const CATEGORIAS = [
   { key: 'MEDICACION', label: 'Medicación', icon: '💊' },
   { key: 'DESCARTABLE', label: 'Descartables', icon: '🧤' },
   { key: 'TRAUMA', label: 'Trauma', icon: '🩹' },
-  { key: 'VIA_AEREA', label: 'Vía aérea', icon: '🫁' },
+  { key: 'VIA_AEREA', label: 'Vía aérea', icon: '🌬️' },
   { key: 'EQUIPO_MEDICO', label: 'Equipos médicos', icon: '🩺' },
-  { key: 'OXIGENO', label: 'Oxígeno', icon: '🫧' },
+  { key: 'OXIGENO', label: 'Oxígeno', icon: '💨' },
   { key: 'ANTISEPTICO', label: 'Antisépticos', icon: '🧴' },
   { key: 'KIT', label: 'Kits', icon: '🧰' },
   { key: 'MONITOREO', label: 'Monitoreo', icon: '📟' },
@@ -436,7 +436,7 @@ export default function InventarioMovil() {
     <div style={S.page}>
       <Sidebar />
       <main style={S.main}>
-        <header className="sigem-sticky-top" style={S.header}>
+        <header className="sigem-sticky-top inventario-encabezado" style={S.header}>
           <div>
             <p style={S.overline}>Operación del móvil</p>
             <h1 style={S.h1}>Inventario móvil</h1>
@@ -446,12 +446,12 @@ export default function InventarioMovil() {
             {guardiaActiva && (
               <>
                 <button style={{ ...S.btnHeader, ...(!puedeRealizarOperacion ? S.btnDisabled : {}) }}
-                  onClick={abrirModal} disabled={!puedeRealizarOperacion}>📦 Registrar uso</button>
+                  onClick={abrirModal} disabled={!puedeRealizarOperacion}>Registrar uso</button>
                 <button style={{ ...S.btnHeader, ...(!puedeRealizarOperacion ? S.btnDisabled : {}) }}
-                  onClick={abrirModalReposicion} disabled={!puedeRealizarOperacion}>📋 Solicitar reposición</button>
+                  onClick={abrirModalReposicion} disabled={!puedeRealizarOperacion}>Solicitar reposición</button>
               </>
             )}
-            <div style={S.headerIcon}>🎒</div>
+            <div className="inventario-encabezado__icono" style={S.headerIcon} aria-hidden="true">🎒</div>
           </div>
         </header>
 
@@ -670,7 +670,7 @@ export default function InventarioMovil() {
                   ? <EmptyState icon="🧾" title={historial.length ? 'Sin resultados' : 'Sin registros de uso'}
                     description={historial.length ? 'No hay registros que coincidan con los filtros.' : 'Todavía no hay consumos registrados para este móvil.'} />
                       : <div style={S.tableWrap}>
-                        <table className="inventario-data-table" style={S.dataTable}>
+                        <table className="inventario-data-table tabla-apilable" style={S.dataTable}>
                           <thead><tr><th>Fecha</th><th>Atención asociada</th><th>Enfermero</th><th>Acción</th></tr></thead>
                           <tbody>{lotesFiltrados.map(lote => {
                             const registro = lote.registros[0];
@@ -718,7 +718,7 @@ export default function InventarioMovil() {
                   ? <EmptyState icon="📋" title={solicitudes.length ? 'Sin resultados' : 'Sin solicitudes'}
                     description={solicitudes.length ? 'No hay solicitudes que coincidan con los filtros.' : 'Todavía no enviaste solicitudes de reposición.'} />
                       : <div style={S.tableWrap}>
-                        <table className="inventario-data-table" style={S.dataTable}>
+                        <table className="inventario-data-table tabla-apilable" style={S.dataTable}>
                           <thead><tr><th>Fecha</th><th>Hora</th><th>Enfermero</th><th>Estado de solicitud</th><th>Acción</th></tr></thead>
                           <tbody>{solicitudesFiltradas.map(solicitud => (
                             <tr key={solicitud.id}>
@@ -1047,7 +1047,7 @@ export default function InventarioMovil() {
             </dl>
             <h3 style={S.detailSectionTitle}>Insumos y cambios solicitados</h3>
             <div style={S.tableWrap}>
-              <table className="inventario-data-table" style={S.dataTable}>
+              <table className="inventario-data-table tabla-apilable" style={S.dataTable}>
                 <thead><tr><th>Insumo</th><th>Solicitado</th><th>Entregado</th><th>Pendiente</th></tr></thead>
                 <tbody>{(solicitudDetalle.items || []).map(item => {
                   const reutilizable = item.tipo === 'REUTILIZABLE' || item.motivoCambio;
@@ -1080,7 +1080,7 @@ export default function InventarioMovil() {
               <>
                 <h3 style={S.detailSectionTitle}>Entregas realizadas</h3>
                 <div style={S.tableWrap}>
-                  <table className="inventario-data-table" style={S.dataTable}>
+                  <table className="inventario-data-table tabla-apilable" style={S.dataTable}>
                     <thead><tr><th>Fecha y hora</th><th>Insumo</th><th>Cantidad</th><th>Detalle</th></tr></thead>
                     <tbody>{solicitudDetalle.entregas.map((entrega, index) => (
                       <tr key={`${entrega.fecha}-${index}`}>
@@ -1117,7 +1117,7 @@ function DetailNote({ title, text }) {
 function CompactTable({ headers, rows }) {
   return (
     <div style={S.tableWrap}>
-      <table className="inventario-data-table" style={S.dataTable}>
+      <table className="inventario-data-table tabla-apilable" style={S.dataTable}>
         <thead><tr>{headers.map(header => <th key={header}>{header}</th>)}</tr></thead>
         <tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>)}</tbody>
       </table>
@@ -1167,11 +1167,11 @@ function formatearHora(fecha) {
 const S = {
   page: { display: 'flex', minHeight: '100vh', background: 'var(--color-page-bg)', color: 'var(--color-text-primary)' },
   main: { flex: 1, minWidth: 0, padding: 'var(--spacing-7)', maxWidth: 'var(--max-content-width)', margin: '0 auto' },
-  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--spacing-5)', padding: 'var(--spacing-6)', marginBottom: 'var(--spacing-6)', background: 'var(--color-primary)', borderRadius: 'var(--radius-xl)', color: 'var(--color-on-primary)', boxShadow: 'var(--shadow-md)' },
+  header: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--spacing-5)', padding: 'var(--spacing-6)', marginBottom: 'var(--spacing-6)', background: 'var(--color-primary)', borderRadius: 'var(--radius-xl)', color: 'var(--color-on-primary)', boxShadow: 'var(--shadow-md)' },
   overline: { margin: '0 0 var(--spacing-2)', color: 'rgba(255,255,255,0.72)', fontSize: 'var(--font-size-xs)', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase' },
   h1: { margin: 0, color: 'var(--color-on-primary)', fontSize: 'var(--font-size-4xl)', lineHeight: 'var(--line-height-heading)' },
   sub: { margin: 'var(--spacing-2) 0 0', color: 'rgba(255,255,255,0.86)', fontSize: 'var(--font-size-md)' },
-  headerActions: { display: 'flex', alignItems: 'center', gap: 'var(--spacing-4)' },
+  headerActions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--spacing-4)' },
   btnHeader: { padding: '0.75rem 1rem', color: 'var(--color-primary-strong)', background: 'var(--color-surface)', border: 'none', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontWeight: 700 },
   btnDisabled: { opacity: 0.48, cursor: 'not-allowed' },
   headerIcon: { display: 'grid', placeItems: 'center', width: '4.5rem', height: '4.5rem', flexShrink: 0, borderRadius: 'var(--radius-lg)', background: 'rgba(255,255,255,0.16)', fontSize: '2.2rem' },

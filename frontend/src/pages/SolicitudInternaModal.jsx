@@ -151,7 +151,7 @@ export default function SolicitudInternaModal({ solicitudId, modo, onClose, onRe
               </div>
             )}
             <div className="internal-requisition-table-wrap">
-              <table className="internal-requisition-table">
+              <table className="internal-requisition-table tabla-apilable">
                 <thead>
                   <tr>
                     <th>Insumo</th>

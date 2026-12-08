@@ -21,7 +21,7 @@ const CATEGORIAS = [
   { key: 'CURACION', label: 'Curación', icon: '🩹' },
   { key: 'ANTISEPTICO', label: 'Antisépticos', icon: '🧴' },
   { key: 'MONITOREO', label: 'Monitoreo', icon: '📟' },
-  { key: 'VIA_AEREA', label: 'Vía aérea', icon: '🫁' },
+  { key: 'VIA_AEREA', label: 'Vía aérea', icon: '🌬️' },
   { key: 'KIT', label: 'Kits', icon: '🧰' },
   { key: 'EQUIPO_MEDICO', label: 'Equipos médicos', icon: '🩺' },
 ];
