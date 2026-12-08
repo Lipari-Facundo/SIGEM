@@ -1,5 +1,6 @@
 import { isoLocal } from './fechas';
 import { CHART, colorDe } from './chartColors';
+import { bloquesDeTexto } from './textoIa';
 
 // Encabezado y pie comunes de los informes PDF de SIGEM (jsPDF + jspdf-autotable).
 
@@ -218,4 +219,50 @@ export function graficoColumnas(doc, y, titulo, datos) {
     if (i % cadaCuantas === 0) doc.text(recortar(doc, d.etiqueta, paso * cadaCuantas - 1), x + anchoColumna / 2, base + 4, { align: 'center' });
   });
   return base + 12;
+}
+
+/**
+ * Texto del resumen con IA ("## títulos", "- viñetas", párrafos) con salto de página.
+ * Devuelve la posición siguiente.
+ */
+export function bloqueTextoIa(doc, y, titulo, texto, nota) {
+  const ancho = doc.internal.pageSize.getWidth() - 28;
+  let posicion = tituloSeccion(doc, titulo, y) + 3;
+  const escribir = (lineas, x, alto = 4.6) => {
+    lineas.forEach((linea) => {
+      posicion = lugarPara(doc, posicion, alto);
+      doc.text(linea, x, posicion);
+      posicion += alto;
+    });
+  };
+  bloquesDeTexto(texto).forEach((bloque) => {
+    doc.setTextColor(...hexARgb(CHART.texto));
+    if (bloque.tipo === 'titulo') {
+      posicion = lugarPara(doc, posicion + 1.5, 10);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      escribir([bloque.texto], 14, 5.2);
+    } else if (bloque.tipo === 'lista') {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      bloque.items.forEach((item) => {
+        const lineas = doc.splitTextToSize(item, ancho - 6);
+        posicion = lugarPara(doc, posicion, 4.6);
+        doc.text('•', 16, posicion);
+        escribir(lineas, 20);
+      });
+    } else {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      escribir(doc.splitTextToSize(bloque.texto, ancho), 14);
+    }
+  });
+  if (nota) {
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(8);
+    doc.setTextColor(...hexARgb(CHART.eje));
+    escribir(doc.splitTextToSize(nota, ancho), 14, 4);
+  }
+  doc.setFont('helvetica', 'normal');
+  return posicion + 6;
 }

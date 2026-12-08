@@ -10,12 +10,15 @@ import { incidenteService, movilService, tableroService } from '../services/api'
 import { useAuth } from '../context/AuthContext';
 import { diaLocalServidor, enRangoDias, formatearFechaHora, formatearSoloFecha, haceDiasIso } from '../utils/fechas';
 import { hoyIso } from '../utils/validaciones';
-import { ESTILOS_TABLA, encabezadoInforme, graficoBarras, graficoColumnas, nombreArchivo, pieInforme, tituloSeccion } from '../utils/pdf';
+import Icono from '../components/ui/Icono';
+import { bloquesDeTexto } from '../utils/textoIa';
+import { ESTILOS_TABLA, bloqueTextoIa, encabezadoInforme, graficoBarras, graficoColumnas, nombreArchivo, pieInforme, tituloSeccion } from '../utils/pdf';
 import { FILTROS_VACIOS, describirFiltros, filtrarIncidentes, hayFiltrosActivos, serieDesdeIncidentes } from '../utils/tableroFiltros';
 import { etiquetaEstado } from '../utils/estados';
 import './TableroGerencial.css';
 
 const PRIORIDADES = ['ALTA', 'MEDIA', 'BAJA'];
+const AVISO_IA = 'Texto generado con IA a partir de datos agregados del período (sin datos de pacientes ni del personal). Verificá las cifras antes de decidir.';
 const ETIQUETAS_FILTRO = { prioridad: 'Prioridad', movil: 'Móvil', estado: 'Estado', texto: 'Búsqueda', categoria: 'Categoría' };
 
 const PESTANAS = [
@@ -61,6 +64,11 @@ export default function TableroGerencial() {
   const rangoInvalido = Boolean(desde && hasta && desde > hasta);
   // Rango aplicado a los datos: con un rango inválido se mantiene el último válido.
   const [rango, setRango] = useState({ desde, hasta });
+  // Resumen con IA: el botón se habilita solo si el servidor tiene la clave cargada
+  const [iaHabilitada, setIaHabilitada] = useState(null);
+  const [resumenIa, setResumenIa] = useState(null);
+  const [generandoIa, setGenerandoIa] = useState(false);
+  const [errorIa, setErrorIa] = useState('');
 
   const cambiarRango = (nuevoDesde, nuevoHasta) => {
     setDesde(nuevoDesde);
@@ -70,7 +78,30 @@ export default function TableroGerencial() {
       setCargando(true);
       setError('');
       setRango({ desde: nuevoDesde, hasta: nuevoHasta });
+      // El resumen corresponde a un período: al cambiarlo deja de valer
+      setResumenIa(null);
+      setErrorIa('');
     }
+  };
+
+  useEffect(() => {
+    let activo = true;
+    tableroService.estadoIa()
+      .then((res) => { if (activo) setIaHabilitada(Boolean(res.data?.habilitada)); })
+      .catch(() => { if (activo) setIaHabilitada(false); });
+    return () => { activo = false; };
+  }, []);
+
+  const resumirConIa = () => {
+    const params = {};
+    if (rango.desde) params.desde = rango.desde;
+    if (rango.hasta) params.hasta = rango.hasta;
+    setGenerandoIa(true);
+    setErrorIa('');
+    tableroService.resumenIa(params)
+      .then((res) => setResumenIa(res.data))
+      .catch((e) => setErrorIa(e.response?.data?.message || 'No se pudo generar el resumen con IA.'))
+      .finally(() => setGenerandoIa(false));
   };
 
   useEffect(() => {
@@ -153,6 +184,9 @@ export default function TableroGerencial() {
       })],
       ['Emitido por', `${nombreCompleto(user) || user?.username || ''} (${user?.rol || ''})`],
     ]);
+    if (resumenIa?.resumen) {
+      y = bloqueTextoIa(doc, y, 'Resumen del período (generado con IA)', resumenIa.resumen, AVISO_IA);
+    }
     const tabla = (cabecera, filas, tituloTabla) => {
       y = tituloSeccion(doc, tituloTabla, y);
       autoTable(doc, { ...ESTILOS_TABLA, startY: y, head: [cabecera], body: filas.length ? filas : [[{ content: 'Sin datos en el período', colSpan: cabecera.length }]], margin: { left: 14, right: 14, bottom: 20 } });
@@ -270,6 +304,16 @@ export default function TableroGerencial() {
             <button type="button" className="tablero-btn tablero-btn--primario" onClick={exportarPdf} disabled={cargando || Boolean(error)}>
               ⬇ Exportar informe PDF
             </button>
+            <button
+              type="button"
+              className="tablero-btn tablero-btn--ia"
+              onClick={resumirConIa}
+              disabled={!iaHabilitada || generandoIa || cargando || Boolean(error)}
+              title={iaHabilitada === false ? 'La IA no está configurada en el servidor' : 'Resume el período con IA (también sale en el PDF)'}
+            >
+              <Icono nombre="chispa" tamano={16} />
+              {generandoIa ? 'Generando…' : 'Resumir con IA'}
+            </button>
           </div>
 
           <div className="tablero-filtro" role="group" aria-label="Filtro de fechas">
@@ -306,6 +350,36 @@ export default function TableroGerencial() {
 
         <div className="tablero-contenido">
           {error && <div className="tablero-error" role="alert">{error}</div>}
+          {errorIa && <div className="tablero-error" role="alert">{errorIa}</div>}
+          {(generandoIa || resumenIa) && (
+            <section className="tablero-ia" aria-live="polite" aria-busy={generandoIa}>
+              <div className="tablero-ia__cabecera">
+                <h2><Icono nombre="chispa" tamano={18} /> Resumen con IA</h2>
+                {resumenIa && !generandoIa && (
+                  <button type="button" className="tablero-ia__cerrar" onClick={() => setResumenIa(null)} aria-label="Cerrar resumen">
+                    <Icono nombre="cerrar" tamano={16} />
+                  </button>
+                )}
+              </div>
+              {generandoIa ? (
+                <div className="tablero-ia__cargando" aria-label="Generando resumen">
+                  <span /><span /><span />
+                </div>
+              ) : (
+                <div className="tablero-ia__texto">
+                  {bloquesDeTexto(resumenIa.resumen).map((bloque, i) => {
+                    if (bloque.tipo === 'titulo') return <h3 key={i}>{bloque.texto}</h3>;
+                    if (bloque.tipo === 'lista') return <ul key={i}>{bloque.items.map((item, j) => <li key={j}>{item}</li>)}</ul>;
+                    return <p key={i}>{bloque.texto}</p>;
+                  })}
+                </div>
+              )}
+              <p className="tablero-ia__aviso">
+                {AVISO_IA}
+                {resumenIa?.generadoEn && !generandoIa && ` Generado el ${new Date(resumenIa.generadoEn).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}.`}
+              </p>
+            </section>
+          )}
 
           {pestana === 'incidentes' && <IncidentCharts startDate={rango.desde} endDate={rango.hasta} filtros={filtros.incidentes} />}
           {pestana === 'detalle' && <MetricasUGL desde={rango.desde} hasta={rango.hasta} filtros={filtros.detalle} />}

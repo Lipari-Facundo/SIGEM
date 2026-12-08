@@ -62,6 +62,8 @@ api.interceptors.response.use(
 
 export const tableroService = {
   resumen: (params) => api.get('/tablero/resumen', { params }),
+  estadoIa: () => api.get('/tablero/ia/estado'),
+  resumenIa: (params) => api.post('/tablero/ia/resumen', null, { params }),
 };
 
 export const authService = {

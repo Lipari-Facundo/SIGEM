@@ -183,6 +183,8 @@ public class SecurityConfig {
                 // ── Tablero gerencial (solo lectura) ──
                 .requestMatchers(HttpMethod.GET, "/api/tablero/**")
                     .hasAnyRole("DIR", "ADM")
+                .requestMatchers(HttpMethod.POST, "/api/tablero/ia/resumen")
+                    .hasAnyRole("DIR", "ADM")
                 .requestMatchers(HttpMethod.PUT, "/api/incidentes/*/estado")
                     .hasRole("ENF")
                 .requestMatchers(HttpMethod.PUT, "/api/incidentes/*/rechazar")
