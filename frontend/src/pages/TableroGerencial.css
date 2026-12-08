@@ -19,8 +19,8 @@
 .tablero-contenido { padding-top: 16px; display: flex; flex-direction: column; gap: 16px; }
 .tablero-error { background: var(--color-danger-soft); color: var(--color-danger); border: 1px solid #F4C7C3; padding: 10px 14px; border-radius: 8px; font-size: 13px; }
 .tablero-seccion { display: flex; flex-direction: column; gap: 16px; }
-.tablero-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
-.tablero-grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.tablero-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 12px; }
+.tablero-grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; align-items: start; }
 .tablero-tarjeta { background: var(--color-surface); border: 1px solid var(--color-surface-muted); border-radius: 12px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(15, 42, 42, .04); }
 .tablero-tarjeta h2 { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--color-text-primary); }
 .tablero-vacio { margin: 0; color: var(--color-text-muted); font-size: 13px; }

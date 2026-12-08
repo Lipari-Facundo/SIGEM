@@ -243,8 +243,8 @@ export default function Guardias() {
                       <td style={S.td}>
                         <span style={{
                           ...S.badge,
-                          background: g.estado === 'ACTIVA' ? '#E8F5E9' : '#F5F5F5',
-                          color:      g.estado === 'ACTIVA' ? '#2E7D32' : '#666',
+                          background: g.estado === 'ACTIVA' ? 'var(--color-success-soft)' : 'var(--color-page-bg)',
+                          color:      g.estado === 'ACTIVA' ? 'var(--color-success)' : 'var(--color-text-muted)',
                         }}>
                           {estadoLabel[g.estado] || g.estado}
                         </span>
@@ -260,7 +260,7 @@ export default function Guardias() {
                             Finalizar
                           </button>
                         ) : (
-                          <span style={{ color: '#aaa', fontSize: '12px' }}>Sin acción</span>
+                          <span style={{ color: 'var(--color-border-strong)', fontSize: '12px' }}>Sin acción</span>
                         )}
                       </td>
                     </tr>
@@ -277,7 +277,7 @@ export default function Guardias() {
 }
 
 const S = {
-  page:        { display: 'flex', minHeight: '100vh', fontFamily: "'Segoe UI', sans-serif" },
+  page:        { display: 'flex', minHeight: '100vh', },
   main:        { flex: 1, background: 'var(--color-surface-hover)', padding: '20px' },
   header:      { marginBottom: '16px' },
   h1:          { fontSize: '28px', margin: 0, color: 'var(--color-primary-strong)', fontWeight: '700' },
@@ -292,11 +292,11 @@ const S = {
   label:       { fontSize: '13px', fontWeight: '600', color: 'var(--color-primary-strong)' },
   hint:        { fontSize: '12px', color: 'var(--color-danger)', margin: '4px 0 0' },
   hintNeutral: { fontSize: '12px', color: 'var(--color-text-muted)', margin: '4px 0 0' },
-  activaInfo:  { fontSize: '13px', color: 'var(--color-text-primary)', background: 'var(--color-success-soft)', border: '1px solid #A4D7B4', borderRadius: '10px', padding: '12px', margin: '0 0 16px' },
+  activaInfo:  { fontSize: '13px', color: 'var(--color-text-primary)', background: 'var(--color-success-soft)', border: '1px solid var(--color-success-soft)', borderRadius: '10px', padding: '12px', margin: '0 0 16px' },
   btnDisabled: { opacity: 0.55, cursor: 'not-allowed' },
-  autoTag:     { color: '#8A6D00', fontSize: 'var(--font-size-xxs)', fontWeight: '600' },
-  warnBar:     { background: 'var(--color-warning-soft)', border: '1px solid #F0D28A', color: '#7A5A00', borderRadius: '12px', padding: '12px 16px', marginBottom: '16px' },
-  infoBar:     { background: 'var(--color-info-soft)', border: '1px solid #B5CDEB', color: 'var(--color-info-strong)', borderRadius: '12px', padding: '12px 16px', marginBottom: '16px' },
+  autoTag:     { color: 'var(--color-warning)', fontSize: 'var(--font-size-xxs)', fontWeight: '600' },
+  warnBar:     { background: 'var(--color-warning-soft)', border: '1px solid var(--color-warning-soft)', color: 'var(--color-warning)', borderRadius: '12px', padding: '12px 16px', marginBottom: '16px' },
+  infoBar:     { background: 'var(--color-info-soft)', border: '1px solid var(--color-border-strong)', color: 'var(--color-info-strong)', borderRadius: '12px', padding: '12px 16px', marginBottom: '16px' },
   input:       { width: '100%', border: '1.5px solid var(--color-border)', borderRadius: '10px', padding: '10px 12px', fontSize: '13px', color: 'var(--color-text-primary)', outline: 'none', background: 'var(--color-surface)', boxSizing: 'border-box' },
   btnPrimary:  { background: 'var(--color-primary-strong)', color: 'var(--color-surface)', border: 'none', borderRadius: '10px', padding: '10px 20px', cursor: 'pointer', fontWeight: '700', fontSize: '13px' },
   btnSecondary:{ background: 'var(--color-surface-hover)', color: 'var(--color-primary-strong)', border: '1px solid var(--color-border)', borderRadius: '10px', padding: '7px 12px', cursor: 'pointer', fontSize: '12px' },
@@ -305,6 +305,6 @@ const S = {
   td:          { padding: '11px 12px', borderBottom: '1px solid var(--color-page-bg)', color: 'var(--color-primary-strong)', fontSize: '13px', verticalAlign: 'middle', whiteSpace: 'normal', wordBreak: 'break-word' },
   empty:       { padding: '28px', color: 'var(--color-border-input)', textAlign: 'center' },
   badge:       { display: 'inline-flex', padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: '600' },
-  msgBar:      { background: 'var(--color-success-soft)', border: '1px solid #A4D7B4', color: 'var(--color-success-strong)', borderRadius: '12px', padding: '12px 16px', marginBottom: '16px' },
-  errorBar:    { background: 'var(--color-danger-soft)', border: '1px solid #F2B2AE', color: 'var(--color-danger-strong)', borderRadius: '12px', padding: '12px 16px', marginBottom: '16px' },
+  msgBar:      { background: 'var(--color-success-soft)', border: '1px solid var(--color-success-soft)', color: 'var(--color-success-strong)', borderRadius: '12px', padding: '12px 16px', marginBottom: '16px' },
+  errorBar:    { background: 'var(--color-danger-soft)', border: '1px solid var(--color-danger-soft)', color: 'var(--color-danger-strong)', borderRadius: '12px', padding: '12px 16px', marginBottom: '16px' },
 };

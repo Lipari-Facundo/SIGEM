@@ -4,6 +4,9 @@ import { incidenteService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { fechaServidor } from '../utils/fechas';
 import { reglas, validar, hayErrores, MENSAJE_REVISAR } from '../utils/validaciones';
+import Modal from '../components/ui/Modal';
+import { etiquetaEstado } from '../utils/estados';
+import Button from '../components/ui/Button';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -16,19 +19,28 @@ const ESTADO_LABELS = {
   CANCELADO: 'Cancelado',
 };
 
+// Colores de badge por estado y prioridad (tokens semánticos de styles/tokens.css)
+const TONO = {
+  warning: { background: 'var(--color-warning-soft)', color: 'var(--color-warning-strong)' },
+  danger: { background: 'var(--color-danger-soft)', color: 'var(--color-danger-strong)' },
+  info: { background: 'var(--color-info-soft)', color: 'var(--color-info-strong)' },
+  success: { background: 'var(--color-success-soft)', color: 'var(--color-success-strong)' },
+  neutral: { background: 'var(--color-surface-muted)', color: 'var(--color-text-secondary)' },
+};
+
 const ESTADO_COLORS = {
-  PENDIENTE:  { bg: '#FFF8E1', color: '#F57F17' },
-  PENDIENTE_REASIGNACION: { bg: '#FFEBEE', color: '#B91F1F' },
-  EN_PROCESO: { bg: '#E3F2FD', color: '#1565C0' },
-  RECHAZADO:  { bg: '#FFEBEE', color: '#C62828' },
-  FINALIZADO: { bg: '#E8F5E9', color: '#2E7D32' },
-  CANCELADO: { bg: '#F3F4F6', color: '#4B5563' },
+  PENDIENTE: TONO.warning,
+  PENDIENTE_REASIGNACION: TONO.danger,
+  EN_PROCESO: TONO.info,
+  RECHAZADO: TONO.danger,
+  FINALIZADO: TONO.success,
+  CANCELADO: TONO.neutral,
 };
 
 const PRIORIDAD_COLORS = {
-  ALTA:  { bg: '#FFEBEE', color: '#C62828' },
-  MEDIA: { bg: '#FFF8E1', color: '#F57F17' },
-  BAJA:  { bg: '#E8F5E9', color: '#2E7D32' },
+  ALTA: TONO.danger,
+  MEDIA: TONO.warning,
+  BAJA: TONO.neutral,
 };
 
 const PRIORIDADES = [
@@ -514,7 +526,7 @@ export default function Incidentes() {
                             <td style={S.td}>{inc.pacienteNombre || '-'}</td>
                             <td style={S.td}>
                               <span style={{ ...S.badge, ...pc }}>
-                                {inc.prioridad || '-'}
+                                {etiquetaEstado(inc.prioridad)}
                               </span>
                             </td>
                             <td style={S.td}>
@@ -540,9 +552,8 @@ export default function Incidentes() {
 
       </main>
       {incidenteRechazo && (
-        <div style={S.overlay}>
-          <div style={S.modal}>
-            <h2 style={S.modalTitle}>🚨 Rechazar incidente #{incidenteRechazo.id}</h2>
+        <Modal open sinMarco onClose={() => setIncidenteRechazo(null)} panelStyle={S.modal} etiqueta="Rechazar incidente">
+            <h2 style={S.modalTitle}>Rechazar incidente #{incidenteRechazo.id}</h2>
             <p style={S.modalText}>El motivo es obligatorio y será enviado al despachador.</p>
             <textarea
               autoFocus
@@ -557,14 +568,12 @@ export default function Incidentes() {
                 Confirmar rechazo
               </button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
 
       {incidenteReasignar && (
-        <div style={S.overlay}>
-          <div style={S.modal}>
-            <h2 style={S.modalTitle}>🚑 Reasignar incidente #{incidenteReasignar.id}</h2>
+        <Modal open sinMarco onClose={() => setIncidenteReasignar(null)} panelStyle={S.modal} etiqueta="Reasignar incidente">
+            <h2 style={S.modalTitle}>Reasignar incidente #{incidenteReasignar.id}</h2>
             <p style={S.modalText}>Seleccioná la guardia activa que continuará la atención.</p>
             <select style={S.input} value={guardiaReasignacion} onChange={e => setGuardiaReasignacion(e.target.value)}>
               <option value="">Seleccioná una guardia activa</option>
@@ -580,13 +589,11 @@ export default function Incidentes() {
                 Confirmar reasignación
               </button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
 
       {incidenteEditar && (
-        <div style={S.overlay}>
-          <div style={{ ...S.modal, width: 'min(40rem, 100%)' }} role="dialog" aria-modal="true" aria-labelledby="titulo-editar-incidente">
+        <Modal open sinMarco onClose={() => setIncidenteEditar(null)} panelStyle={{ ...S.modal, width: 'min(40rem, 100%)' }} etiquetadoPor="titulo-editar-incidente">
             <h2 id="titulo-editar-incidente" style={S.modalTitle}>Editar incidente #{incidenteEditar.id}</h2>
             <p style={S.modalText}>La asignación no cambia: para asignarlo a otro móvil usá "Reasignar".</p>
             <div style={S.grid2}>
@@ -629,13 +636,11 @@ export default function Incidentes() {
               <button style={S.btnCancel} onClick={() => setIncidenteEditar(null)}>Volver</button>
               <button style={S.btnPrimary} disabled={loading} onClick={guardarEdicion}>Guardar cambios</button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
 
       {incidenteCancelar && (
-        <div style={S.overlay}>
-          <div style={S.modal}>
+        <Modal open sinMarco onClose={() => setIncidenteCancelar(null)} panelStyle={S.modal} etiqueta="Cancelar incidente">
             <h2 style={S.modalTitle}>Cancelar incidente #{incidenteCancelar.id}</h2>
             <p style={S.modalText}>El motivo de cancelación es obligatorio y será informado al enfermero asignado.</p>
             <textarea
@@ -651,8 +656,7 @@ export default function Incidentes() {
                 Confirmar cancelación
               </button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
     </div>
   );
@@ -669,15 +673,15 @@ function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading
       {/* Header de la tarjeta */}
       <div style={SC.cardHeader}>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          <span style={{ ...SC.badge, ...pc }}>{inc.prioridad}</span>
+          <span style={{ ...SC.badge, ...pc }}>{etiquetaEstado(inc.prioridad)}</span>
           <span style={{ ...SC.badge, ...ec }}>{ESTADO_LABELS[inc.estado]}</span>
           {inc.estado === 'EN_PROCESO' && !inc.fechaLlegadaLugar && (
-            <span style={{ ...SC.badge, background: '#E3F2FD', color: '#1565C0' }}>
+            <span style={{ ...SC.badge, background: 'var(--color-info-soft)', color: 'var(--color-info)' }}>
               🚗 En camino
             </span>
           )}
           {inc.estado === 'EN_PROCESO' && inc.fechaLlegadaLugar && (
-            <span style={{ ...SC.badge, background: '#E8F5E9', color: '#2E7D32' }}>
+            <span style={{ ...SC.badge, background: 'var(--color-success-soft)', color: 'var(--color-success)' }}>
               📍 En el lugar
             </span>
           )}
@@ -704,7 +708,7 @@ function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading
         <div style={SC.cardActions}>
           {inc.estado === 'EN_PROCESO' && !inc.fechaLlegadaLugar && (
             <button
-              style={{ ...SC.btn, background: '#E3F2FD', color: '#1565C0' }}
+              style={{ ...SC.btn, background: 'var(--color-info-soft)', color: 'var(--color-info)' }}
               disabled={loading}
               onClick={() => onLlegada(inc.id)}
             >
@@ -713,7 +717,7 @@ function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading
           )}
           {acciones.includes('EN_PROCESO') && (
             <button
-              style={{ ...SC.btn, background: '#1565C0', color: '#fff' }}
+              style={{ ...SC.btn, background: 'var(--color-info)', color: 'var(--color-surface)' }}
               disabled={loading}
               onClick={() => onAccion(inc.id, 'EN_PROCESO')}
             >
@@ -722,7 +726,7 @@ function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading
           )}
           {acciones.includes('RECHAZAR') && (
             <button
-              style={{ ...SC.btn, background: '#FFEBEE', color: '#C62828' }}
+              style={{ ...SC.btn, background: 'var(--color-danger-soft)', color: 'var(--color-danger)' }}
               disabled={loading}
               onClick={() => onRechazar(inc)}
             >
@@ -731,7 +735,7 @@ function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading
           )}
           {acciones.includes('FINALIZADO') && (
             <button
-              style={{ ...SC.btn, background: '#2E7D32', color: '#fff' }}
+              style={{ ...SC.btn, background: 'var(--color-success)', color: 'var(--color-surface)' }}
               disabled={loading}
               onClick={() => onAccion(inc.id, 'FINALIZADO')}
             >
@@ -748,8 +752,8 @@ function DataRow({ icon, label, value }) {
   return (
     <div style={{ display: 'flex', gap: '8px', padding: '5px 0', fontSize: '13px' }}>
       <span>{icon}</span>
-      <span style={{ color: '#666', minWidth: '70px' }}>{label}:</span>
-      <span style={{ color: '#111', fontWeight: '500', flex: 1 }}>{value}</span>
+      <span style={{ color: 'var(--color-text-muted)', minWidth: '70px' }}>{label}:</span>
+      <span style={{ color: 'var(--color-text-primary)', fontWeight: '500', flex: 1 }}>{value}</span>
     </div>
   );
 }
@@ -866,7 +870,7 @@ function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar }) {
                     : '-'}
                 </td>
                 <td style={S.td}>
-                  <span style={{ ...S.badge, ...pc }}>{inc.prioridad || '-'}</span>
+                  <span style={{ ...S.badge, ...pc }}>{etiquetaEstado(inc.prioridad)}</span>
                 </td>
                 <td className="text-center align-middle px-4 py-3" style={S.td}>
                   <span style={{ ...S.badge, ...ec }}>
@@ -876,8 +880,8 @@ function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar }) {
                     <span style={{
                       ...S.badge,
                       ...(inc.fechaLlegadaLugar
-                        ? { background: '#E8F5E9', color: '#2E7D32' }
-                        : { background: '#E3F2FD', color: '#1565C0' }),
+                        ? { background: 'var(--color-success-soft)', color: 'var(--color-success)' }
+                        : { background: 'var(--color-info-soft)', color: 'var(--color-info)' }),
                       marginTop: '5px',
                     }}>
                       {inc.fechaLlegadaLugar ? '📍 En el lugar' : '🚗 En camino'}
@@ -889,35 +893,32 @@ function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar }) {
                   {fechaServidor(inc.fechaAsignacion).toLocaleString('es-AR')}
                 </td>
                 <td className="text-center align-middle px-4 py-3" style={{ ...S.td, textAlign: 'center' }}>
-                  <div className="flex flex-col items-center justify-center gap-2">
+                  <div style={S.accionesFila}>
                   {!esCerrado(inc) && (
-                    <button style={S.btnSmall} title="Editar los datos del incidente" onClick={() => onEditar(inc)}>
-                      ✏️ Editar
-                    </button>
+                    <Button size="sm" variant="secondary" title="Editar los datos del incidente" onClick={() => onEditar(inc)}>
+                      Editar
+                    </Button>
                   )}
                   {(inc.estado === 'PENDIENTE'
                     || inc.estado === 'PENDIENTE_REASIGNACION'
                     || inc.estado === 'EN_PROCESO') && (
-                    <button
-                      style={inc.estado === 'EN_PROCESO' && inc.fechaLlegadaLugar
-                        ? S.btnSmallDisabled : S.btnSmall}
+                    <Button
+                      size="sm"
+                      variant="secondary"
                       disabled={inc.estado === 'EN_PROCESO' && Boolean(inc.fechaLlegadaLugar)}
                       title={inc.estado === 'EN_PROCESO' && inc.fechaLlegadaLugar
                         ? 'El enfermero ya llegó al lugar' : 'Reasignar incidente'}
                       onClick={() => onReasignar(inc)}
                     >
                       Reasignar
-                    </button>
+                    </Button>
                   )}
                   {(inc.estado === 'PENDIENTE'
                     || inc.estado === 'PENDIENTE_REASIGNACION'
                     || inc.estado === 'EN_PROCESO') && (
-                    <button
-                      style={{ ...S.btnSmall, ...S.btnSmallDanger }}
-                      onClick={() => onCancelar(inc)}
-                    >
+                    <Button size="sm" variant="danger-ghost" onClick={() => onCancelar(inc)}>
                       Cancelar
-                    </button>
+                    </Button>
                   )}
                   </div>
                 </td>
@@ -935,7 +936,7 @@ function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar }) {
 function Field({ label, error, children }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-      <label style={{ fontSize: '13px', fontWeight: '600', color: '#333' }}>{label}</label>
+      <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--color-text-primary)' }}>{label}</label>
       {children}
       {error && <small className="campo-error" role="alert">{error}</small>}
     </div>
@@ -949,7 +950,7 @@ const S = {
   filtroCampo:  { display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px", fontWeight: "600", color: "var(--color-primary-strong)" },
   filtroSelect: { minWidth: "160px", border: "1.5px solid var(--color-border)", borderRadius: "8px", padding: "7px 10px", fontSize: "13px", background: "var(--color-surface)" },
   filtroLimpiar:{ background: "var(--color-surface-hover)", color: "var(--color-primary-strong)", border: "1px solid var(--color-border)", borderRadius: "8px", padding: "8px 12px", cursor: "pointer", fontSize: "12px" },
-  page:       { display: 'flex', minHeight: '100vh', fontFamily: "'Segoe UI', sans-serif" },
+  page:       { display: 'flex', minHeight: '100vh', },
   main:       { flex: 1, background: 'var(--color-surface-hover)', padding: '20px' },
   header:     { marginBottom: '16px' },
   h1:         { fontSize: '28px', margin: 0, color: 'var(--color-primary-strong)', fontWeight: '700' },
@@ -961,14 +962,15 @@ const S = {
   input:      { width: '100%', border: '1.5px solid var(--color-border)', borderRadius: '10px', padding: '11px 14px', fontSize: '14px', color: 'var(--color-text-primary)', outline: 'none', background: 'var(--color-surface)', boxSizing: 'border-box' },
   btnPrimary: { background: 'var(--color-primary-strong)', color: 'var(--color-surface)', border: 'none', borderRadius: '10px', padding: '12px 24px', cursor: 'pointer', fontWeight: '700', fontSize: '14px' },
   btnSecondary: { borderRadius: '10px', padding: '12px 24px', cursor: 'pointer', fontWeight: '700', fontSize: '14px' },
-  table:      { width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' },
-  th:         { textAlign: 'left', padding: '11px 12px', borderBottom: '2px solid var(--color-surface-muted)', color: '#334456', fontSize: '13px', fontWeight: '700', whiteSpace: 'normal' },
-  td:         { padding: '11px 12px', borderBottom: '1px solid var(--color-page-bg)', color: '#3C4B58', fontSize: '13px', verticalAlign: 'top', whiteSpace: 'normal', wordBreak: 'break-word' },
-  badge:      { display: 'inline-flex', padding: '3px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: '600' },
+  table:      { width: '100%', minWidth: '960px', borderCollapse: 'collapse' },
+  accionesFila: { display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '6px' },
+  th:         { textAlign: 'left', padding: '11px 12px', borderBottom: '2px solid var(--color-surface-muted)', color: 'var(--color-text-primary)', fontSize: '13px', fontWeight: '700', whiteSpace: 'normal' },
+  td:         { padding: '11px 12px', borderBottom: '1px solid var(--color-page-bg)', color: 'var(--color-text-primary)', fontSize: '13px', verticalAlign: 'middle', whiteSpace: 'normal', overflowWrap: 'break-word' },
+  badge:      { display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 'var(--radius-pill)', fontSize: 'var(--font-size-xs)', fontWeight: 700, whiteSpace: 'nowrap', lineHeight: 1.3 },
   emptyText:  { color: 'var(--color-text-muted)', fontSize: '14px', textAlign: 'center', padding: '24px 0' },
-  msgBar:     { background: 'var(--color-success-soft)', border: '1px solid #A8D7A8', color: 'var(--color-success-strong)', borderRadius: '12px', padding: '11px 14px', marginBottom: '14px' },
-  errorBar:   { background: 'var(--color-danger-soft)', border: '1px solid #F0B3B3', color: 'var(--color-danger-strong)', borderRadius: '12px', padding: '11px 14px', marginBottom: '14px' },
-  cardGrid:   { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '16px' },
+  msgBar:     { background: 'var(--color-success-soft)', border: '1px solid var(--color-success-soft)', color: 'var(--color-success-strong)', borderRadius: '12px', padding: '11px 14px', marginBottom: '14px' },
+  errorBar:   { background: 'var(--color-danger-soft)', border: '1px solid var(--color-danger-soft)', color: 'var(--color-danger-strong)', borderRadius: '12px', padding: '11px 14px', marginBottom: '14px' },
+  cardGrid:   { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', gap: '16px' },
   urgentSection: { background: 'var(--color-danger-soft)', border: '2px solid var(--color-danger)', borderRadius: '12px', padding: '14px', marginBottom: '18px' },
   urgentTitle: { color: 'var(--color-danger)', margin: '0 0 12px', fontSize: '16px' },
   urgentItem: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '14px', padding: '12px', background: 'var(--color-surface)', borderRadius: '8px', marginTop: '8px', color: '#4a1c1c' },
@@ -988,11 +990,11 @@ const S = {
 // ─── Estilos tarjeta de incidente ─────────────────────────────────────────────
 
 const SC = {
-  card:       { background: '#F8FFFE', border: '1.5px solid #D6E4E3', borderRadius: '14px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' },
+  card:       { background: 'var(--color-surface-alt)', border: '1.5px solid var(--color-border)', borderRadius: '14px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' },
   cardHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' },
   cardBody:   { display: 'flex', flexDirection: 'column', gap: '2px' },
-  cardActions:{ display: 'flex', gap: '8px', flexWrap: 'wrap', paddingTop: '10px', borderTop: '1px solid #E0F2F1' },
-  badge:      { display: 'inline-flex', padding: '3px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: '600' },
-  idTag:      { background: '#E0F2F1', color: '#1B6B6B', padding: '3px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: '700' },
+  cardActions:{ display: 'flex', gap: '8px', flexWrap: 'wrap', paddingTop: '10px', borderTop: '1px solid var(--color-primary-soft)' },
+  badge:      { display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 'var(--radius-pill)', fontSize: 'var(--font-size-xs)', fontWeight: 700, whiteSpace: 'nowrap', lineHeight: 1.3 },
+  idTag:      { background: 'var(--color-primary-soft)', color: 'var(--color-primary)', padding: '3px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: '700' },
   btn:        { border: 'none', borderRadius: '8px', padding: '8px 16px', cursor: 'pointer', fontSize: '13px', fontWeight: '600' },
 };

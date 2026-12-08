@@ -11,8 +11,8 @@ const ROL_LABEL = {
 };
 
 const ROL_COLOR = {
-  ADM: '#1B6B6B', ENF: '#2E7D32', JEF: '#1565C0',
-  DES: '#E65100', DIR: '#6A1B9A',
+  ADM: 'var(--color-primary)', ENF: 'var(--color-success)', JEF: 'var(--color-info)',
+  DES: 'var(--color-danger)', DIR: '#6A1B9A',
 };
 
 const ESQUEMA_PERFIL = {
@@ -126,7 +126,7 @@ export default function Perfil() {
     ? `${perfil.nombre?.charAt(0) || ''}${perfil.apellido?.charAt(0) || ''}`
     : '??';
 
-  const rolColor = ROL_COLOR[perfil?.rol] || '#1B6B6B';
+  const rolColor = ROL_COLOR[perfil?.rol] || 'var(--color-primary)';
 
   return (
     <div style={S.page}>
@@ -136,7 +136,7 @@ export default function Perfil() {
         {/* ── Hero ── */}
         <div style={{ 
           ...S.hero, 
-          background: `linear-gradient(135deg, ${rolColor}22 0%, #F0F7F7 100%)`,
+          background: `linear-gradient(135deg, ${rolColor}22 0%, var(--color-surface-hover) 100%)`,
           flexDirection: isMobile ? 'column' : 'row',
           textAlign: isMobile ? 'center' : 'left'
         }}>
@@ -149,7 +149,7 @@ export default function Perfil() {
               </div>
             )}
             <button type="button" style={S.cameraBtn} onClick={() => fileRef.current.click()} title="Cambiar foto" aria-label="Cambiar foto de perfil">
-              <span aria-hidden="true" style={{ color: '#fff', fontSize: '0.8rem', lineHeight: 1 }}>✎</span>
+              <span aria-hidden="true" style={{ color: 'var(--color-surface)', fontSize: '0.8rem', lineHeight: 1 }}>✎</span>
             </button>
             <input
               ref={fileRef}
@@ -295,11 +295,11 @@ const S = {
   cardHint: { color: 'var(--color-text-secondary)', fontSize: '13px', marginBottom: '12px', marginTop: '0' },
 
   formGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' },
-  label: { fontSize: '12px', fontWeight: '700', color: '#3B4A54', textTransform: 'uppercase', letterSpacing: '0.75px' },
-  input: { padding: '12px 14px', borderRadius: '14px', border: '1px solid var(--color-border)', fontSize: '14px', background: 'var(--color-surface)', color: '#111111', width: '100%', boxSizing: 'border-box', minHeight: '48px' },
+  label: { fontSize: '12px', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.75px' },
+  input: { padding: '12px 14px', borderRadius: '14px', border: '1px solid var(--color-border)', fontSize: '14px', background: 'var(--color-surface)', color: 'var(--color-text-primary)', width: '100%', boxSizing: 'border-box', minHeight: '48px' },
 
   readOnly: { display: 'flex', justifyContent: 'space-between', padding: '12px 0', borderTop: '1px solid var(--color-surface-muted)' },
-  readLabel: { fontSize: '12px', color: '#3B4A54', fontWeight: '700' },
+  readLabel: { fontSize: '12px', color: 'var(--color-text-secondary)', fontWeight: '700' },
   readValue: { fontSize: '14px', fontWeight: '700', color: 'var(--color-text-primary)' },
 
   actions: { marginTop: '14px', display: 'flex', justifyContent: 'flex-end' },

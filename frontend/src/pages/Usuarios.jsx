@@ -18,6 +18,7 @@ import { usuarioService } from '../services/api';
 import Tabs from '../components/ui/Tabs';
 import { reglas, validar, hayErrores, MENSAJE_REVISAR } from '../utils/validaciones';
 import useConfirm from '../hooks/useConfirm';
+import Modal from '../components/ui/Modal';
 
 // ─── Constantes de dominio ────────────────────────────────────────────────────
 
@@ -39,11 +40,11 @@ const ROL_LABELS = {
 };
 
 const ROL_COLORS = {
-  ADM: { bg: '#EDE9FE', color: '#5B21B6' },
-  DES: { bg: '#E0F2FE', color: '#0369A1' },
-  ENF: { bg: '#DCFCE7', color: '#166534' },
-  JEF: { bg: '#FEF3C7', color: '#92400E' },
-  DIR: { bg: '#FFE4E6', color: '#9F1239' },
+  ADM: { bg: 'var(--color-info-soft)', color: '#5B21B6' },
+  DES: { bg: 'var(--color-info-soft)', color: 'var(--color-info)' },
+  ENF: { bg: 'var(--color-success-soft)', color: 'var(--color-success-strong)' },
+  JEF: { bg: 'var(--color-warning-soft)', color: 'var(--color-warning-strong)' },
+  DIR: { bg: 'var(--color-danger-soft)', color: 'var(--color-danger-strong)' },
 };
 
 // Tabs de filtro: "TODOS" más cada rol existente
@@ -575,7 +576,7 @@ export default function Usuarios() {
               {listaFiltrada.map((u, idx) => {
                 const rolAnterior   = idx > 0 ? listaFiltrada[idx - 1].rol : null;
                 const esPrimerDeRol = tabActivo === 'TODOS' && u.rol !== rolAnterior;
-                const rolColor      = ROL_COLORS[u.rol] || { bg: '#F3F4F6', color: '#374151' };
+                const rolColor      = ROL_COLORS[u.rol] || { bg: 'var(--color-page-bg)', color: 'var(--color-text-primary)' };
 
                 // KEY en el Fragment es OBLIGATORIO para que React no desmonte
                 // la tabla al cambiar de tab. Sin key, React pierde el árbol del DOM.
@@ -599,7 +600,7 @@ export default function Usuarios() {
                     )}
 
                     <tr style={S.tr}>
-                      <td style={{ ...S.td, fontWeight: '600', color: '#0F2A2A' }}>
+                      <td style={{ ...S.td, fontWeight: '600', color: 'var(--color-text-primary)' }}>
                         {u.username}
                       </td>
                       <td style={S.td}>
@@ -619,21 +620,28 @@ export default function Usuarios() {
                       <td style={S.td}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           {/* Toggle */}
-                          <div
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={Boolean(u.activo)}
+                            aria-label={`Usuario ${u.username} activo`}
                             onClick={() => toggleEstado(u)}
                             title={u.activo ? 'Desactivar usuario' : 'Activar usuario'}
                             style={{
                               ...S.toggle,
-                              background: u.activo ? '#1B6B6B' : '#D1D5DB',
+                              padding: 0,
+                              border: 0,
+                              background: u.activo ? 'var(--color-primary)' : 'var(--color-border-input)',
                               cursor: 'pointer',
                             }}
                           >
-                            <div style={{
+                            <span aria-hidden="true" style={{
                               ...S.toggleThumb,
-                              transform: u.activo ? 'translateX(18px)' : 'translateX(2px)',
+                              left: 0,
+                              transform: u.activo ? 'translateX(21px)' : 'translateX(3px)',
                             }} />
-                          </div>
-                          <span style={{ fontSize: '12px', color: u.activo ? '#166534' : '#9CA3AF' }}>
+                          </button>
+                          <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 600, color: u.activo ? 'var(--color-success-strong)' : 'var(--color-text-muted)' }}>
                             {u.activo ? 'Activo' : 'Inactivo'}
                           </span>
                         </div>
@@ -664,8 +672,7 @@ export default function Usuarios() {
 
       {/* ── Modal Crear / Editar ──────────────────────────────── */}
       {modal && (
-        <div style={S.overlay}>
-          <div style={S.modal}>
+        <Modal open sinMarco onClose={() => setModal(null)} panelStyle={S.modal} etiqueta="Formulario de usuario">
             <h3 style={S.modalTitle}>
               {modal === 'crear' ? '👤 Nuevo Usuario' : '✏️ Editar Usuario'}
             </h3>
@@ -739,19 +746,17 @@ export default function Usuarios() {
                 {loading ? 'Guardando...' : 'Guardar'}
               </button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
 
       {/* ── Modal Confirmar Eliminación ───────────────────────── */}
       {confirmId && (
-        <div style={S.overlay}>
-          <div style={{ ...S.modal, maxWidth: '400px', textAlign: 'center' }}>
+        <Modal open sinMarco onClose={() => setConfirmId(null)} panelStyle={{ ...S.modal, maxWidth: '400px', textAlign: 'center' }} etiqueta="Confirmar acción">
             <div style={{ fontSize: '48px', marginBottom: '12px' }}>⚠️</div>
             <h3 style={{ ...S.modalTitle, justifyContent: 'center' }}>
               ¿Eliminar usuario?
             </h3>
-            <p style={{ color: '#666', fontSize: '14px', marginBottom: '24px' }}>
+            <p style={{ color: 'var(--color-text-muted)', fontSize: '14px', marginBottom: '24px' }}>
               El usuario pierde el acceso al sistema. Si no tiene registros, se borra definitivamente;
               si tiene historial (guardias, incidentes, pedidos), se da de baja y queda inactivo para conservar los informes.
             </p>
@@ -759,13 +764,12 @@ export default function Usuarios() {
               <button onClick={() => setConfirmId(null)} style={S.btnSecondary}>Cancelar</button>
               <button
                 onClick={() => eliminar(confirmId)}
-                style={{ ...S.btnPrimary, background: '#C62828' }}
+                style={{ ...S.btnPrimary, background: 'var(--color-danger)' }}
               >
                 Sí, eliminar
               </button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
     </div>
   );
@@ -776,7 +780,7 @@ export default function Usuarios() {
 function Field({ label, error, children }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-      <label style={{ fontSize: '13px', fontWeight: '600', color: '#333' }}>{label}</label>
+      <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--color-text-primary)' }}>{label}</label>
       {children}
       {error && <small className="campo-error" role="alert">{error}</small>}
     </div>
@@ -786,7 +790,7 @@ function Field({ label, error, children }) {
 // ─── Estilos ──────────────────────────────────────────────────────────────────
 
 const S = {
-  page:        { display: 'flex', minHeight: '100vh', fontFamily: "'Segoe UI', sans-serif" },
+  page:        { display: 'flex', minHeight: '100vh', },
   main:        { flex: 1, background: 'var(--color-surface-hover)', padding: '24px', minWidth: 0 },
   header:      { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' },
   h1:          { fontSize: '26px', fontWeight: '700', color: 'var(--color-text-primary)', margin: 0 },
@@ -798,10 +802,10 @@ const S = {
   // Búsqueda
   searchRow:   { display: 'flex', gap: '8px', marginBottom: '16px' },
   searchInput: { flex: 1, padding: '11px 16px', borderRadius: '8px', border: '1.5px solid var(--color-primary-soft)', fontSize: '14px', outline: 'none', background: 'var(--color-surface)' },
-  btnLimpiar:  { padding: '11px 18px', borderRadius: '8px', border: '1.5px solid var(--color-primary-soft)', background: 'var(--color-surface)', cursor: 'pointer', fontSize: '14px', color: '#555' },
+  btnLimpiar:  { padding: '11px 18px', borderRadius: '8px', border: '1.5px solid var(--color-primary-soft)', background: 'var(--color-surface)', cursor: 'pointer', fontSize: '14px', color: 'var(--color-text-muted)' },
 
   // Mensajes
-  msgBar:      { background: 'var(--color-success-soft)', border: '1px solid #A5D6A7', color: 'var(--color-success)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },
+  msgBar:      { background: 'var(--color-success-soft)', border: '1px solid var(--color-success-soft)', color: 'var(--color-success)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },
   errorBar:    { background: 'var(--color-danger-soft)', border: '1px solid #EF9A9A', color: 'var(--color-danger)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },
 
   // Tabla
@@ -825,13 +829,13 @@ const S = {
   rolBadge:    { padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: '600', whiteSpace: 'nowrap' },
 
   // Toggle
-  toggle:      { width: '40px', height: '22px', borderRadius: '11px', position: 'relative', flexShrink: 0, transition: 'background 0.2s' },
+  toggle:      { width: '40px', height: '22px', borderRadius: '11px', position: 'relative', flexShrink: 0, transition: 'background-color var(--duration-ui) var(--ease-out)' },
   toggleThumb: { position: 'absolute', top: '3px', width: '16px', height: '16px', borderRadius: '50%', background: 'var(--color-surface)', boxShadow: '0 1px 3px rgba(0,0,0,0.3)', transition: 'transform 0.2s' },
 
   // Botones de acciones en tabla
-  actions:     { display: 'flex', gap: '6px', flexWrap: 'nowrap', whiteSpace: 'nowrap' },
+  actions:     { display: 'flex', gap: '6px', flexWrap: 'wrap', minWidth: '12rem' },
   notaCredenciales: { gridColumn: '1 / -1', margin: 0, padding: '10px 12px', background: 'var(--color-surface-hover)', border: '1px solid var(--color-border)', borderRadius: '8px', color: 'var(--color-primary-strong)', fontSize: '13px', lineHeight: 1.5 },
-  btnEdit:     { background: 'var(--color-info-soft)', color: '#1565C0', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
+  btnEdit:     { background: 'var(--color-info-soft)', color: 'var(--color-info)', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
   btnDanger:   { background: 'var(--color-danger-soft)', color: 'var(--color-danger)', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
 
   // Botones principales

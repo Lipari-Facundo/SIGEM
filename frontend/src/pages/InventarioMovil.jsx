@@ -1175,8 +1175,8 @@ const S = {
   btnHeader: { padding: '0.75rem 1rem', color: 'var(--color-primary-strong)', background: 'var(--color-surface)', border: 'none', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontWeight: 700 },
   btnDisabled: { opacity: 0.48, cursor: 'not-allowed' },
   headerIcon: { display: 'grid', placeItems: 'center', width: '4.5rem', height: '4.5rem', flexShrink: 0, borderRadius: 'var(--radius-lg)', background: 'rgba(255,255,255,0.16)', fontSize: '2.2rem' },
-  success: { marginBottom: 'var(--spacing-5)', padding: 'var(--spacing-4) var(--spacing-5)', color: 'var(--color-success)', background: 'var(--color-success-soft)', border: '1px solid #b9e4c8', borderRadius: 'var(--radius-md)' },
-  error: { marginBottom: 'var(--spacing-4)', padding: 'var(--spacing-4) var(--spacing-5)', color: 'var(--color-danger)', background: 'var(--color-danger-soft)', border: '1px solid #f1c6c6', borderRadius: 'var(--radius-md)' },
+  success: { marginBottom: 'var(--spacing-5)', padding: 'var(--spacing-4) var(--spacing-5)', color: 'var(--color-success)', background: 'var(--color-success-soft)', border: '1px solid var(--color-success-soft)', borderRadius: 'var(--radius-md)' },
+  error: { marginBottom: 'var(--spacing-4)', padding: 'var(--spacing-4) var(--spacing-5)', color: 'var(--color-danger)', background: 'var(--color-danger-soft)', border: '1px solid var(--color-danger-soft)', borderRadius: 'var(--radius-md)' },
   status: { padding: 'var(--spacing-7)', textAlign: 'center', color: 'var(--color-text-secondary)' },
   controlNotice: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(13rem, 0.42fr)', gap: 'var(--spacing-3)', alignItems: 'center', marginBottom: 'var(--spacing-4)', padding: 'var(--spacing-3) var(--spacing-4)', background: 'var(--color-warning-soft)', border: '1px solid var(--color-warning)', borderRadius: 'var(--radius-md)', color: 'var(--color-text-primary)' },
   controlNoticeText: { margin: '0.2rem 0 0', color: 'var(--color-text-secondary)', fontSize: 'var(--font-size-sm)' },
@@ -1286,6 +1286,6 @@ const S = {
   partialBadge: { color: 'var(--color-primary-strong)', background: 'var(--color-primary-soft)' },
   rejectedBadge: { color: 'var(--color-danger-strong)', background: 'var(--color-danger-soft)' },
   cancelledBadge: { color: 'var(--color-text-muted)', background: 'var(--color-surface-muted)' },
-  cancelButton: { marginTop: 'var(--spacing-4)', padding: '0.6rem 0.85rem', color: 'var(--color-danger)', background: 'transparent', border: '1px solid #e4bcbc', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontWeight: 700 },
+  cancelButton: { marginTop: 'var(--spacing-4)', padding: '0.6rem 0.85rem', color: 'var(--color-danger)', background: 'transparent', border: '1px solid var(--color-danger-soft)', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontWeight: 700 },
   completedBadge: { color: 'var(--color-success-strong)', background: 'var(--color-success-soft)' },
 };

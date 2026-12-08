@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { movilService } from '../services/api';
 import Sidebar from '../components/Sidebar';
 import { reglas, validar, hayErrores, hoyIso, MENSAJE_REVISAR } from '../utils/validaciones';
+import Modal from '../components/ui/Modal';
 
 // ─── Constantes de dominio ────────────────────────────────────────────────────
 
@@ -21,12 +22,12 @@ const ESTADOS_MOVIL = [
 ];
 
 const estadoColor = (estado) => ({
-  OPERATIVO:         { bg: '#E8F5E9', color: '#2E7D32' },
-  EN_SERVICIO:       { bg: '#E3F2FD', color: '#1565C0' },
-  EN_TRASLADO:       { bg: '#FFF8E1', color: '#F57F17' },
-  EN_MANTENIMIENTO:  { bg: '#FFF3E0', color: '#E65100' },
-  FUERA_DE_SERVICIO: { bg: '#FFEBEE', color: '#C62828' },
-}[estado] || { bg: '#F5F5F5', color: '#333' });
+  OPERATIVO:         { bg: 'var(--color-success-soft)', color: 'var(--color-success)' },
+  EN_SERVICIO:       { bg: 'var(--color-info-soft)', color: 'var(--color-info)' },
+  EN_TRASLADO:       { bg: 'var(--color-warning-soft)', color: '#F57F17' },
+  EN_MANTENIMIENTO:  { bg: 'var(--color-warning-soft)', color: 'var(--color-danger)' },
+  FUERA_DE_SERVICIO: { bg: 'var(--color-danger-soft)', color: 'var(--color-danger)' },
+}[estado] || { bg: 'var(--color-page-bg)', color: 'var(--color-text-primary)' });
 
 const tipoLabel = (tipo) =>
   TIPOS_MOVIL.find(t => t.value === tipo)?.label || tipo;
@@ -273,8 +274,7 @@ export default function Moviles() {
 
       {/* ── Modal Crear / Editar ───────────────────────────── */}
       {modal && (
-        <div style={S.overlay}>
-          <div style={S.modal}>
+        <Modal open sinMarco onClose={() => setModal(null)} panelStyle={S.modal} etiqueta="Formulario de móvil">
             <h3 style={S.modalTitle}>
               {modal === 'crear' ? '🚑 Registrar Nuevo Móvil' : '✏️ Modificar Móvil'}
             </h3>
@@ -345,27 +345,24 @@ export default function Moviles() {
                 {loading ? 'Guardando...' : 'Guardar'}
               </button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
 
       {/* ── Modal Confirmar Eliminación ────────────────────── */}
       {confirmId && (
-        <div style={S.overlay}>
-          <div style={{ ...S.modal, maxWidth: '400px', textAlign: 'center' }}>
+        <Modal open sinMarco onClose={() => setConfirmId(null)} panelStyle={{ ...S.modal, maxWidth: '400px', textAlign: 'center' }} etiqueta="Confirmar eliminación">
             <div style={{ fontSize: '48px', marginBottom: '12px' }}>⚠️</div>
             <h3 style={{ ...S.modalTitle, justifyContent: 'center' }}>¿Eliminar móvil?</h3>
-            <p style={{ color: '#666', fontSize: '14px', marginBottom: '24px' }}>
+            <p style={{ color: 'var(--color-text-muted)', fontSize: '14px', marginBottom: '24px' }}>
               Esta acción no se puede deshacer. El móvil será eliminado permanentemente del sistema.
             </p>
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
               <button onClick={() => setConfirmId(null)} style={S.btnSecondary}>Cancelar</button>
-              <button onClick={() => eliminar(confirmId)} style={{ ...S.btnPrimary, background: '#C62828' }}>
+              <button onClick={() => eliminar(confirmId)} style={{ ...S.btnPrimary, background: 'var(--color-danger)' }}>
                 Sí, eliminar
               </button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
     </div>
   );
@@ -376,7 +373,7 @@ export default function Moviles() {
 function Field({ label, error, children }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-      <label style={{ fontSize: '13px', fontWeight: '600', color: '#333' }}>{label}</label>
+      <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--color-text-primary)' }}>{label}</label>
       {children}
       {error && <small className="campo-error" role="alert">{error}</small>}
     </div>
@@ -386,14 +383,14 @@ function Field({ label, error, children }) {
 // ─── Estilos ──────────────────────────────────────────────────────────────────
 
 const S = {
-  page:        { display: 'flex', minHeight: '100vh', fontFamily: "'Segoe UI', sans-serif" },
+  page:        { display: 'flex', minHeight: '100vh', },
   main:        { flex: 1, background: 'var(--color-surface-hover)', padding: '24px' },
   header:      { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', gap: '14px', flexWrap: 'wrap' },
   h1:          { fontSize: '26px', fontWeight: '700', color: 'var(--color-text-primary)', margin: 0 },
   sub:         { color: 'var(--color-border-input)', margin: '4px 0 0', fontSize: '13px' },
   searchBar:   { marginBottom: '16px' },
   searchInput: { width: '100%', padding: '11px 16px', borderRadius: '8px', border: '1.5px solid var(--color-primary-soft)', fontSize: '14px', outline: 'none', background: 'var(--color-surface)', boxSizing: 'border-box' },
-  msgBar:      { background: 'var(--color-success-soft)', border: '1px solid #A5D6A7', color: 'var(--color-success)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },
+  msgBar:      { background: 'var(--color-success-soft)', border: '1px solid var(--color-success-soft)', color: 'var(--color-success)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },
   errorBar:    { background: 'var(--color-danger-soft)', border: '1px solid #EF9A9A', color: 'var(--color-danger)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },
   tableCard:   { background: 'var(--color-surface)', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)', overflow: 'auto' },
   table:       { width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' },
@@ -408,7 +405,7 @@ const S = {
   actions:     { display: 'flex', gap: '6px', flexWrap: 'wrap' },
   btnPrimary:  { background: 'linear-gradient(135deg, var(--color-primary), #2A9090)', color: 'var(--color-surface)', border: 'none', borderRadius: '8px', padding: '10px 20px', cursor: 'pointer', fontSize: '14px', fontWeight: '600' },
   btnSecondary:{ background: 'var(--color-surface-hover)', color: 'var(--color-primary)', border: '1.5px solid var(--color-primary)', borderRadius: '8px', padding: '10px 20px', cursor: 'pointer', fontSize: '14px' },
-  btnEdit:     { background: 'var(--color-info-soft)', color: '#1565C0', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
+  btnEdit:     { background: 'var(--color-info-soft)', color: 'var(--color-info)', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
   btnDanger:   { background: 'var(--color-danger-soft)', color: 'var(--color-danger)', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
   overlay:     { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' },
   modal:       { background: 'var(--color-surface)', borderRadius: '16px', padding: '24px', width: '100%', maxWidth: '680px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' },

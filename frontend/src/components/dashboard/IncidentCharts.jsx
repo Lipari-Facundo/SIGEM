@@ -18,9 +18,10 @@ import KpiSummary from './KpiSummary';
 import BarChart from './BarChart';
 import { incidenteService, movilService } from '../../services/api';
 import { diaLocalServidor, enRangoDias } from '../../utils/fechas';
+import { CHART, COLOR_ESTADO, colorDe } from '../../utils/chartColors';
+import { etiquetaEstado } from '../../utils/estados';
 
-const TEAL = '#1B6B6B';
-const DONUT_COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#FF6B6B'];
+const TEAL = CHART.primario;
 
 function CustomTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
@@ -41,13 +42,13 @@ function HorizontalBarChart({ data, ariaLabel }) {
     <div style={S.responsiveChart} role="img" aria-label={ariaLabel}>
       <ResponsiveContainer width="100%" height={250}>
         <RechartsBarChart data={data} layout="vertical" margin={{ top: 8, right: 12, left: 4, bottom: 8 }}>
-          <CartesianGrid horizontal={false} vertical stroke="#E5EFF0" />
+          <CartesianGrid horizontal={false} vertical stroke={CHART.grilla} />
           <XAxis
             type="number"
             allowDecimals={false}
             axisLine={false}
             tickLine={false}
-            tick={{ fill: '#4D6D75', fontSize: 11 }}
+            tick={{ fill: CHART.eje, fontSize: 11 }}
           />
           <YAxis
             type="category"
@@ -55,12 +56,12 @@ function HorizontalBarChart({ data, ariaLabel }) {
             width={124}
             axisLine={false}
             tickLine={false}
-            tick={{ fill: '#0F2A2A', fontSize: 11 }}
+            tick={{ fill: CHART.texto, fontSize: 11 }}
           />
-          <Tooltip content={<CustomTooltip />} cursor={{ fill: '#F1F8F8' }} />
+          <Tooltip content={<CustomTooltip />} cursor={{ fill: CHART.cursor }} />
           <Bar dataKey="value" radius={[0, 5, 5, 0]} barSize={18}>
-            {data.map((entry, index) => (
-              <Cell key={entry.label} fill={DONUT_COLORS[index % DONUT_COLORS.length]} />
+            {data.map((entry) => (
+              <Cell key={entry.label} fill={CHART.primario} />
             ))}
           </Bar>
         </RechartsBarChart>
@@ -76,7 +77,7 @@ function DoughnutChart({ data, ariaLabel }) {
         <PieChart>
           <Pie data={data} dataKey="value" nameKey="name" innerRadius="52%" outerRadius="78%" paddingAngle={3}>
             {data.map((entry, index) => (
-              <Cell key={entry.name} fill={DONUT_COLORS[index % DONUT_COLORS.length]} />
+              <Cell key={entry.name} fill={colorDe(entry.clave, index)} />
             ))}
           </Pie>
           <Tooltip content={<CustomTooltip />} />
@@ -85,7 +86,7 @@ function DoughnutChart({ data, ariaLabel }) {
       <div style={S.doughnutLegend} aria-label="Referencias del gráfico">
         {data.map((entry, index) => (
           <span key={entry.name} style={S.legendItem}>
-            <span style={{ ...S.legendDot, background: DONUT_COLORS[index % DONUT_COLORS.length] }} />
+            <span style={{ ...S.legendDot, background: colorDe(entry.clave, index) }} />
             {entry.name}
           </span>
         ))}
@@ -195,7 +196,8 @@ export default function IncidentCharts({ startDate = '', endDate = '' }) {
   }, [series]);
 
   const fleetStatusData = useMemo(() => Object.entries(fleetStatus).map(([status, value]) => ({
-    name: status.replaceAll('_', ' '),
+    clave: status,
+    name: etiquetaEstado(status),
     value: Number(value) || 0,
   })).filter((item) => item.value > 0), [fleetStatus]);
 
@@ -218,12 +220,12 @@ export default function IncidentCharts({ startDate = '', endDate = '' }) {
     <div style={S.container}>
       {error ? <div style={S.errorBanner}>{error}</div> : null}
 
-      <section className="col-span-1 xl:col-span-12 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 kpi-summary-wrapper" aria-label="Resumen de indicadores">
+      <section className="kpi-summary-wrapper" aria-label="Resumen de indicadores">
         {loading ? Array.from({ length: 4 }).map((_, index) => <SkeletonCard key={index} />) : <KpiSummary items={kpis.slice(0, 4)} className="kpi-summary-grid" itemClassName="col-span-1" />}
       </section>
 
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-6 dashboard-grid">
-        <div className="xl:col-span-8 dashboard-grid__wide">
+      <section className="dashboard-grid">
+        <div className="dashboard-col dashboard-col-8">
           <ChartCard title="Incidentes a lo largo del tiempo" description="Tendencia de incidentes por día en el rango seleccionado." loading={loading}>
             {loading ? <SkeletonCard /> : lineData.length ? (
               <BarChart data={lineData} vertical={true} height={120} xAxisTitle="Fecha" yAxisTitle="Incidentes" />
@@ -231,7 +233,7 @@ export default function IncidentCharts({ startDate = '', endDate = '' }) {
           </ChartCard>
         </div>
 
-        <div className="xl:col-span-4 dashboard-grid__half">
+        <div className="dashboard-col dashboard-col-4">
           <ChartCard title="Hallazgo clave" description="Puntos de atención rápida">
             <div style={S.insightList}>
               <div style={S.insightItem}>
@@ -250,19 +252,19 @@ export default function IncidentCharts({ startDate = '', endDate = '' }) {
           </ChartCard>
         </div>
 
-        <div className="xl:col-span-6 dashboard-grid__half">
+        <div className="dashboard-col dashboard-col-6">
           <ChartCard title="Motivos de llamada" description="Los motivos más comunes de llamadas en el periodo." loading={loading}>
             {loading ? <SkeletonCard /> : motives.length ? <HorizontalBarChart data={motives} ariaLabel="Comparación de motivos de incidentes" /> : <div style={S.empty}>No hay datos para este rango.</div>}
           </ChartCard>
         </div>
 
-        <div className="xl:col-span-6 dashboard-grid__half">
+        <div className="dashboard-col dashboard-col-6">
           <ChartCard title="Vehículos con más incidentes" description="Top móviles por volumen de registros." loading={loading}>
             {loading ? <SkeletonCard /> : vehicles.length ? <HorizontalBarChart data={vehicles} ariaLabel="Vehículos con más incidentes" /> : <div style={S.empty}>No hay datos para este rango.</div>}
           </ChartCard>
         </div>
 
-        <div className="xl:col-span-4 dashboard-grid__half">
+        <div className="dashboard-col dashboard-col-4">
           <ChartCard title="Estado de la flota" description="Distribución actual de los móviles por estado." loading={loading}>
             {loading ? <SkeletonCard /> : fleetStatusData.length ? (
               <DoughnutChart data={fleetStatusData} ariaLabel="Distribución del estado de la flota" />
@@ -270,20 +272,20 @@ export default function IncidentCharts({ startDate = '', endDate = '' }) {
           </ChartCard>
         </div>
 
-        <div className="xl:col-span-8 dashboard-grid__wide">
+        <div className="dashboard-col dashboard-col-8">
           <ChartCard title="Incidentes por prioridad" description="Registros diarios apilados en el rango seleccionado." loading={loading}>
             {loading ? <SkeletonCard /> : incidentsByPriority.length ? (
               <div style={S.rechartsFrame}>
                 <ResponsiveContainer width="100%" height={260}>
                   <RechartsBarChart data={incidentsByPriority} margin={{ top: 8, right: 12, left: -12, bottom: 8 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART.grilla} />
                     <XAxis dataKey="label" tick={{ fontSize: 11 }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                     <Tooltip content={<CustomTooltip />} />
                     <Legend wrapperStyle={S.legend} />
-                    <Bar dataKey="ALTA" name="Alta" stackId="priority" fill="#C62828" />
-                    <Bar dataKey="MEDIA" name="Media" stackId="priority" fill="#E65100" />
-                    <Bar dataKey="BAJA" name="Baja" stackId="priority" fill="#2E7D32" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="ALTA" name="Alta" stackId="priority" fill={COLOR_ESTADO.ALTA} />
+                    <Bar dataKey="MEDIA" name="Media" stackId="priority" fill={COLOR_ESTADO.MEDIA} />
+                    <Bar dataKey="BAJA" name="Baja" stackId="priority" fill={COLOR_ESTADO.BAJA} radius={[4, 4, 0, 0]} />
                   </RechartsBarChart>
                 </ResponsiveContainer>
               </div>
@@ -307,7 +309,7 @@ const S = {
   filterInput: { width: '100%', padding: '0.7rem 0.8rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', fontSize: 'var(--font-size-sm)', color: 'var(--color-text-primary)' },
   presetGroup: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 'var(--spacing-2)' },
   presetButton: { appearance: 'none', background: 'var(--color-primary)', border: 'none', borderRadius: 'var(--radius-md)', color: 'var(--color-on-primary)', padding: '0.65rem 0.75rem', fontWeight: 700, cursor: 'pointer', fontSize: '0.78rem' },
-  errorBanner: { padding: '0.9rem 1rem', borderRadius: 'var(--radius-md)', background: '#FEF3F2', color: 'var(--color-danger)', border: '1px solid #FECACA' },
+  errorBanner: { padding: '0.9rem 1rem', borderRadius: 'var(--radius-md)', background: 'var(--color-danger-soft)', color: 'var(--color-danger)', border: '1px solid var(--color-danger-soft)' },
   kpiSection: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 'var(--spacing-4)' },
   skeletonCard: { minHeight: '120px', borderRadius: 'var(--radius-lg)', background: 'var(--color-surface-muted)' },
   empty: { minHeight: '150px', display: 'grid', placeItems: 'center', color: 'var(--color-text-secondary)', borderRadius: 'var(--radius-lg)', background: 'var(--color-surface-alt)' },
@@ -316,7 +318,7 @@ const S = {
   doughnutLegend: { display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '0.7rem 1rem', padding: '0 0.25rem' },
   legendItem: { display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: 'var(--color-text-secondary)', fontSize: '0.7rem', whiteSpace: 'nowrap' },
   legendDot: { width: '0.5rem', height: '0.5rem', borderRadius: '50%', flex: '0 0 auto' },
-  tooltip: { display: 'grid', gap: '0.25rem', padding: '0.65rem 0.8rem', borderRadius: '0.6rem', background: '#fff', color: '#0F2A2A', boxShadow: '0 8px 20px rgba(15, 42, 42, 0.18)', fontSize: '0.75rem', border: '1px solid #D9E5E5' },
+  tooltip: { display: 'grid', gap: '0.25rem', padding: '0.65rem 0.8rem', borderRadius: '0.6rem', background: 'var(--color-surface)', color: 'var(--color-text-primary)', boxShadow: '0 8px 20px rgba(15, 42, 42, 0.18)', fontSize: '0.75rem', border: '1px solid var(--color-border)' },
   insightList: { display: 'grid', gap: 'var(--spacing-3)' },
   insightItem: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--spacing-3)', background: 'var(--color-surface-alt)', borderRadius: 'var(--radius-md)', padding: '0.8rem 0.9rem', border: '1px solid var(--color-border)' },
   insightLabel: { color: 'var(--color-text-secondary)', fontSize: 'var(--font-size-sm)', fontWeight: 600 },

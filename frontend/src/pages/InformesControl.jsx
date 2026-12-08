@@ -7,6 +7,7 @@ import { controlService } from '../services/api';
 import { fechaServidor, formatearFechaHora } from '../utils/fechas';
 import { useAuth } from '../context/AuthContext';
 import { encabezadoInforme, pieInforme, nombreArchivo } from '../utils/pdf';
+import Modal from '../components/ui/Modal';
 
 const RESULTADO_FILTROS = [
   { value: 'TODOS', label: 'Todos' },
@@ -21,6 +22,7 @@ export default function InformesControl() {
   const [filtroMovil, setFiltroMovil] = useState('TODOS');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [cargaFallida, setCargaFallida] = useState(false);
   const [detalle, setDetalle] = useState(null);
 
   useEffect(() => {
@@ -32,6 +34,7 @@ export default function InformesControl() {
       const response = await controlService.listar();
       setControles(response.data || []);
     } catch (exception) {
+      setCargaFallida(true);
       setError(exception.response?.data?.message || 'No se pudieron cargar los informes.');
     } finally {
       setLoading(false);
@@ -182,7 +185,7 @@ export default function InformesControl() {
           )}
         </div>
 
-        {loading ? <div style={S.status}>Cargando informes...</div> : controlesFiltrados.length === 0 ? (
+        {loading ? <div style={S.status}>Cargando informes...</div> : cargaFallida ? null : controlesFiltrados.length === 0 ? (
           <div style={S.emptyState}>
             <strong>{controles.length ? 'No hay controles con estos filtros' : 'Todavía no hay controles registrados'}</strong>
             <span>{controles.length ? 'Probá cambiar el resultado o seleccionar otro móvil.' : 'Los controles enviados desde los móviles aparecerán aquí.'}</span>
@@ -229,8 +232,7 @@ export default function InformesControl() {
         )}
 
         {detalle && (
-          <div style={S.modalOverlay} onClick={() => setDetalle(null)}>
-            <div style={S.modal} onClick={(event) => event.stopPropagation()}>
+          <Modal open sinMarco onClose={() => setDetalle(null)} cerrarAlClickFuera panelStyle={S.modal} etiqueta="Detalle del control">
               <div style={S.modalHeader}>
                 <div>
                   <div style={S.overline}>Detalle del control</div>
@@ -307,8 +309,7 @@ export default function InformesControl() {
 
                 <Button onClick={exportarPDF}>Exportar PDF</Button>
               </div>
-            </div>
-          </div>
+            </Modal>
         )}
       </main>
     </div>

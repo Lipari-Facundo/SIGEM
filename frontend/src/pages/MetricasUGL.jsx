@@ -6,17 +6,17 @@ import { fechaServidor, diaLocalServidor, enRangoDias } from '../utils/fechas';
 // ─── Mapeos y Constantes de Filtro ──────────────────────────────────────────
 
 const PRIORIDAD_COLORS = {
-  ALTA:  { bg: '#FFEBEE', color: '#C62828' },
-  MEDIA: { bg: '#FFF8E1', color: '#F57F17' },
-  BAJA:  { bg: '#E8F5E9', color: '#2E7D32' },
+  ALTA:  { background: 'var(--color-danger-soft)', color: 'var(--color-danger)' },
+  MEDIA: { background: 'var(--color-warning-soft)', color: '#F57F17' },
+  BAJA:  { background: 'var(--color-success-soft)', color: 'var(--color-success)' },
 };
 
 const ESTADO_COLORS = {
-  PENDIENTE:  { bg: '#FFF8E1', color: '#F57F17' },
-  PENDIENTE_REASIGNACION: { bg: '#FFEBEE', color: '#B91F1F' },
-  EN_PROCESO: { bg: '#E3F2FD', color: '#1565C0' },
-  RECHAZADO:  { bg: '#FFEBEE', color: '#C62828' },
-  FINALIZADO: { bg: '#E8F5E9', color: '#2E7D32' },
+  PENDIENTE:  { background: 'var(--color-warning-soft)', color: '#F57F17' },
+  PENDIENTE_REASIGNACION: { background: 'var(--color-danger-soft)', color: 'var(--color-danger)' },
+  EN_PROCESO: { background: 'var(--color-info-soft)', color: 'var(--color-info)' },
+  RECHAZADO:  { background: 'var(--color-danger-soft)', color: 'var(--color-danger)' },
+  FINALIZADO: { background: 'var(--color-success-soft)', color: 'var(--color-success)' },
 };
 
 const ESTADO_LABELS = {
@@ -171,7 +171,7 @@ export default function MetricasUGL({ desde = '', hasta = '' }) {
                         style={{
                           ...S.chip,
                           background: activo ? col : 'var(--color-surface, #fff)',
-                          color: activo ? '#fff' : 'var(--color-text-secondary)',
+                          color: activo ? 'var(--color-surface)' : 'var(--color-text-secondary)',
                           borderColor: activo ? col : 'var(--color-border)',
                         }}
                       >
@@ -196,7 +196,7 @@ export default function MetricasUGL({ desde = '', hasta = '' }) {
                         style={{
                           ...S.chip,
                           background: activo ? col : 'var(--color-surface, #fff)',
-                          color: activo ? '#fff' : 'var(--color-text-secondary)',
+                          color: activo ? 'var(--color-surface)' : 'var(--color-text-secondary)',
                           borderColor: activo ? col : 'var(--color-border)',
                         }}
                       >
@@ -250,7 +250,7 @@ export default function MetricasUGL({ desde = '', hasta = '' }) {
                           <td style={S.td}>{inc.ubicacion || '—'}</td>
                           <td style={S.td}>
                             {inc.prioridad ? (
-                              <span style={{ ...S.badge, background: pc.bg || '#eee', color: pc.color || '#333' }}>
+                              <span style={{ ...S.badge, background: pc.background || 'var(--color-page-bg)', color: pc.color || 'var(--color-text-primary)' }}>
                                 {inc.prioridad}
                               </span>
                             ) : (
@@ -259,7 +259,7 @@ export default function MetricasUGL({ desde = '', hasta = '' }) {
                           </td>
                           <td style={S.td}>
                             {inc.estado ? (
-                              <span style={{ ...S.badge, background: ec.bg || '#eee', color: ec.color || '#333' }}>
+                              <span style={{ ...S.badge, background: ec.background || 'var(--color-page-bg)', color: ec.color || 'var(--color-text-primary)' }}>
                                 {ESTADO_LABELS[inc.estado] || inc.estado}
                               </span>
                             ) : (
