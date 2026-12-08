@@ -35,10 +35,12 @@ public class MantenimientoEquipo {
     @Column(name = "fecha_realizacion", nullable = false, updatable = false)
     private LocalDate fechaRealizacion;
 
+    @UsuarioResumidoJson
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "responsable_id", nullable = false, updatable = false)
     private Usuario responsable;
 
+    @UsuarioResumidoJson
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "actor_id", updatable = false)
     private Usuario actor;

@@ -16,8 +16,10 @@ public class UsuarioDTO {
     private String username;
     private String password;
     @Size(max = 100, message = "El nombre no puede superar 100 caracteres")
+    @Pattern(regexp = PatronesValidacion.NOMBRE_PERSONA, message = "El nombre solo puede tener letras, espacios, punto, apóstrofo o guion")
     private String nombre;
     @Size(max = 100, message = "El apellido no puede superar 100 caracteres")
+    @Pattern(regexp = PatronesValidacion.NOMBRE_PERSONA, message = "El apellido solo puede tener letras, espacios, punto, apóstrofo o guion")
     private String apellido;
     @NotBlank(message = "El DNI es obligatorio")
     @Pattern(regexp = "^\\d{7,8}$", message = "El DNI debe tener 7 u 8 números, sin puntos")
@@ -31,6 +33,7 @@ public class UsuarioDTO {
     @Past(message = "La fecha de nacimiento debe ser anterior a hoy")
     private LocalDate fechaNacimiento;
     @Size(max = 500, message = "El domicilio no puede superar 500 caracteres")
+    @Pattern(regexp = PatronesValidacion.CON_LETRAS, message = "El domicilio debe incluir letras, no solo números o símbolos")
     private String domicilio;
     private String fotoPerfil;
     @JsonFormat(shape = JsonFormat.Shape.STRING)

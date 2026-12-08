@@ -3,7 +3,7 @@
   background: var(--color-page-bg);
 }
 
-.controlPage .controlMain {
+:is(.controlPage, .controlPortal) .controlMain {
   flex: 1;
   width: auto !important;
   max-width: none;
@@ -13,7 +13,7 @@
   gap: 12px !important;
 }
 
-.controlPage .controlMain > header {
+:is(.controlPage, .controlPortal) .controlMain > header {
   align-items: flex-end;
   gap: 16px !important;
   align-items: flex-end !important;
@@ -25,7 +25,7 @@
   min-width: 0;
 }
 
-.controlPage h1 {
+:is(.controlPage, .controlPortal) h1 {
   font-size: clamp(1.45rem, 2vw, 1.8rem) !important;
 }
 
@@ -43,7 +43,7 @@
   color: var(--color-text-primary);
 }
 
-.controlPage .control-progress {
+:is(.controlPage, .controlPortal) .control-progress {
   display: grid;
   gap: 7px;
   min-width: 210px;
@@ -70,7 +70,7 @@
   transition: width 180ms ease;
 }
 
-.controlPage .tabs {
+:is(.controlPage, .controlPortal) .tabs {
   gap: 4px !important;
   width: fit-content;
   max-width: 100%;
@@ -78,7 +78,7 @@
   overflow: visible !important;
 }
 
-.controlPage .tab {
+:is(.controlPage, .controlPortal) .tab {
   min-height: 36px !important;
   padding: 7px 12px !important;
   border: 1px solid transparent !important;
@@ -86,13 +86,13 @@
   font-size: 0.84rem;
 }
 
-.controlPage .tabActive {
+:is(.controlPage, .controlPortal) .tabActive {
   border-color: var(--color-border) !important;
   background: var(--color-surface) !important;
   box-shadow: var(--shadow-sm);
 }
 
-.controlPage .controlWorkspace {
+:is(.controlPage, .controlPortal) .controlWorkspace {
   display: grid !important;
   grid-template-columns: 238px minmax(0, 1fr);
   align-items: start;
@@ -101,7 +101,7 @@
 
 .controlCategoryPanel {
   position: sticky;
-  top: 12px;
+  top: calc(var(--sigem-topbar-h, 0px) + 12px);
   display: flex;
   max-height: calc(100vh - 24px);
   min-height: 250px;
@@ -157,7 +157,7 @@
 }
 
 .controlCategoryButton.is-active {
-  border-color: #b7dcda;
+  border-color: var(--color-border-strong);
   background: var(--color-primary-soft);
   color: var(--color-primary-strong);
 }
@@ -184,7 +184,7 @@
 
 .controlCategoryStatus {
   grid-column: 2 / -1;
-  font-size: 0.68rem;
+  font-size: var(--font-size-xxs);
   line-height: 1.15;
 }
 
@@ -195,12 +195,12 @@
 
 .controlCategoryStatus.is-complete,
 .control-item-status.is-complete {
-  color: var(--color-success-strong, #17653a);
+  color: var(--color-success-strong, var(--color-success-strong));
 }
 
 .controlCategoryStatus.is-warning,
 .control-item-status.is-warning {
-  color: var(--color-warning-strong, #925600);
+  color: var(--color-warning-strong, var(--color-warning));
 }
 
 .controlCategoryActions {
@@ -218,7 +218,7 @@
   font-size: 0.75rem;
 }
 
-.controlPage .controlContent {
+:is(.controlPage, .controlPortal) .controlContent {
   display: grid;
   min-width: 0;
   gap: 9px;
@@ -311,31 +311,31 @@
   padding: 2px 6px;
   border-radius: 999px;
   background: var(--color-surface-muted);
-  font-size: 0.66rem !important;
+  font-size: var(--font-size-xxs) !important;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .control-item-status.is-pending {
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
 }
 
 .control-item-status.is-complete {
-  background: #e8f5ed;
+  background: var(--color-success-soft);
 }
 
 .control-item-status.is-warning {
-  background: #fff3d8;
+  background: var(--color-warning-soft);
 }
 
 .control-item-status.is-shortage {
-  color: var(--color-danger-strong, #9d2929);
-  background: #fce9e7;
+  color: var(--color-danger-strong, var(--color-danger-strong));
+  background: var(--color-danger-soft);
 }
 
 .control-item-status.is-unavailable {
-  color: var(--color-danger-strong, #9d2929);
-  background: #fce9e7;
+  color: var(--color-danger-strong, var(--color-danger-strong));
+  background: var(--color-danger-soft);
 }
 
 .control-count-controls {
@@ -346,30 +346,30 @@
   gap: 3px !important;
 }
 
-.controlPage .control-choice,
-.controlPage .control-action,
-.controlPage .control-segment,
-.controlPage .control-reason,
-.controlPage .control-note-toggle {
+:is(.controlPage, .controlPortal) .control-choice,
+:is(.controlPage, .controlPortal) .control-action,
+:is(.controlPage, .controlPortal) .control-segment,
+:is(.controlPage, .controlPortal) .control-reason,
+:is(.controlPage, .controlPortal) .control-note-toggle {
   min-height: 31px !important;
   padding: 4px 8px !important;
   border-radius: 5px !important;
   font-size: 0.73rem;
 }
 
-.controlPage .control-choice {
+:is(.controlPage, .controlPortal) .control-choice {
   min-width: 31px !important;
 }
 
-.controlPage .control-select,
-.controlPage .control-serial,
-.controlPage .control-note-input {
+:is(.controlPage, .controlPortal) .control-select,
+:is(.controlPage, .controlPortal) .control-serial,
+:is(.controlPage, .controlPortal) .control-note-input {
   min-height: 32px !important;
   padding: 4px 7px !important;
   font-size: 0.76rem;
 }
 
-.controlPage .control-step-button {
+:is(.controlPage, .controlPortal) .control-step-button {
   width: 30px !important;
   height: 30px !important;
 }
@@ -380,26 +380,26 @@
   gap: 6px 12px !important;
 }
 
-.controlPage .controlField {
+:is(.controlPage, .controlPortal) .controlField {
   gap: 3px !important;
 }
 
-.controlPage .controlFieldLabel {
-  font-size: 0.68rem !important;
+:is(.controlPage, .controlPortal) .controlFieldLabel {
+  font-size: var(--font-size-xxs) !important;
 }
 
-.controlPage .reasonBlock {
+:is(.controlPage, .controlPortal) .reasonBlock {
   grid-column: 1 / -1;
   display: flex !important;
   align-items: center;
   gap: 5px !important;
 }
 
-.controlPage .reasonBlock > div {
+:is(.controlPage, .controlPortal) .reasonBlock > div {
   gap: 4px !important;
 }
 
-.controlPage .control-note-input {
+:is(.controlPage, .controlPortal) .control-note-input {
   min-height: 31px !important;
   max-width: 340px;
 }
@@ -426,7 +426,7 @@
   padding: 8px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.96);
+  background: color-mix(in srgb, var(--color-surface) 96%, transparent);
   box-shadow: var(--shadow-sm);
   backdrop-filter: blur(8px);
 }
@@ -438,40 +438,40 @@
   font-size: 0.78rem;
 }
 
-.controlPage .historySection {
+:is(.controlPage, .controlPortal) .historySection {
   gap: 8px !important;
 }
 
-.controlPage .listTable {
+:is(.controlPage, .controlPortal) .listTable {
   gap: 6px !important;
 }
 
-.controlPage .controlCard {
+:is(.controlPage, .controlPortal) .controlCard {
   gap: 12px !important;
   padding: 10px 12px !important;
   border-radius: var(--radius-md) !important;
   box-shadow: none !important;
 }
 
-.controlPage .controlCardMain {
+:is(.controlPage, .controlPortal) .controlCardMain {
   gap: 6px !important;
 }
 
-.controlPage .controlStats {
+:is(.controlPage, .controlPortal) .controlStats {
   gap: 4px 14px !important;
 }
 
-.controlPage .controlCard .detailButton {
+:is(.controlPage, .controlPortal) .controlCard .detailButton {
   min-height: 34px !important;
   padding: 5px 9px !important;
 }
 
 @media (max-width: 1180px) {
-  .controlPage .controlMain {
+  :is(.controlPage, .controlPortal) .controlMain {
     padding: 16px !important;
   }
 
-  .controlPage .controlWorkspace {
+  :is(.controlPage, .controlPortal) .controlWorkspace {
     grid-template-columns: 210px minmax(0, 1fr);
   }
 
@@ -481,11 +481,11 @@
 }
 
 @media (max-width: 860px) {
-  .controlPage .controlMain {
+  :is(.controlPage, .controlPortal) .controlMain {
     padding: 68px 12px 14px;
   }
 
-  .controlPage .controlWorkspace {
+  :is(.controlPage, .controlPortal) .controlWorkspace {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -513,11 +513,11 @@
 }
 
 @media (max-width: 560px) {
-  .controlPage .controlMain > header {
+  :is(.controlPage, .controlPortal) .controlMain > header {
     align-items: stretch;
   }
 
-  .controlPage .control-progress {
+  :is(.controlPage, .controlPortal) .control-progress {
     min-width: 0;
   }
 
@@ -533,11 +533,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .controlPage .controlCard {
+  :is(.controlPage, .controlPortal) .controlCard {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .controlPage .controlCard .detailButton {
+  :is(.controlPage, .controlPortal) .controlCard .detailButton {
     justify-self: start;
   }
 }
@@ -547,7 +547,7 @@
   background: rgba(8, 30, 34, 0.58) !important;
 }
 
-.controlPage .controlHistoryModal {
+:is(.controlPage, .controlPortal) .controlHistoryModal {
   display: flex !important;
   width: min(1280px, calc(100vw - 24px)) !important;
   max-width: 1280px;
@@ -556,7 +556,7 @@
   gap: 0 !important;
   overflow: hidden !important;
   padding: 0 !important;
-  border: 1px solid #cbdcde;
+  border: 1px solid var(--color-border);
   border-radius: 12px;
   box-shadow: 0 24px 70px rgba(8, 30, 34, 0.24);
 }
@@ -570,7 +570,7 @@
   flex: 0 0 auto;
   padding: 18px 22px 14px;
   border-bottom: 1px solid var(--color-border);
-  background: linear-gradient(115deg, #f8fcfc 0%, #fff 68%);
+  background: linear-gradient(115deg, var(--color-surface-alt) 0%, var(--color-surface) 68%);
 }
 
 .controlHistoryTitleBlock {
@@ -580,7 +580,7 @@
 .controlHistoryEyebrow {
   margin: 0 0 4px;
   color: var(--color-primary-strong);
-  font-size: 0.68rem;
+  font-size: var(--font-size-xxs);
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -649,7 +649,7 @@
 
 .controlHistoryMeta > span > strong {
   color: var(--color-text-muted);
-  font-size: 0.64rem;
+  font-size: var(--font-size-xxs);
   font-weight: 700;
 }
 
@@ -663,18 +663,18 @@
 
 .controlHistoryStatus.is-complete,
 .controlHistoryStatus.is-conforming {
-  border-color: #c6e5d1;
-  background: #edf8f1;
-  color: #17653a;
+  border-color: var(--color-success-soft);
+  background: var(--color-success-soft);
+  color: var(--color-success-strong);
 }
 
 .controlHistoryStatus.is-nonconforming {
-  border-color: #eddcb5;
-  background: #fff7e6;
-  color: #8a5700;
+  border-color: var(--color-warning-soft);
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
 }
 
-.controlPage .controlHistoryBody {
+:is(.controlPage, .controlPortal) .controlHistoryBody {
   display: grid;
   min-height: 0;
   gap: 10px !important;
@@ -714,12 +714,12 @@
 }
 
 .controlHistoryMetrics > div:nth-child(2) strong {
-  color: var(--color-danger-strong, #9d2929);
+  color: var(--color-danger-strong, var(--color-danger-strong));
 }
 
 .controlHistoryMetrics > div:nth-child(3) strong,
 .controlHistoryMetrics > div:nth-child(4) strong {
-  color: var(--color-warning-strong, #925600);
+  color: var(--color-warning-strong, var(--color-warning));
 }
 
 .controlHistoryGeneralNote {
@@ -754,7 +754,7 @@
 }
 
 .controlHistoryCategory.has-issues {
-  border-left: 3px solid #d5a548;
+  border-left: 3px solid var(--color-warning);
 }
 
 .controlHistoryCategory > summary {
@@ -788,19 +788,19 @@
   justify-self: start;
   padding: 2px 6px;
   border-radius: 999px;
-  font-size: 0.66rem;
+  font-size: var(--font-size-xxs);
   font-weight: 800;
   white-space: nowrap;
 }
 
 .controlHistoryCategoryState.is-ok {
-  background: #edf8f1;
-  color: #17653a;
+  background: var(--color-success-soft);
+  color: var(--color-success-strong);
 }
 
 .controlHistoryCategoryState.is-warning {
-  background: #fff5df;
-  color: #8a5700;
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
 }
 
 .controlHistoryCategoryIssues {
@@ -808,8 +808,8 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px 8px;
-  color: #8a5700;
-  font-size: 0.67rem;
+  color: var(--color-warning);
+  font-size: var(--font-size-xxs);
   font-weight: 700;
 }
 
@@ -845,9 +845,9 @@
 
 .controlHistoryTable th {
   padding: 7px 9px;
-  background: #f2f7f7;
+  background: var(--color-surface-hover);
   color: var(--color-text-secondary);
-  font-size: 0.67rem;
+  font-size: var(--font-size-xxs);
   font-weight: 800;
   text-align: left;
 }
@@ -860,36 +860,36 @@
 
 .controlHistoryTable td {
   padding: 7px 9px;
-  border-top: 1px solid #e8eeee;
+  border-top: 1px solid var(--color-surface-muted);
   vertical-align: top;
   overflow-wrap: anywhere;
 }
 
 .controlHistoryTable tbody tr.has-issues td {
-  background: #fffcf5;
+  background: var(--color-surface);
 }
 
 .controlHistoryTable tbody tr.has-issues td:first-child {
-  box-shadow: inset 2px 0 #e0b558;
+  box-shadow: inset 2px 0 var(--color-warning);
 }
 
 .controlHistoryItemMeta {
   display: block;
   margin-top: 2px;
   color: var(--color-text-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-xxs);
 }
 
 .controlHistoryItemNote {
   display: block;
   margin-top: 5px;
-  color: #815511;
+  color: var(--color-warning-strong);
   font-size: 0.7rem;
   line-height: 1.35;
 }
 
 .controlHistoryItemNote strong {
-  color: #704700;
+  color: var(--color-warning-strong);
 }
 
 .controlHistoryDifference {
@@ -897,7 +897,7 @@
 }
 
 .controlHistoryDifference.is-negative {
-  color: var(--color-danger-strong, #9d2929);
+  color: var(--color-danger-strong, var(--color-danger-strong));
   font-weight: 800;
 }
 
@@ -911,7 +911,7 @@
 }
 
 .controlHistoryItemState.is-warning {
-  color: #8a5700;
+  color: var(--color-warning);
   font-weight: 800;
 }
 
@@ -926,7 +926,7 @@
     padding-right: 28px;
   }
 
-  .controlPage .controlHistoryBody {
+  :is(.controlPage, .controlPortal) .controlHistoryBody {
     padding: 10px 12px 14px;
   }
 }
@@ -936,7 +936,7 @@
     padding: 6px !important;
   }
 
-  .controlPage .controlHistoryModal {
+  :is(.controlPage, .controlPortal) .controlHistoryModal {
     width: calc(100vw - 12px) !important;
     max-height: calc(100vh - 12px) !important;
   }
@@ -1017,7 +1017,7 @@
     margin-bottom: 2px;
     color: var(--color-text-muted);
     content: attr(data-label);
-    font-size: 0.63rem;
+    font-size: var(--font-size-xxs);
     font-weight: 800;
   }
 

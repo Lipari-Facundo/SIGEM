@@ -1,6 +1,5 @@
 package com.sigem.backend.model;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -12,7 +11,7 @@ public class Guardia {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @JsonIgnoreProperties({"password", "authorities"})
+    @UsuarioResumidoJson
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "enfermero_id", nullable = false)
     private Usuario enfermero;

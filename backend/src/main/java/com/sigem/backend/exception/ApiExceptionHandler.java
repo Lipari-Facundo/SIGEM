@@ -56,6 +56,11 @@ public class ApiExceptionHandler {
         return respuesta(HttpStatus.METHOD_NOT_ALLOWED, "Operación no permitida sobre este recurso");
     }
 
+    @ExceptionHandler(ServicioNoDisponibleException.class)
+    public ResponseEntity<Map<String, String>> handleNoDisponible(ServicioNoDisponibleException ex) {
+        return respuesta(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+    }
+
     @ExceptionHandler({ResourceNotFoundException.class})
     public ResponseEntity<Map<String, String>> handleNotFound(ResourceNotFoundException ex) {
         return respuesta(HttpStatus.NOT_FOUND, ex.getMessage());

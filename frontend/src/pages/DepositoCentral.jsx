@@ -9,14 +9,16 @@ import { depositoCentralService } from '../services/api';
 import './DepositoCentral.css';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
 import { fechaServidor } from '../utils/fechas';
+import Modal from '../components/ui/Modal';
+import { reglas } from '../utils/validaciones';
 
 const CATEGORIAS_DEPOSITO = {
   MEDICACION: { label: 'Medicación', icon: '💊' },
   DESCARTABLE: { label: 'Descartables', icon: '🧤' },
   TRAUMA: { label: 'Trauma', icon: '🩹' },
-  VIA_AEREA: { label: 'Vía aérea', icon: '🫁' },
+  VIA_AEREA: { label: 'Vía aérea', icon: '🌬️' },
   EQUIPO_MEDICO: { label: 'Equipos médicos', icon: '🩺' },
-  OXIGENO: { label: 'Oxígeno', icon: '🫧' },
+  OXIGENO: { label: 'Oxígeno', icon: '💨' },
   ANTISEPTICO: { label: 'Antisépticos', icon: '🧴' },
   KIT: { label: 'Kits', icon: '🧰' },
   MONITOREO: { label: 'Monitoreo', icon: '📟' },
@@ -52,6 +54,8 @@ export default function DepositoCentral() {
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useMensajeTemporal();
+  // Archivar es reversible: en lugar de pedir confirmación se ofrece "Deshacer" unos segundos
+  const [archivado, setArchivado] = useMensajeTemporal(8000);
   const [modalAlta, setModalAlta] = useState(false);
   const [formData, setFormData] = useState({
     nombre: '',
@@ -97,6 +101,11 @@ export default function DepositoCentral() {
   const agregarInsumo = async () => {
     if (!formData.nombre.trim()) {
       setError('Ingresá el nombre del insumo.');
+      return;
+    }
+    const errorNombre = reglas.conLetras(formData.nombre);
+    if (errorNombre) {
+      setError(`Nombre del insumo: ${errorNombre}`);
       return;
     }
     if (!formData.categoria) {
@@ -158,6 +167,10 @@ export default function DepositoCentral() {
       setError('El nombre no puede superar 255 caracteres.');
       return;
     }
+    if (reglas.conLetras(nombre)) {
+      setError(`Nombre del insumo: ${reglas.conLetras(nombre)}`);
+      return;
+    }
     if (nombre === item.nombre) {
       cancelarEdicionNombre();
       return;
@@ -210,12 +223,12 @@ export default function DepositoCentral() {
   };
 
   const archivarInsumo = async (item) => {
-    if (!window.confirm(`¿Archivar ${item.nombre} del depósito? El historial de movimientos se conserva.`)) return;
     setGuardando(true);
     setError('');
     try {
       await depositoCentralService.archivarInsumo(item.insumoId);
-      setMensaje(`${item.nombre} archivado del depósito.`);
+      setMensaje('');
+      setArchivado({ item, texto: `${item.nombre} se archivó del depósito. El historial de movimientos se conserva.` });
       await cargarDatos();
     } catch (exception) {
       setError(exception.response?.data?.message || 'No se pudo archivar el insumo.');
@@ -225,6 +238,7 @@ export default function DepositoCentral() {
   };
 
   const desarchivarInsumo = async (item) => {
+    setArchivado('');
     setGuardando(true);
     setError('');
     try {
@@ -301,6 +315,12 @@ export default function DepositoCentral() {
         </header>
 
         {mensaje && <div style={S.success} role="status">{mensaje}</div>}
+        {archivado && (
+          <div style={{ ...S.success, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }} role="status">
+            <span>{archivado.texto}</span>
+            <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" disabled={guardando} onClick={() => desarchivarInsumo(archivado.item)}>Deshacer</button>
+          </div>
+        )}
         {error && !modalAlta && <div style={S.error} role="alert">{error}</div>}
 
         <Tabs
@@ -314,7 +334,7 @@ export default function DepositoCentral() {
           ]}
         />
 
-        {loading ? <div style={S.status}>Cargando depósito...</div> : vista === 'stock' || (vista === 'archivados' && puedeGestionarArchivo) ? (
+        {loading ? <div style={S.status}>Cargando depósito...</div> : vista === 'stock' || vista === 'archivados' ? (
           <>
             {vista === 'stock' && (
               <div style={S.summary}>
@@ -323,7 +343,7 @@ export default function DepositoCentral() {
               </div>
             )}
             {vista === 'stock' && bajoMinimo > 0 && (
-              <div className={`central-stock-alert${sinStock ? ' is-critical' : ''}`} role="alert">
+              <div className={`central-stock-alert${sinStock ? ' is-critical' : ''}`} role="status">
                 <span className="central-stock-alert-icon" aria-hidden="true">⚠️</span>
                 <div className="central-stock-alert-text">
                   <strong>
@@ -455,7 +475,7 @@ export default function DepositoCentral() {
                                       ? <span style={S.lowBadge}>Archivado</span>
                                       : alerta && (
                                         <span className={`central-stock-low-badge${agotado ? ' is-empty' : ''}`}>
-                                          {agotado ? '⛔ Sin stock' : `⚠️ Bajo mínimo · faltan ${Math.max((Number(item.cantidadMinima) || 0) - cantidad, 0)}`}
+                                          {agotado ? 'Sin stock' : `Bajo mínimo · faltan ${Math.max((Number(item.cantidadMinima) || 0) - cantidad, 0)}`}
                                         </span>
                                       )}
                                   </div>
@@ -597,8 +617,7 @@ export default function DepositoCentral() {
       </main>
 
       {modalAlta && (
-        <div style={S.overlay} onMouseDown={() => !guardando && setModalAlta(false)}>
-          <section style={S.modal} onMouseDown={event => event.stopPropagation()}>
+        <Modal open sinMarco onClose={() => !guardando && setModalAlta(false)} panelStyle={S.modal}>
             <div style={S.modalHeader}><div><p style={S.overline}>Alta al depósito</p><h2 style={S.modalTitle}>Alta Insumo</h2></div><button type="button" style={S.close} onClick={() => setModalAlta(false)} aria-label="Cerrar">×</button></div>
             {error && <div style={S.error} role="alert">{error}</div>}
             <label style={S.field}>
@@ -659,8 +678,7 @@ export default function DepositoCentral() {
                 {guardando ? 'Guardando...' : 'Crear y agregar'}
               </Button>
             </div>
-          </section>
-        </div>
+          </Modal>
       )}
 
 
@@ -684,11 +702,11 @@ function etiquetaMovimiento(tipo) {
 const S = {
   page: { display: 'flex', minHeight: '100vh', background: 'var(--color-page-bg)', color: 'var(--color-text-primary)' },
   main: { display: 'flex', flex: 1, minWidth: 0, maxWidth: 'var(--max-content-width)', flexDirection: 'column', gap: 'var(--spacing-5)', margin: '0 auto', padding: 'var(--spacing-5)', width: '100%' },
-  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--spacing-4)', padding: 'var(--spacing-5)', color: 'var(--color-on-primary)', background: 'var(--color-primary)', borderRadius: 'var(--radius-lg)' },
-  headerOverline: { margin: '0 0 var(--spacing-1)', color: 'rgba(255,255,255,0.82)', fontSize: 'var(--font-size-xs)', fontWeight: 700, textTransform: 'uppercase' },
+  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--spacing-4)', padding: 'var(--spacing-5)', color: 'var(--color-on-hero)', background: 'var(--color-hero)', borderRadius: 'var(--radius-lg)' },
+  headerOverline: { margin: '0 0 var(--spacing-1)', color: 'color-mix(in srgb, var(--color-on-hero) 82%, transparent)', fontSize: 'var(--font-size-xs)', fontWeight: 700, textTransform: 'uppercase' },
   overline: { margin: '0 0 var(--spacing-1)', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-xs)', fontWeight: 700, textTransform: 'uppercase' },
-  h1: { margin: 0, color: 'var(--color-on-primary)', fontSize: 'var(--font-size-2xl)' },
-  sub: { margin: 'var(--spacing-1) 0 0', color: 'rgba(255,255,255,0.82)', fontSize: 'var(--font-size-sm)' },
+  h1: { margin: 0, color: 'var(--color-on-hero)', fontSize: 'var(--font-size-2xl)' },
+  sub: { margin: 'var(--spacing-1) 0 0', color: 'color-mix(in srgb, var(--color-on-hero) 82%, transparent)', fontSize: 'var(--font-size-sm)' },
   summary: { display: 'flex', gap: 'var(--spacing-3)', flexWrap: 'wrap', padding: 'var(--spacing-3)', color: 'var(--color-text-secondary)', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)' },
   stockList: { display: 'grid', gap: 'var(--spacing-2)' },
   stockItem: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: 'var(--spacing-3)', padding: 'var(--spacing-4)', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' },

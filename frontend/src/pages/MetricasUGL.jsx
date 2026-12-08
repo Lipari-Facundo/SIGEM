@@ -6,17 +6,17 @@ import { fechaServidor, diaLocalServidor, enRangoDias } from '../utils/fechas';
 // ─── Mapeos y Constantes de Filtro ──────────────────────────────────────────
 
 const PRIORIDAD_COLORS = {
-  ALTA:  { bg: '#FFEBEE', color: '#C62828' },
-  MEDIA: { bg: '#FFF8E1', color: '#F57F17' },
-  BAJA:  { bg: '#E8F5E9', color: '#2E7D32' },
+  ALTA:  { background: 'var(--color-danger-soft)', color: 'var(--color-danger)' },
+  MEDIA: { background: 'var(--color-warning-soft)', color: 'var(--color-warning-strong)' },
+  BAJA:  { background: 'var(--color-success-soft)', color: 'var(--color-success)' },
 };
 
 const ESTADO_COLORS = {
-  PENDIENTE:  { bg: '#FFF8E1', color: '#F57F17' },
-  PENDIENTE_REASIGNACION: { bg: '#FFEBEE', color: '#B91F1F' },
-  EN_PROCESO: { bg: '#E3F2FD', color: '#1565C0' },
-  RECHAZADO:  { bg: '#FFEBEE', color: '#C62828' },
-  FINALIZADO: { bg: '#E8F5E9', color: '#2E7D32' },
+  PENDIENTE:  { background: 'var(--color-warning-soft)', color: 'var(--color-warning-strong)' },
+  PENDIENTE_REASIGNACION: { background: 'var(--color-danger-soft)', color: 'var(--color-danger)' },
+  EN_PROCESO: { background: 'var(--color-info-soft)', color: 'var(--color-info)' },
+  RECHAZADO:  { background: 'var(--color-danger-soft)', color: 'var(--color-danger)' },
+  FINALIZADO: { background: 'var(--color-success-soft)', color: 'var(--color-success)' },
 };
 
 const ESTADO_LABELS = {
@@ -37,15 +37,20 @@ const ICONO_ESTADO = { PENDIENTE: '⏳', PENDIENTE_REASIGNACION: '🔁', EN_PROC
  * Listado y conteos de incidentes del Tablero gerencial (pestaña "Detalle de incidentes").
  * `desde`/`hasta` ("YYYY-MM-DD", vacío = sin límite) vienen del filtro del tablero.
  */
-export default function MetricasUGL({ desde = '', hasta = '' }) {
+export default function MetricasUGL({ desde = '', hasta = '', filtros }) {
   const [incidents, setIncidents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   // Estados de Filtros
-  const [filtroPrioridad, setFiltroPrioridad] = useState('TODAS');
-  const [filtroEstado, setFiltroEstado]       = useState('TODOS');
-  const [filtroTexto, setFiltroTexto]         = useState('');
+  // Dentro del Tablero los filtros vienen de su barra superior (`filtros`); suelta, usa los propios
+  const controlado = filtros !== undefined;
+  const [filtroPrioridadPropio, setFiltroPrioridad] = useState('TODAS');
+  const [filtroEstadoPropio, setFiltroEstado]       = useState('TODOS');
+  const [filtroTextoPropio, setFiltroTexto]         = useState('');
+  const filtroPrioridad = controlado ? (filtros.prioridad || 'TODAS') : filtroPrioridadPropio;
+  const filtroEstado = controlado ? (filtros.estado || 'TODOS') : filtroEstadoPropio;
+  const filtroTexto = controlado ? (filtros.texto || '') : filtroTextoPropio;
 
   useEffect(() => {
     const loadData = async () => {
@@ -79,9 +84,10 @@ export default function MetricasUGL({ desde = '', hasta = '' }) {
     if (filtroPrioridad !== 'TODAS' && inc.prioridad !== filtroPrioridad) return false;
     if (filtroEstado !== 'TODOS' && inc.estado !== filtroEstado) return false;
     if (filtroTexto.trim()) {
-      const q = filtroTexto.toLowerCase();
+      const q = filtroTexto.trim().toLowerCase();
       return (
         inc.titulo?.toLowerCase().includes(q) ||
+        inc.motivo?.toLowerCase().includes(q) ||
         inc.ubicacion?.toLowerCase().includes(q) ||
         `${inc.asignadoA?.nombre || ''} ${inc.asignadoA?.apellido || ''}`.toLowerCase().includes(q) ||
         `${inc.creadoPor?.nombre || ''} ${inc.creadoPor?.apellido || ''}`.toLowerCase().includes(q) ||
@@ -125,7 +131,7 @@ export default function MetricasUGL({ desde = '', hasta = '' }) {
   return (
         <div style={S.content}>
 
-          {error && <div style={S.error}>{error}</div>}
+          {error && <div role="alert" style={S.error}>{error}</div>}
 
           <section style={S.metricsGrid}>
             <KpiCard
@@ -138,20 +144,21 @@ export default function MetricasUGL({ desde = '', hasta = '' }) {
             {renderStatusCards()}
           </section>
 
-          {/* Panel de Filtros */}
+          {/* Panel de Filtros (solo cuando no los maneja el Tablero) */}
+          {!controlado && (
           <section style={S.filterCard}>
             <div style={S.filtrosHeader}>
-              <h2 style={S.filterCardTitle}>🔍 Filtros</h2>
+              <h2 style={S.filterCardTitle}>Filtros</h2>
               {hayFiltros && (
                 <button onClick={limpiarFiltros} style={S.btnLimpiar}>
-                  ✕ Limpiar filtros
+                  Limpiar filtros
                 </button>
               )}
             </div>
 
             <input
               style={S.searchInput}
-              placeholder="Buscar por título, ubicación, asignado o paciente..."
+              placeholder="Buscar por título, motivo, ubicación, asignado o paciente..."
               value={filtroTexto}
               onChange={(e) => setFiltroTexto(e.target.value)}
             />
@@ -170,8 +177,8 @@ export default function MetricasUGL({ desde = '', hasta = '' }) {
                         onClick={() => setFiltroPrioridad(p)}
                         style={{
                           ...S.chip,
-                          background: activo ? col : 'var(--color-surface, #fff)',
-                          color: activo ? '#fff' : 'var(--color-text-secondary)',
+                          background: activo ? col : 'var(--color-surface)',
+                          color: activo ? 'var(--color-surface)' : 'var(--color-text-secondary)',
                           borderColor: activo ? col : 'var(--color-border)',
                         }}
                       >
@@ -195,8 +202,8 @@ export default function MetricasUGL({ desde = '', hasta = '' }) {
                         onClick={() => setFiltroEstado(e)}
                         style={{
                           ...S.chip,
-                          background: activo ? col : 'var(--color-surface, #fff)',
-                          color: activo ? '#fff' : 'var(--color-text-secondary)',
+                          background: activo ? col : 'var(--color-surface)',
+                          color: activo ? 'var(--color-surface)' : 'var(--color-text-secondary)',
                           borderColor: activo ? col : 'var(--color-border)',
                         }}
                       >
@@ -213,6 +220,13 @@ export default function MetricasUGL({ desde = '', hasta = '' }) {
               {hayFiltros && ' (filtros activos)'}
             </p>
           </section>
+          )}
+          {controlado && (
+            <p style={S.resultadoTexto}>
+              Mostrando <strong>{filtrados.length}</strong> de <strong>{enRango.length}</strong> incidentes del período
+              {hayFiltros && ' (filtros activos)'}
+            </p>
+          )}
 
           <section style={S.tableSection}>
             <div style={S.tableHeader}>
@@ -250,7 +264,7 @@ export default function MetricasUGL({ desde = '', hasta = '' }) {
                           <td style={S.td}>{inc.ubicacion || '—'}</td>
                           <td style={S.td}>
                             {inc.prioridad ? (
-                              <span style={{ ...S.badge, background: pc.bg || '#eee', color: pc.color || '#333' }}>
+                              <span style={{ ...S.badge, background: pc.background || 'var(--color-page-bg)', color: pc.color || 'var(--color-text-primary)' }}>
                                 {inc.prioridad}
                               </span>
                             ) : (
@@ -259,7 +273,7 @@ export default function MetricasUGL({ desde = '', hasta = '' }) {
                           </td>
                           <td style={S.td}>
                             {inc.estado ? (
-                              <span style={{ ...S.badge, background: ec.bg || '#eee', color: ec.color || '#333' }}>
+                              <span style={{ ...S.badge, background: ec.background || 'var(--color-page-bg)', color: ec.color || 'var(--color-text-primary)' }}>
                                 {ESTADO_LABELS[inc.estado] || inc.estado}
                               </span>
                             ) : (
@@ -306,10 +320,10 @@ const S = {
   metricsGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' },
   
   // Card Filtros
-  filterCard: { background: 'var(--color-surface, #fff)', borderRadius: '1rem', padding: '1.5rem', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.1))', display: 'flex', flexDirection: 'column', gap: '1rem' },
+  filterCard: { background: 'var(--color-surface, var(--color-surface))', borderRadius: '1rem', padding: '1.5rem', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.1))', display: 'flex', flexDirection: 'column', gap: '1rem' },
   filterCardTitle: { margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--color-text-primary)' },
   filtrosHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' },
-  searchInput: { padding: '0.65rem 1rem', borderRadius: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.9rem', outline: 'none', background: 'var(--color-surface, #fff)', color: 'var(--color-text-primary)', width: '100%', boxSizing: 'border-box' },
+  searchInput: { padding: '0.65rem 1rem', borderRadius: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.9rem', outline: 'none', background: 'var(--color-surface, var(--color-surface))', color: 'var(--color-text-primary)', width: '100%', boxSizing: 'border-box' },
   filtrosRow: { display: 'flex', flexDirection: 'column', gap: '0.75rem' },
   filtroGroup: { display: 'flex', flexDirection: 'column', gap: '0.4rem' },
   filtroLabel: { fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' },

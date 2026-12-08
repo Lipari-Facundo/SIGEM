@@ -13,10 +13,14 @@
 import React, { useEffect, useState } from 'react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { encabezadoInforme, nombreArchivo, pieInforme } from '../utils/pdf';
+import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/Sidebar';
 import { usuarioService } from '../services/api';
 import Tabs from '../components/ui/Tabs';
 import { reglas, validar, hayErrores, MENSAJE_REVISAR } from '../utils/validaciones';
+import useConfirm from '../hooks/useConfirm';
+import Modal from '../components/ui/Modal';
 
 // ─── Constantes de dominio ────────────────────────────────────────────────────
 
@@ -38,11 +42,11 @@ const ROL_LABELS = {
 };
 
 const ROL_COLORS = {
-  ADM: { bg: '#EDE9FE', color: '#5B21B6' },
-  DES: { bg: '#E0F2FE', color: '#0369A1' },
-  ENF: { bg: '#DCFCE7', color: '#166534' },
-  JEF: { bg: '#FEF3C7', color: '#92400E' },
-  DIR: { bg: '#FFE4E6', color: '#9F1239' },
+  ADM: { bg: 'var(--color-info-soft)', color: 'var(--color-accent)' },
+  DES: { bg: 'var(--color-info-soft)', color: 'var(--color-info)' },
+  ENF: { bg: 'var(--color-success-soft)', color: 'var(--color-success-strong)' },
+  JEF: { bg: 'var(--color-warning-soft)', color: 'var(--color-warning-strong)' },
+  DIR: { bg: 'var(--color-danger-soft)', color: 'var(--color-danger-strong)' },
 };
 
 // Tabs de filtro: "TODOS" más cada rol existente
@@ -58,8 +62,8 @@ const TABS = [
 const ROLES_FORMULARIO = ['ADM', 'DES', 'ENF', 'JEF', 'DIR'];
 
 const esquemaUsuario = (modo) => ({
-  nombre:   [reglas.requerido('El nombre es obligatorio.'), reglas.largoMaximo(100)],
-  apellido: [reglas.requerido('El apellido es obligatorio.'), reglas.largoMaximo(100)],
+  nombre:   [reglas.requerido('El nombre es obligatorio.'), reglas.nombrePersona, reglas.largoMaximo(100)],
+  apellido: [reglas.requerido('El apellido es obligatorio.'), reglas.nombrePersona, reglas.largoMaximo(100)],
   dni:      [reglas.requerido('El DNI es obligatorio.'), reglas.dni],
   telefono: [reglas.telefono],
   username: [reglas.requerido('El nombre de usuario es obligatorio.'), reglas.usuario],
@@ -82,6 +86,8 @@ const EMPTY_FORM = {
 // ─── Componente principal ─────────────────────────────────────────────────────
 
 export default function Usuarios() {
+  const { user } = useAuth();
+  const confirmar = useConfirm();
   const [lista, setLista]         = useState([]);
   const [busqueda, setBusqueda]   = useState('');
   const [tabActivo, setTabActivo] = useState('TODOS');
@@ -189,7 +195,7 @@ export default function Usuarios() {
         avisarEnvioCredenciales(res.data, 'Usuario creado');
       } else {
         await usuarioService.modificar(editId, payload);
-        mostrarMsg('✅ Usuario modificado correctamente');
+        mostrarMsg('Usuario modificado correctamente');
       }
       setModal(null);
       cargar();
@@ -205,15 +211,15 @@ export default function Usuarios() {
   const avisarEnvioCredenciales = (data, accion) => {
     const detalle = data?.mensaje || '';
     if (data?.envioMail === 'ENVIADO') {
-      mostrarMsg(`✅ ${accion}. ${detalle}`);
+      mostrarMsg(`${accion}. ${detalle}`);
     } else {
       // Si el mail no salió, el aviso queda visible hasta cerrarlo o hacer otra acción.
-      setError(`⚠️ ${accion}, pero ${detalle.charAt(0).toLowerCase()}${detalle.slice(1)}`);
+      setError(`${accion}, pero ${detalle.charAt(0).toLowerCase()}${detalle.slice(1)}`);
     }
   };
 
   const reenviarCredenciales = async (u) => {
-    if (!window.confirm(`Se generará una nueva contraseña temporal para ${u.username} y se enviará a ${u.email}. La contraseña actual dejará de funcionar. ¿Continuar?`)) return;
+    if (!(await confirmar({ titulo: 'Reenviar credenciales', mensaje: `Se genera una contraseña temporal nueva para ${u.username} y se envía a ${u.email}. La contraseña actual deja de funcionar.`, textoConfirmar: 'Reenviar' }))) return;
     try {
       const res = await usuarioService.reenviarCredenciales(u.id);
       avisarEnvioCredenciales(res.data, 'Credenciales regeneradas');
@@ -227,7 +233,7 @@ export default function Usuarios() {
   const toggleEstado = async (u) => {
     try {
       await usuarioService.cambiarEstado(u.id, !u.activo);
-      mostrarMsg(`✅ Usuario ${!u.activo ? 'activado' : 'desactivado'}`);
+      mostrarMsg(`Usuario ${!u.activo ? 'activado' : 'desactivado'}`);
       cargar();
     } catch {
       mostrarError('No se pudo cambiar el estado del usuario');
@@ -241,8 +247,8 @@ export default function Usuarios() {
       const { data } = await usuarioService.eliminar(id);
       // Sin historial se borra; con historial se da de baja (queda inactivo) para conservar los registros.
       mostrarMsg(data?.resultado === 'DESACTIVADO'
-        ? `✅ ${data.message}`
-        : '✅ Usuario eliminado');
+        ? `${data.message}`
+        : 'Usuario eliminado');
       setConfirmId(null);
       cargar();
     } catch (e) {
@@ -295,29 +301,14 @@ export default function Usuarios() {
 
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
 
-    // ── Encabezado del documento ──
-    doc.setFillColor(15, 42, 42);
-    doc.rect(0, 0, 297, 22, 'F');
-
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(16);
-    doc.setFont('helvetica', 'bold');
-    doc.text('SIGEM — Sistema Integral de Gestión de Emergencias Médicas', 14, 10);
-
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.text(tituloPDF, 14, 17);
-
-    // Fecha de generación alineada a la derecha
-    const ahora = new Date().toLocaleString('es-AR', {
-      day: '2-digit', month: '2-digit', year: 'numeric',
-      hour: '2-digit', minute: '2-digit',
-    });
-    doc.text(`Generado: ${ahora}`, 283, 17, { align: 'right' });
+    // Encabezado común (logo + franja de colores)
+    const inicioTabla = encabezadoInforme(doc, tituloPDF, [
+      ['Total de personal', `${usuariosParaPDF.length} usuario${usuariosParaPDF.length !== 1 ? 's' : ''}`],
+    ]);
 
     // ── Tabla ──
     autoTable(doc, {
-      startY: 28,
+      startY: inicioTabla,
       head: [[
         { content: 'Apellido', styles: { halign: 'left' } },
         { content: 'Nombre',   styles: { halign: 'left' } },
@@ -351,7 +342,7 @@ export default function Usuarios() {
         0: { cellWidth: 45 },
         1: { cellWidth: 40 },
         2: { cellWidth: 30, halign: 'center' },
-        3: { cellWidth: 70 },
+        3: { cellWidth: 'auto' },
         4: { cellWidth: 35, halign: 'center' },
         5: { cellWidth: 25, halign: 'center' },
       },
@@ -387,39 +378,17 @@ export default function Usuarios() {
           }
         }
       },
-      margin: { left: 14, right: 14 },
+      margin: { left: 14, right: 14, bottom: 20 },
       tableLineColor: [200, 220, 220],
       tableLineWidth: 0.2,
     });
 
-    // ── Pie de página ──
-    const totalPaginas = doc.getNumberOfPages();
-    for (let i = 1; i <= totalPaginas; i++) {
-      doc.setPage(i);
-      doc.setFontSize(8);
-      doc.setTextColor(150);
-      doc.text(
-        `Página ${i} de ${totalPaginas} — Documento generado por SIGEM`,
-        148.5, 205, { align: 'center' }
-      );
-    }
+    // Pie común (franja de colores, emisor y páginas)
+    pieInforme(doc, user ? `${user.nombre || ''} ${user.apellido || ''}`.trim() || user.username : '');
 
-    // ── Resumen al final ──
-    const yFinal = doc.lastAutoTable.finalY + 8;
-    doc.setFontSize(9);
-    doc.setTextColor(80);
-    doc.text(
-      `Total de personal listado: ${usuariosParaPDF.length} usuario${usuariosParaPDF.length !== 1 ? 's' : ''}`,
-      14, yFinal
-    );
-
-    const fecha   = new Date().toISOString().split('T')[0];
-    const sufijo  = tabActivo === 'TODOS'
-      ? 'Todo_el_Personal'
-      : ROL_LABELS[tabActivo].replace(/\s+/g, '_');
-    const nombreArchivo = `SIGEM_${sufijo}_${fecha}.pdf`;
-    doc.save(nombreArchivo);
-    mostrarMsg(`✅ PDF generado: ${nombreArchivo}`);
+    const archivo = nombreArchivo(tabActivo === 'TODOS' ? 'Todo_el_Personal' : ROL_LABELS[tabActivo].replace(/\s+/g, '_'));
+    doc.save(archivo);
+    mostrarMsg(`PDF generado: ${archivo}`);
   };
 
   const exportarCSV = async () => {
@@ -450,7 +419,7 @@ export default function Usuarios() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-      mostrarMsg(`✅ CSV generado: ${link.download}`);
+      mostrarMsg(`CSV generado: ${link.download}`);
     } catch {
       mostrarError('No se pudo generar el archivo CSV.');
     }
@@ -500,7 +469,7 @@ export default function Usuarios() {
                     ...(formatoExportacion === tipo ? S.exportOptionActive : {}),
                   }}
                 >
-                  {tipo === 'PDF' ? '📄 PDF' : '📊 CSV'}
+                  {tipo === 'PDF' ? 'PDF' : 'CSV'}
                 </button>
               ))}
             </div>
@@ -537,7 +506,7 @@ export default function Usuarios() {
         <div style={S.searchRow}>
           <input
             style={S.searchInput}
-            placeholder="🔍 Buscar por usuario, nombre, apellido o DNI..."
+            placeholder="Buscar por usuario, nombre, apellido o DNI..."
             value={busqueda}
             onChange={e => setBusqueda(e.target.value)}
           />
@@ -573,7 +542,7 @@ export default function Usuarios() {
               {listaFiltrada.map((u, idx) => {
                 const rolAnterior   = idx > 0 ? listaFiltrada[idx - 1].rol : null;
                 const esPrimerDeRol = tabActivo === 'TODOS' && u.rol !== rolAnterior;
-                const rolColor      = ROL_COLORS[u.rol] || { bg: '#F3F4F6', color: '#374151' };
+                const rolColor      = ROL_COLORS[u.rol] || { bg: 'var(--color-page-bg)', color: 'var(--color-text-primary)' };
 
                 // KEY en el Fragment es OBLIGATORIO para que React no desmonte
                 // la tabla al cambiar de tab. Sin key, React pierde el árbol del DOM.
@@ -597,7 +566,7 @@ export default function Usuarios() {
                     )}
 
                     <tr style={S.tr}>
-                      <td style={{ ...S.td, fontWeight: '600', color: '#0F2A2A' }}>
+                      <td style={{ ...S.td, fontWeight: '600', color: 'var(--color-text-primary)' }}>
                         {u.username}
                       </td>
                       <td style={S.td}>
@@ -617,21 +586,28 @@ export default function Usuarios() {
                       <td style={S.td}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           {/* Toggle */}
-                          <div
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={Boolean(u.activo)}
+                            aria-label={`Usuario ${u.username} activo`}
                             onClick={() => toggleEstado(u)}
                             title={u.activo ? 'Desactivar usuario' : 'Activar usuario'}
                             style={{
                               ...S.toggle,
-                              background: u.activo ? '#1B6B6B' : '#D1D5DB',
+                              padding: 0,
+                              border: 0,
+                              background: u.activo ? 'var(--color-primary)' : 'var(--color-border-input)',
                               cursor: 'pointer',
                             }}
                           >
-                            <div style={{
+                            <span aria-hidden="true" style={{
                               ...S.toggleThumb,
-                              transform: u.activo ? 'translateX(18px)' : 'translateX(2px)',
+                              left: 0,
+                              transform: u.activo ? 'translateX(21px)' : 'translateX(3px)',
                             }} />
-                          </div>
-                          <span style={{ fontSize: '12px', color: u.activo ? '#166534' : '#9CA3AF' }}>
+                          </button>
+                          <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 600, color: u.activo ? 'var(--color-success-strong)' : 'var(--color-text-muted)' }}>
                             {u.activo ? 'Activo' : 'Inactivo'}
                           </span>
                         </div>
@@ -662,10 +638,9 @@ export default function Usuarios() {
 
       {/* ── Modal Crear / Editar ──────────────────────────────── */}
       {modal && (
-        <div style={S.overlay}>
-          <div style={S.modal}>
+        <Modal open sinMarco onClose={() => setModal(null)} panelStyle={S.modal} etiqueta="Formulario de usuario">
             <h3 style={S.modalTitle}>
-              {modal === 'crear' ? '👤 Nuevo Usuario' : '✏️ Editar Usuario'}
+              {modal === 'crear' ? 'Nuevo Usuario' : 'Editar Usuario'}
             </h3>
 
             {error && <div style={{ ...S.errorBar, marginBottom: '16px' }}>{error}</div>}
@@ -717,7 +692,7 @@ export default function Usuarios() {
               </Field>
               {modal === 'crear' ? (
                 <p style={S.notaCredenciales}>
-                  🔑 El sistema genera una contraseña temporal y la envía al correo del usuario.
+                  El sistema genera una contraseña temporal y la envía al correo del usuario.
                   En el primer ingreso se le pide elegir una propia.
                 </p>
               ) : (
@@ -737,19 +712,17 @@ export default function Usuarios() {
                 {loading ? 'Guardando...' : 'Guardar'}
               </button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
 
       {/* ── Modal Confirmar Eliminación ───────────────────────── */}
       {confirmId && (
-        <div style={S.overlay}>
-          <div style={{ ...S.modal, maxWidth: '400px', textAlign: 'center' }}>
+        <Modal open sinMarco onClose={() => setConfirmId(null)} panelStyle={{ ...S.modal, maxWidth: '400px', textAlign: 'center' }} etiqueta="Confirmar acción">
             <div style={{ fontSize: '48px', marginBottom: '12px' }}>⚠️</div>
             <h3 style={{ ...S.modalTitle, justifyContent: 'center' }}>
               ¿Eliminar usuario?
             </h3>
-            <p style={{ color: '#666', fontSize: '14px', marginBottom: '24px' }}>
+            <p style={{ color: 'var(--color-text-muted)', fontSize: '14px', marginBottom: '24px' }}>
               El usuario pierde el acceso al sistema. Si no tiene registros, se borra definitivamente;
               si tiene historial (guardias, incidentes, pedidos), se da de baja y queda inactivo para conservar los informes.
             </p>
@@ -757,13 +730,12 @@ export default function Usuarios() {
               <button onClick={() => setConfirmId(null)} style={S.btnSecondary}>Cancelar</button>
               <button
                 onClick={() => eliminar(confirmId)}
-                style={{ ...S.btnPrimary, background: '#C62828' }}
+                style={{ ...S.btnPrimary, background: 'var(--color-danger)' }}
               >
                 Sí, eliminar
               </button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
     </div>
   );
@@ -774,7 +746,7 @@ export default function Usuarios() {
 function Field({ label, error, children }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-      <label style={{ fontSize: '13px', fontWeight: '600', color: '#333' }}>{label}</label>
+      <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--color-text-primary)' }}>{label}</label>
       {children}
       {error && <small className="campo-error" role="alert">{error}</small>}
     </div>
@@ -784,69 +756,69 @@ function Field({ label, error, children }) {
 // ─── Estilos ──────────────────────────────────────────────────────────────────
 
 const S = {
-  page:        { display: 'flex', minHeight: '100vh', fontFamily: "'Segoe UI', sans-serif" },
-  main:        { flex: 1, background: '#F0F7F7', padding: '24px', minWidth: 0 },
+  page:        { display: 'flex', minHeight: '100vh', },
+  main:        { flex: 1, background: 'var(--color-surface-hover)', padding: '24px', minWidth: 0 },
   header:      { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' },
-  h1:          { fontSize: '26px', fontWeight: '700', color: '#0F2A2A', margin: 0 },
-  sub:         { color: '#888', margin: '4px 0 0', fontSize: '13px' },
+  h1:          { fontSize: '26px', fontWeight: '700', color: 'var(--color-text-primary)', margin: 0 },
+  sub:         { color: 'var(--color-text-muted)', margin: '4px 0 0', fontSize: '13px' },
 
   // Tabs + PDF row
   tabsRow:        { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', gap: '12px', flexWrap: 'wrap' },
 
   // Búsqueda
   searchRow:   { display: 'flex', gap: '8px', marginBottom: '16px' },
-  searchInput: { flex: 1, padding: '11px 16px', borderRadius: '8px', border: '1.5px solid #B2DFDB', fontSize: '14px', outline: 'none', background: '#fff' },
-  btnLimpiar:  { padding: '11px 18px', borderRadius: '8px', border: '1.5px solid #B2DFDB', background: '#fff', cursor: 'pointer', fontSize: '14px', color: '#555' },
+  searchInput: { flex: 1, padding: '11px 16px', borderRadius: '8px', border: '1.5px solid var(--color-primary-soft)', fontSize: '14px', outline: 'none', background: 'var(--color-surface)' },
+  btnLimpiar:  { padding: '11px 18px', borderRadius: '8px', border: '1.5px solid var(--color-primary-soft)', background: 'var(--color-surface)', cursor: 'pointer', fontSize: '14px', color: 'var(--color-text-muted)' },
 
   // Mensajes
-  msgBar:      { background: '#E8F5E9', border: '1px solid #A5D6A7', color: '#2E7D32', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },
-  errorBar:    { background: '#FFEBEE', border: '1px solid #EF9A9A', color: '#C62828', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },
+  msgBar:      { background: 'var(--color-success-soft)', border: '1px solid var(--color-success-soft)', color: 'var(--color-success)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },
+  errorBar:    { background: 'var(--color-danger-soft)', border: '1px solid color-mix(in srgb, var(--color-danger) 35%, var(--color-border))', color: 'var(--color-danger)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },
 
   // Tabla
-  tableCard:   { background: '#fff', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)', overflow: 'hidden' },
+  tableCard:   { background: 'var(--color-surface)', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)', overflow: 'hidden' },
   tableScrollWrapper: { width: '100%', display: 'block', overflowX: 'auto', WebkitOverflowScrolling: 'touch' },
   table:       { width: '100%', minWidth: '1100px', borderCollapse: 'collapse', tableLayout: 'auto' },
-  tableHead:   { background: '#1B6B6B' },
-  th:          { color: '#fff', padding: '13px 14px', textAlign: 'left', fontSize: '13px', fontWeight: '600', whiteSpace: 'nowrap' },
+  tableHead:   { background: 'var(--color-hero)' },
+  th:          { color: 'var(--color-on-hero)', padding: '13px 14px', textAlign: 'left', fontSize: '13px', fontWeight: '600', whiteSpace: 'nowrap' },
   thNoWrap:    { whiteSpace: 'nowrap' },
-  tr:          { borderBottom: '1px solid #F0F7F7' },
-  td:          { padding: '12px 14px', fontSize: '13px', color: '#333', verticalAlign: 'middle', whiteSpace: 'nowrap', wordBreak: 'normal' },
-  empty:       { textAlign: 'center', padding: '48px', color: '#999', fontSize: '14px' },
+  tr:          { borderBottom: '1px solid var(--color-surface-hover)' },
+  td:          { padding: '12px 14px', fontSize: '13px', color: 'var(--color-text-primary)', verticalAlign: 'middle', whiteSpace: 'nowrap', wordBreak: 'normal' },
+  empty:       { textAlign: 'center', padding: '48px', color: 'var(--color-text-muted)', fontSize: '14px' },
 
   // Separadores de grupo de rol
   groupRow:    {},
-  groupCell:   { padding: '6px 14px', fontSize: '11px', fontWeight: '700', letterSpacing: '0.5px', textTransform: 'uppercase', border: 'none' },
+  groupCell:   { padding: '6px 14px', fontSize: 'var(--font-size-xxs)', fontWeight: '700', letterSpacing: '0.5px', textTransform: 'uppercase', border: 'none' },
   groupLabel:  { display: 'flex', alignItems: 'center', gap: '8px' },
-  groupCount:  { background: 'rgba(0,0,0,0.1)', borderRadius: '20px', padding: '1px 8px', fontSize: '11px', fontWeight: '700' },
+  groupCount:  { background: 'color-mix(in srgb, currentColor 14%, transparent)', borderRadius: '20px', padding: '1px 8px', fontSize: 'var(--font-size-xxs)', fontWeight: '700' },
 
   // Badges
   rolBadge:    { padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: '600', whiteSpace: 'nowrap' },
 
   // Toggle
-  toggle:      { width: '40px', height: '22px', borderRadius: '11px', position: 'relative', flexShrink: 0, transition: 'background 0.2s' },
-  toggleThumb: { position: 'absolute', top: '3px', width: '16px', height: '16px', borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.3)', transition: 'transform 0.2s' },
+  toggle:      { width: '40px', height: '22px', borderRadius: '11px', position: 'relative', flexShrink: 0, transition: 'background-color var(--duration-ui) var(--ease-out)' },
+  toggleThumb: { position: 'absolute', top: '3px', width: '16px', height: '16px', borderRadius: '50%', background: 'var(--color-surface)', boxShadow: '0 1px 3px rgba(0,0,0,0.3)', transition: 'transform 0.2s' },
 
   // Botones de acciones en tabla
-  actions:     { display: 'flex', gap: '6px', flexWrap: 'nowrap', whiteSpace: 'nowrap' },
-  notaCredenciales: { gridColumn: '1 / -1', margin: 0, padding: '10px 12px', background: '#F0F7F7', border: '1px solid #CFE3E3', borderRadius: '8px', color: '#1B4F4F', fontSize: '13px', lineHeight: 1.5 },
-  btnEdit:     { background: '#E3F2FD', color: '#1565C0', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
-  btnDanger:   { background: '#FFEBEE', color: '#C62828', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
+  actions:     { display: 'flex', gap: '6px', flexWrap: 'wrap', minWidth: '12rem' },
+  notaCredenciales: { gridColumn: '1 / -1', margin: 0, padding: '10px 12px', background: 'var(--color-surface-hover)', border: '1px solid var(--color-border)', borderRadius: '8px', color: 'var(--color-primary-strong)', fontSize: '13px', lineHeight: 1.5 },
+  btnEdit:     { background: 'var(--color-info-soft)', color: 'var(--color-info)', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
+  btnDanger:   { background: 'var(--color-danger-soft)', color: 'var(--color-danger)', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' },
 
   // Botones principales
-  btnPrimary:  { background: 'linear-gradient(135deg, #1B6B6B, #2A9090)', color: '#fff', border: 'none', borderRadius: '8px', padding: '10px 20px', cursor: 'pointer', fontSize: '14px', fontWeight: '600' },
-  btnSecondary:{ background: '#F0F7F7', color: '#1B6B6B', border: '1.5px solid #1B6B6B', borderRadius: '8px', padding: '10px 20px', cursor: 'pointer', fontSize: '14px' },
-  btnPDF:         { background: '#fff', color: '#1B6B6B', border: '1.5px solid #1B6B6B', borderRadius: '8px', padding: '10px 18px', cursor: 'pointer', fontSize: '14px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' },
-  btnPDFDisabled: { background: '#F9FAFB', color: '#9CA3AF', border: '1.5px solid #E5E7EB', cursor: 'not-allowed' },
-  exportSelector: { display: 'flex', gap: '6px', background: '#fff', border: '1.5px solid #B2DFDB', borderRadius: '999px', padding: '4px' },
-  exportOption:   { border: 'none', background: 'transparent', color: '#4B5563', padding: '7px 12px', borderRadius: '999px', cursor: 'pointer', fontSize: '13px', fontWeight: '600' },
-  exportOptionActive: { background: '#1B6B6B', color: '#fff' },
+  btnPrimary:  { background: 'linear-gradient(135deg, var(--color-primary), var(--color-primary-strong))', color: 'var(--color-on-primary)', border: 'none', borderRadius: '8px', padding: '10px 20px', cursor: 'pointer', fontSize: '14px', fontWeight: '600' },
+  btnSecondary:{ background: 'var(--color-surface-hover)', color: 'var(--color-primary)', border: '1.5px solid var(--color-primary)', borderRadius: '8px', padding: '10px 20px', cursor: 'pointer', fontSize: '14px' },
+  btnPDF:         { background: 'var(--color-surface)', color: 'var(--color-primary)', border: '1.5px solid var(--color-primary)', borderRadius: '8px', padding: '10px 18px', cursor: 'pointer', fontSize: '14px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' },
+  btnPDFDisabled: { background: 'var(--color-surface-alt)', color: 'var(--color-border-input)', border: '1.5px solid var(--color-surface-muted)', cursor: 'not-allowed' },
+  exportSelector: { display: 'flex', gap: '6px', background: 'var(--color-surface)', border: '1.5px solid var(--color-primary-soft)', borderRadius: '999px', padding: '4px' },
+  exportOption:   { border: 'none', background: 'transparent', color: 'var(--color-text-secondary)', padding: '7px 12px', borderRadius: '999px', cursor: 'pointer', fontSize: '13px', fontWeight: '600' },
+  exportOptionActive: { background: 'var(--color-primary)', color: 'var(--color-on-primary)' },
 
   // Modal
   overlay:     { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' },
-  modal:       { background: '#fff', borderRadius: '16px', padding: '24px', width: '100%', maxWidth: '660px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' },
-  modalTitle:  { color: '#0F2A2A', fontSize: '20px', fontWeight: '700', marginBottom: '18px', marginTop: 0, display: 'flex', alignItems: 'center', gap: '8px' },
-  sectionLabel:{ fontSize: '11px', fontWeight: '700', color: '#1B6B6B', textTransform: 'uppercase', letterSpacing: '1px', margin: '0 0 12px', borderBottom: '1px solid #E0F2F1', paddingBottom: '6px' },
+  modal:       { background: 'var(--color-surface)', borderRadius: '16px', padding: '24px', width: '100%', maxWidth: '660px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' },
+  modalTitle:  { color: 'var(--color-text-primary)', fontSize: '20px', fontWeight: '700', marginBottom: '18px', marginTop: 0, display: 'flex', alignItems: 'center', gap: '8px' },
+  sectionLabel:{ fontSize: 'var(--font-size-xxs)', fontWeight: '700', color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '1px', margin: '0 0 12px', borderBottom: '1px solid var(--color-primary-soft)', paddingBottom: '6px' },
   grid2:       { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '16px' },
-  input:       { padding: '10px 12px', borderRadius: '8px', border: '1.5px solid #B2DFDB', fontSize: '14px', outline: 'none', background: '#fff', color: '#333', width: '100%', boxSizing: 'border-box' },
+  input:       { padding: '10px 12px', borderRadius: '8px', border: '1.5px solid var(--color-primary-soft)', fontSize: '14px', outline: 'none', background: 'var(--color-surface)', color: 'var(--color-text-primary)', width: '100%', boxSizing: 'border-box' },
   modalActions:{ display: 'flex', gap: '12px', justifyContent: 'flex-end', marginTop: '24px' },
 };

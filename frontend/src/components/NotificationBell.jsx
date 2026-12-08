@@ -1,5 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
+import useNotificaciones from '../hooks/useNotificaciones';
+import { useAuth } from '../context/AuthContext';
+import { fechaServidor } from '../utils/fechas';
+import Icono from './ui/Icono';
+import './NotificationBell.css';
+
+const CLAVE_ALERTA_CONTROL = 'sigem.alertaControlCerrada';
 
 /** Segundos que la alerta emergente queda en pantalla antes de ocultarse sola. */
 const DURACION_ALERTA_MS = 8000;
@@ -12,10 +20,6 @@ function leerDescartadas() {
     return [];
   }
 }
-import { useNavigate } from 'react-router-dom';
-import useNotificaciones from '../hooks/useNotificaciones';
-import { useAuth } from '../context/AuthContext';
-import { fechaServidor } from '../utils/fechas';
 
 function tiempoRelativo(fecha) {
   const segundos = Math.max(0, Math.floor((Date.now() - fechaServidor(fecha).getTime()) / 1000));
@@ -27,51 +31,30 @@ function tiempoRelativo(fecha) {
   return `Hace ${Math.floor(horas / 24)} d`;
 }
 
+/** Ícono, tono (urgente / aviso / info) y texto de cada tipo de notificación. */
 function contenidoNotificacion(notificacion, rol) {
-  if (notificacion.tipo === 'GUARDIA_CERRADA_AUTOMATICAMENTE' || notificacion.tipo === 'GUARDIA_TURNO_EXCEDIDO') {
-    return { icono: '⏰', mensaje: notificacion.mensaje };
+  switch (notificacion.tipo) {
+    case 'GUARDIA_CERRADA_AUTOMATICAMENTE':
+      return { icono: 'reloj', tono: 'aviso', titulo: 'Guardia cerrada: terminó el turno', mensaje: notificacion.mensaje };
+    case 'GUARDIA_TURNO_EXCEDIDO':
+      return { icono: 'reloj', tono: 'aviso', titulo: 'Tu turno terminó', mensaje: notificacion.mensaje };
+    case 'ALERTA_SISTEMA':
+      return { icono: 'info', tono: 'info', titulo: 'Aviso del sistema', mensaje: notificacion.mensaje };
+    case 'SOLICITUD_REPOSICION_NUEVA':
+      return { icono: 'portapapeles', tono: 'info', titulo: 'Nueva solicitud de reposición', mensaje: notificacion.mensaje };
+    case 'REPOSICION_ENTREGADA':
+      return { icono: 'caja', tono: 'info', titulo: 'Reposición realizada', mensaje: notificacion.mensaje };
+    case 'INCIDENTE_REASIGNADO':
+      return { icono: 'alerta', tono: 'aviso', titulo: 'Incidente reasignado', mensaje: 'Tu incidente fue reasignado a otro móvil' };
+    case 'INCIDENTE_RECHAZADO':
+      if (rol === 'DES') {
+        return { icono: 'sirena', tono: 'urgente', titulo: 'Rechazo urgente', mensaje: notificacion.mensaje || 'Un enfermero rechazó tu incidente' };
+      }
+      break;
+    default:
+      break;
   }
-  if (notificacion.tipo === 'ALERTA_SISTEMA') {
-    return { icono: 'ℹ️', mensaje: notificacion.mensaje };
-  }
-  if (notificacion.tipo === 'SOLICITUD_REPOSICION_NUEVA') {
-    return { icono: '📋', mensaje: notificacion.mensaje };
-  }
-  if (notificacion.tipo === 'REPOSICION_ENTREGADA') {
-    return { icono: '📦', mensaje: notificacion.mensaje };
-  }
-  if (notificacion.tipo === 'INCIDENTE_REASIGNADO') {
-    return { icono: '🔄', mensaje: 'Tu incidente fue reasignado a otro móvil' };
-  }
-  if (notificacion.tipo === 'INCIDENTE_RECHAZADO' && rol === 'DES') {
-    return { icono: '🚨', mensaje: notificacion.mensaje || 'Un enfermero rechazó tu incidente' };
-  }
-  return { icono: '🚑', mensaje: notificacion.mensaje };
-}
-
-function tituloAlerta(notificacion, rol) {
-  if (notificacion.tipo === 'GUARDIA_CERRADA_AUTOMATICAMENTE') {
-    return '⏰ GUARDIA CERRADA: TERMINÓ EL TURNO';
-  }
-  if (notificacion.tipo === 'GUARDIA_TURNO_EXCEDIDO') {
-    return '⏰ TU TURNO TERMINÓ';
-  }
-  if (notificacion.tipo === 'ALERTA_SISTEMA') {
-    return 'ℹ️ AVISO DEL SISTEMA';
-  }
-  if (notificacion.tipo === 'SOLICITUD_REPOSICION_NUEVA') {
-    return '📋 NUEVA SOLICITUD DE REPOSICIÓN';
-  }
-  if (notificacion.tipo === 'REPOSICION_ENTREGADA') {
-    return '📦 REPOSICIÓN REALIZADA';
-  }
-  if (rol === 'DES' && notificacion.tipo === 'INCIDENTE_RECHAZADO') {
-    return '🚨 RECHAZO URGENTE';
-  }
-  if (notificacion.tipo === 'INCIDENTE_REASIGNADO') {
-    return '⚠️ INCIDENTE REASIGNADO';
-  }
-  return '🚑 NUEVO INCIDENTE URGENTE';
+  return { icono: 'ambulancia', tono: 'urgente', titulo: 'Nuevo incidente urgente', mensaje: notificacion.mensaje };
 }
 
 export default function NotificationBell({ controlPendiente }) {
@@ -94,13 +77,33 @@ export default function NotificationBell({ controlPendiente }) {
     }
     setAbierto(actual => !actual);
   };
+  const menuRef = useRef(null);
   useEffect(() => {
     if (!abierto) return undefined;
     const cerrar = () => setAbierto(false);
+    const alTeclear = (e) => {
+      if (e.key === 'Escape') { setAbierto(false); botonRef.current?.focus(); }
+    };
+    const alTocarAfuera = (e) => {
+      if (!menuRef.current?.contains(e.target) && !botonRef.current?.contains(e.target)) setAbierto(false);
+    };
     window.addEventListener('resize', cerrar);
-    return () => window.removeEventListener('resize', cerrar);
+    document.addEventListener('keydown', alTeclear);
+    document.addEventListener('pointerdown', alTocarAfuera);
+    return () => {
+      window.removeEventListener('resize', cerrar);
+      document.removeEventListener('keydown', alTeclear);
+      document.removeEventListener('pointerdown', alTocarAfuera);
+    };
   }, [abierto]);
-  const [controlAlertaCerrada, setControlAlertaCerrada] = useState(false);
+  // Se guarda en la sesión: la campana se vuelve a montar al cambiar de pantalla o al cruzar
+  // los 900 px (pasa de la barra lateral a la superior) y el aviso no debe reaparecer.
+  const [controlAlertaCerrada, setEstadoAlertaCerrada] = useState(() => sessionStorage.getItem(CLAVE_ALERTA_CONTROL) === '1');
+  const setControlAlertaCerrada = useCallback((cerrada) => {
+    if (cerrada) sessionStorage.setItem(CLAVE_ALERTA_CONTROL, '1');
+    else sessionStorage.removeItem(CLAVE_ALERTA_CONTROL);
+    setEstadoAlertaCerrada(cerrada);
+  }, []);
   // Alertas emergentes ya mostradas: se ocultan, pero la notificación sigue sin leer en la campana.
   const [descartadas, setDescartadas] = useState(leerDescartadas);
   const primeraNoLeida = notificaciones.find(notificacion => !notificacion.leida && !descartadas.includes(notificacion.id));
@@ -130,7 +133,7 @@ export default function NotificationBell({ controlPendiente }) {
     }
     const temporizador = setTimeout(() => setControlAlertaCerrada(true), DURACION_ALERTA_MS);
     return () => clearTimeout(temporizador);
-  }, [controlPendiente]);
+  }, [controlPendiente, setControlAlertaCerrada]);
 
   if (!['ENF', 'JEF', 'DES'].includes(user?.rol)) return null;
 
@@ -158,94 +161,112 @@ export default function NotificationBell({ controlPendiente }) {
     }
   };
 
+  const alerta = primeraNoLeida ? contenidoNotificacion(primeraNoLeida, user.rol) : null;
+
   return (
     <>
       {(mostrarAlertaControl || primeraNoLeida) && createPortal(
-        <div style={S.alertStack}>
-      {mostrarAlertaControl && (
-        <div role="status" style={{ ...S.alert, ...S.controlAlert }}>
-          <button
-            type="button"
-            style={S.alertBody}
-            onClick={() => { setControlAlertaCerrada(true); navigate('/control-movil'); }}
-          >
-            <span style={S.alertIcon} aria-hidden="true">✅</span>
-            <span style={S.alertContent}>
-              <strong>CONTROL DE MÓVIL PENDIENTE</strong>
-              <span>Completá el control de la guardia activa.</span>
-              <small>Ingresá para hacer el control</small>
-            </span>
-          </button>
-          <button type="button" style={S.alertClose} onClick={() => setControlAlertaCerrada(true)} aria-label="Cerrar aviso">×</button>
-        </div>
-      )}
-      {primeraNoLeida && (
-        <div role="alert" style={S.alert}>
-          <button
-            type="button"
-            style={S.alertBody}
-            onClick={() => { descartar(primeraNoLeida.id); abrirNotificacion(primeraNoLeida); }}
-          >
-            <span style={S.alertIcon} aria-hidden="true">{contenidoNotificacion(primeraNoLeida, user.rol).icono}</span>
-            <span style={S.alertContent}>
-              <strong>{tituloAlerta(primeraNoLeida, user.rol)}</strong>
-              <span>{contenidoNotificacion(primeraNoLeida, user.rol).mensaje}</span>
-              <small>{primeraNoLeida.tipo === 'SOLICITUD_REPOSICION_NUEVA'
-                ? 'Ingresá para ver los pedidos pendientes' : 'Ingresá para ver los detalles'}</small>
-            </span>
-          </button>
-          <button type="button" style={S.alertClose} onClick={() => descartar(primeraNoLeida.id)} aria-label="Cerrar aviso">×</button>
-        </div>
-      )}
-
+        <div className="sigem-avisos">
+          {mostrarAlertaControl && (
+            <div role="status" className="sigem-aviso sigem-aviso--aviso">
+              <button
+                type="button"
+                className="sigem-aviso__cuerpo"
+                onClick={() => { setControlAlertaCerrada(true); navigate('/control-movil'); }}
+              >
+                <span className="sigem-aviso__icono"><Icono nombre="control" /></span>
+                <span className="sigem-aviso__texto">
+                  <strong>Control de móvil pendiente</strong>
+                  <span>Completá el control de la guardia activa.</span>
+                  <small>Tocá para ir al control <Icono nombre="flecha" tamano={14} /></small>
+                </span>
+              </button>
+              <button type="button" className="sigem-aviso__cerrar" onClick={() => setControlAlertaCerrada(true)} aria-label="Cerrar aviso">
+                <Icono nombre="cerrar" tamano={18} />
+              </button>
+            </div>
+          )}
+          {primeraNoLeida && (
+            <div role="alert" className={`sigem-aviso sigem-aviso--${alerta.tono}`}>
+              <button
+                type="button"
+                className="sigem-aviso__cuerpo"
+                onClick={() => { descartar(primeraNoLeida.id); abrirNotificacion(primeraNoLeida); }}
+              >
+                <span className="sigem-aviso__icono"><Icono nombre={alerta.icono} /></span>
+                <span className="sigem-aviso__texto">
+                  <strong>{alerta.titulo}</strong>
+                  <span>{alerta.mensaje}</span>
+                  <small>
+                    {primeraNoLeida.tipo === 'SOLICITUD_REPOSICION_NUEVA' ? 'Tocá para ver los pedidos pendientes' : 'Tocá para ver los detalles'}
+                    {' '}<Icono nombre="flecha" tamano={14} />
+                  </small>
+                </span>
+              </button>
+              <button type="button" className="sigem-aviso__cerrar" onClick={() => descartar(primeraNoLeida.id)} aria-label="Cerrar aviso">
+                <Icono nombre="cerrar" tamano={18} />
+              </button>
+            </div>
+          )}
         </div>,
         document.body,
       )}
 
-      <div style={S.wrapper}>
+      <div className="sigem-campana">
         <button
           type="button"
           ref={botonRef}
           onClick={alternarMenu}
           aria-expanded={abierto}
-          style={{ ...S.bellButton, ...(totalAlertas > 0 ? S.bellActive : {}) }}
+          aria-haspopup="true"
+          className={`sigem-campana__boton${totalAlertas > 0 ? ' is-alerta' : ''}`}
           title="Notificaciones"
-          aria-label={`Notificaciones${totalAlertas ? `, ${totalAlertas} alertas` : ''}`}
+          aria-label={`Notificaciones${totalAlertas ? `, ${totalAlertas} sin leer` : ''}`}
         >
-          <span aria-hidden="true">🔔</span>
-          {totalAlertas > 0 && <span style={S.badge}>{totalAlertas > 99 ? '99+' : totalAlertas}</span>}
+          <Icono nombre="campana" />
+          {totalAlertas > 0 && <span className="sigem-campana__contador" aria-hidden="true">{totalAlertas > 99 ? '99+' : totalAlertas}</span>}
         </button>
 
         {abierto && createPortal(
-          <div style={{ ...S.dropdown, top: posicionMenu.top, left: posicionMenu.left }}>
-            <div style={S.dropdownHeader}>Notificaciones</div>
+          <div ref={menuRef} className="sigem-notif-menu" style={{ top: posicionMenu.top, left: posicionMenu.left }}>
+            <div className="sigem-notif-menu__titulo">
+              Notificaciones
+              {totalAlertas > 0 && <span className="ui-badge ui-badge--danger">{totalAlertas} sin leer</span>}
+            </div>
             {notificaciones.length === 0 && !controlPendiente ? (
-              <div style={S.empty}>No tenés notificaciones nuevas.</div>
+              <div className="sigem-notif-menu__vacio">No tenés notificaciones nuevas.</div>
             ) : (
               <>
                 {controlPendiente && (
                   <button
                     type="button"
                     onClick={() => abrirNotificacion({ tipo: 'CONTROL_MOVIL_PENDIENTE' })}
-                    style={{ ...S.item, ...S.itemUnread }}
+                    className="sigem-notif-item is-no-leida"
                   >
-                    <span style={S.message}>✅ Control de móvil pendiente · Ir al control</span>
-                    <span style={S.time}>Guardia activa</span>
+                    <span className="sigem-notif-item__icono sigem-notif-item__icono--aviso"><Icono nombre="control" tamano={18} /></span>
+                    <span className="sigem-notif-item__texto">
+                      <span className="sigem-notif-item__mensaje">Control de móvil pendiente · Ir al control</span>
+                      <span className="sigem-notif-item__hora">Guardia activa</span>
+                    </span>
                   </button>
                 )}
-                {notificaciones.map(notificacion => (
-                  <button
-                    type="button"
-                    key={notificacion.id}
-                    onClick={() => abrirNotificacion(notificacion)}
-                    style={{ ...S.item, ...(notificacion.leida ? {} : S.itemUnread) }}
-                  >
-                    <span style={S.message}>
-                      {contenidoNotificacion(notificacion, user.rol).icono} {contenidoNotificacion(notificacion, user.rol).mensaje}
-                    </span>
-                    <span style={S.time}>{tiempoRelativo(notificacion.fechaCreacion)}</span>
-                  </button>
-                ))}
+                {notificaciones.map(notificacion => {
+                  const contenido = contenidoNotificacion(notificacion, user.rol);
+                  return (
+                    <button
+                      type="button"
+                      key={notificacion.id}
+                      onClick={() => abrirNotificacion(notificacion)}
+                      className={`sigem-notif-item${notificacion.leida ? '' : ' is-no-leida'}`}
+                    >
+                      <span className={`sigem-notif-item__icono sigem-notif-item__icono--${contenido.tono}`}><Icono nombre={contenido.icono} tamano={18} /></span>
+                      <span className="sigem-notif-item__texto">
+                        <span className="sigem-notif-item__mensaje">{contenido.mensaje}</span>
+                        <span className="sigem-notif-item__hora">{tiempoRelativo(notificacion.fechaCreacion)}</span>
+                      </span>
+                    </button>
+                  );
+                })}
               </>
             )}
           </div>,
@@ -255,144 +276,3 @@ export default function NotificationBell({ controlPendiente }) {
     </>
   );
 }
-
-const S = {
-  // Avisos emergentes: abajo a la derecha, apilados, debajo de los modales (z-popover < z-modal).
-  alertStack: {
-    position: 'fixed',
-    bottom: '1rem',
-    right: '1rem',
-    zIndex: 'var(--z-popover)',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.6rem',
-    alignItems: 'flex-end',
-  },
-  alert: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: '0.25rem',
-    width: 'min(28rem, calc(100vw - 2rem))',
-    padding: '0.85rem 0.5rem 0.85rem 1rem',
-    border: '3px solid var(--color-danger)',
-    borderRadius: 'var(--radius-md)',
-    background: '#fff5f5',
-    color: 'var(--color-text-primary)',
-    boxShadow: '0 12px 36px rgba(185, 31, 31, 0.42)',
-    textAlign: 'left',
-    animation: 'notificationPulse 1.8s ease-in-out 3',
-  },
-  alertBody: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.75rem',
-    flex: 1,
-    minWidth: 0,
-    padding: 0,
-    border: 0,
-    background: 'transparent',
-    color: 'inherit',
-    font: 'inherit',
-    textAlign: 'left',
-    cursor: 'pointer',
-  },
-  alertClose: {
-    flexShrink: 0,
-    width: '2rem',
-    height: '2rem',
-    border: 0,
-    borderRadius: 'var(--radius-md)',
-    background: 'transparent',
-    color: 'var(--color-text-secondary)',
-    fontSize: '1.4rem',
-    lineHeight: 1,
-    cursor: 'pointer',
-  },
-  controlAlert: {
-    border: '3px solid var(--color-warning)',
-    background: '#fff8e8',
-    boxShadow: '0 12px 36px rgba(245, 158, 11, 0.25)',
-    animation: 'sigemControlPulse 1.8s ease-in-out 3',
-  },
-  alertIcon: { fontSize: '1.65rem', flexShrink: 0 },
-  alertContent: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.15rem',
-    minWidth: 0,
-  },
-  wrapper: {
-    position: 'relative',
-    flexShrink: 0,
-  },
-  bellButton: {
-    position: 'relative',
-    display: 'grid',
-    placeItems: 'center',
-    width: '2.35rem',
-    height: '2.35rem',
-    margin: 0,
-    border: '1px solid var(--color-border)',
-    borderRadius: 'var(--radius-md)',
-    background: 'var(--color-surface-alt)',
-    color: 'var(--color-text-primary)',
-    cursor: 'pointer',
-    fontSize: '1.05rem',
-  },
-  bellActive: {
-    border: '1px solid var(--color-danger)',
-    background: '#fff5f5',
-    animation: 'notificationPulse 1.8s ease-in-out 3',
-  },
-  badge: {
-    position: 'absolute',
-    top: '-0.35rem',
-    right: '-0.45rem',
-    minWidth: '1.2rem',
-    height: '1.2rem',
-    padding: '0 0.2rem',
-    borderRadius: '50%',
-    background: 'var(--color-danger)',
-    color: 'var(--color-on-primary)',
-    display: 'grid',
-    placeItems: 'center',
-    fontSize: '0.65rem',
-    fontWeight: 800,
-  },
-  dropdown: {
-    position: 'fixed',
-    zIndex: 'var(--z-popover)',
-    width: 'min(18rem, 75vw)',
-    maxHeight: '22rem',
-    overflowY: 'auto',
-    background: 'var(--color-surface)',
-    border: '1px solid var(--color-border)',
-    borderRadius: 'var(--radius-md)',
-    boxShadow: 'var(--shadow-lg)',
-  },
-  dropdownHeader: {
-    padding: '0.8rem 0.9rem',
-    borderBottom: '1px solid var(--color-border)',
-    color: 'var(--color-text-primary)',
-    fontWeight: 800,
-    fontSize: '0.85rem',
-  },
-  item: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    gap: '0.25rem',
-    width: '100%',
-    padding: '0.75rem 0.9rem',
-    border: 'none',
-    borderBottom: '1px solid var(--color-border)',
-    background: 'var(--color-surface)',
-    color: 'var(--color-text-primary)',
-    textAlign: 'left',
-    cursor: 'pointer',
-  },
-  itemUnread: { background: 'var(--color-primary-soft)' },
-  message: { fontSize: '0.8rem', lineHeight: 1.4 },
-  time: { color: 'var(--color-text-muted)', fontSize: '0.7rem' },
-  empty: { padding: '1rem 0.9rem', color: 'var(--color-text-secondary)', fontSize: '0.8rem' },
-};

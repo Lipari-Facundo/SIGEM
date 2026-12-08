@@ -8,6 +8,11 @@ import './RegistrarReposicionEnfermeria.css';
 import { fechaServidor } from '../utils/fechas';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
 import SolicitudInternaModal, { ESTADOS_REABASTECIBLES, ESTADO_BADGE_CLASSES, PRIORIDAD_BADGE_CLASSES, etiquetaEnum } from './SolicitudInternaModal';
+import Modal from '../components/ui/Modal';
+import { etiquetaEstado } from '../utils/estados';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { ESTILOS_TABLA, encabezadoInforme, nombreArchivo, pieInforme, tituloSeccion } from '../utils/pdf';
 
 const PRIORIDADES = [
   { value: 'URGENTE', label: 'Urgente' },
@@ -242,8 +247,37 @@ export default function RegistrarReposicionEnfermeria() {
     }
   };
 
-  const descargarPdf = async (solicitudId) => {
-    if (!solicitudId) return;
+  // PDF con el formato común de SIGEM (logo y franjas). Si la solicitud no trae sus ítems,
+  // se usa el PDF que arma el servidor.
+  const descargarPdf = async (pedido) => {
+    if (!pedido?.id) return;
+    if (!Array.isArray(pedido.items)) {
+      await descargarPdfServidor(pedido.id);
+      return;
+    }
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const fecha = pedido.fechaEmision || pedido.fecha;
+    let y = encabezadoInforme(doc, `Solicitud interna #${pedido.id}`, [
+      ['Solicitante', pedido.solicitanteNombre || pedido.enfermeroNombre],
+      ['Fecha y hora', fecha ? fechaServidor(fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : ''],
+      ['Prioridad', etiquetaEnum(pedido.prioridad)],
+      ['Estado', etiquetaEstado(pedido.estado)],
+      ['Observaciones', pedido.observaciones],
+    ]);
+    y = tituloSeccion(doc, `Insumos solicitados (${pedido.items.length})`, y);
+    autoTable(doc, {
+      ...ESTILOS_TABLA,
+      startY: y,
+      head: [['Insumo', 'Categoría', 'Cantidad']],
+      body: pedido.items.map((item) => [item.insumoNombre || '—', etiquetaEnum(item.categoria), item.cantidadSolicitada ?? '—']),
+      columnStyles: { 2: { halign: 'right' } },
+      margin: { left: 14, right: 14, bottom: 20 },
+    });
+    pieInforme(doc, user ? `${user.nombre || ''} ${user.apellido || ''}`.trim() || user.username : '');
+    doc.save(nombreArchivo(`Solicitud_interna_${pedido.id}`));
+  };
+
+  const descargarPdfServidor = async (solicitudId) => {
     setDescargandoId(solicitudId);
     setDescargando(true);
     setError('');
@@ -264,6 +298,7 @@ export default function RegistrarReposicionEnfermeria() {
       setDescargandoId(null);
     }
   };
+
 
   const abrirEdicion = (request) => {
     setSolicitudEditando(request);
@@ -389,7 +424,7 @@ export default function RegistrarReposicionEnfermeria() {
                   : ' · Fecha registrada automáticamente'}
               </span>
             </div>
-            <Button type="button" disabled={descargando} onClick={() => descargarPdf(solicitud.id)}>
+            <Button type="button" disabled={descargando} onClick={() => descargarPdf(solicitud)}>
               {descargando ? 'Preparando PDF…' : 'Descargar PDF'}
             </Button>
           </div>
@@ -464,7 +499,7 @@ export default function RegistrarReposicionEnfermeria() {
               <div className="internal-requisition-empty">Todavía no agregaste insumos.</div>
             ) : (
               <div className="internal-requisition-table-wrap">
-                <table className="internal-requisition-table">
+                <table className="internal-requisition-table tabla-apilable">
                   <thead>
                     <tr><th>Insumo</th><th>Unidad</th><th>Stock actual</th><th>Cantidad</th><th>Acción</th></tr>
                   </thead>
@@ -549,7 +584,7 @@ export default function RegistrarReposicionEnfermeria() {
               <label>Estado
                 <select value={filtros.estado} onChange={(e) => setFiltros({ ...filtros, estado: e.target.value })}>
                   <option value="">Todos</option>
-                  {ESTADOS_FILTRO.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
+                  {ESTADOS_FILTRO.map((estado) => <option key={estado} value={estado}>{etiquetaEstado(estado)}</option>)}
                 </select>
               </label>
               <label>Prioridad
@@ -573,7 +608,7 @@ export default function RegistrarReposicionEnfermeria() {
               : 'Ninguna solicitud coincide con los filtros.'}</div>
           ) : (
             <div className="internal-requisition-table-wrap internal-requisition-history-wrap">
-              <table className="internal-requisition-table internal-requisition-history-table">
+              <table className="internal-requisition-table internal-requisition-history-table tabla-apilable">
                 <colgroup>
                   <col className="history-col-date" />
                   <col className="history-col-status" />
@@ -626,11 +661,12 @@ export default function RegistrarReposicionEnfermeria() {
                         <div className="internal-requisition-actions">
                           <Button
                             size="sm"
+                            variant={!esAdmin && ESTADOS_REABASTECIBLES.includes(request.estado) ? 'secondary' : 'primary'}
                             className="internal-requisition-action"
                             type="button"
                             onClick={() => setModalSolicitud({ id: request.id, modo: 'detalle' })}
                           >
-                            <span aria-hidden="true">👁</span> Detalle
+                            Detalle
                           </Button>
                           {!esAdmin && ESTADOS_REABASTECIBLES.includes(request.estado) && (
                             <Button
@@ -639,38 +675,40 @@ export default function RegistrarReposicionEnfermeria() {
                               type="button"
                               onClick={() => setModalSolicitud({ id: request.id, modo: 'reabastecer' })}
                             >
-                              <span aria-hidden="true">📦</span> Reabastecer
+                              Reabastecer
                             </Button>
                           )}
                           <Button
                             size="sm"
+                            variant="ghost"
                             className="internal-requisition-action"
                             type="button"
                             disabled={descargando}
-                            onClick={() => descargarPdf(request.id)}
+                            onClick={() => descargarPdf(request)}
                           >
-                            {descargandoId === request.id ? 'Preparando…' : <><span aria-hidden="true">📄</span> PDF</>}
+                            {descargandoId === request.id ? 'Preparando…' : 'PDF'}
                           </Button>
                           {!esAdmin && estaEnVentanaDeEdicion(request) && (
                             <Button
                               size="sm"
+                              variant="ghost"
                               className="internal-requisition-action"
                               type="button"
                               onClick={() => abrirEdicion(request)}
                             >
-                              <span aria-hidden="true">✏️</span> Editar
+                              Editar
                             </Button>
                           )}
                           {!esAdmin && (
                           <Button
                             size="sm"
-                            variant="danger"
+                            variant="ghost"
                             className="internal-requisition-action"
                             type="button"
                             disabled={actualizandoArchivoId === request.id}
                             onClick={() => alternarArchivo(request)}
                           >
-                            {actualizandoArchivoId === request.id ? 'Archivando…' : <><span aria-hidden="true">🗄</span> Archivar</>}
+                            {actualizandoArchivoId === request.id ? 'Archivando…' : 'Archivar'}
                           </Button>
                           )}
                         </div>
@@ -691,7 +729,7 @@ export default function RegistrarReposicionEnfermeria() {
             onClose={() => setModalSolicitud(null)}
             onReabastecida={async (data) => {
               setModalSolicitud(null);
-              setMensajeExito(`Solicitud #${data.id}: ingreso registrado en el depósito central (estado ${data.estado}).`);
+              setMensajeExito(`Solicitud #${data.id}: ingreso registrado en el depósito central (estado: ${etiquetaEstado(data.estado).toLowerCase()}).`);
               setHistorial((anteriores) => anteriores.map((request) => (request.id === data.id ? data : request)));
               await cargarHistorial();
             }}
@@ -699,13 +737,7 @@ export default function RegistrarReposicionEnfermeria() {
         )}
 
         {solicitudEditando && (
-          <div className="internal-requisition-modal-backdrop" role="presentation">
-            <section
-              className="internal-requisition-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="internal-edit-title"
-            >
+          <Modal open sinMarco onClose={() => setSolicitudEditando(null)} panelClassName="internal-requisition-modal" etiquetadoPor="internal-edit-title">
               <header className="internal-requisition-modal-header">
                 <div>
                   <h2 id="internal-edit-title">Editar solicitud #{solicitudEditando.id}</h2>
@@ -740,7 +772,7 @@ export default function RegistrarReposicionEnfermeria() {
                 </label>
 
                 <div className="internal-requisition-table-wrap internal-requisition-edit-items">
-                  <table className="internal-requisition-table">
+                  <table className="internal-requisition-table tabla-apilable">
                     <thead><tr><th>Insumo</th><th>Cantidad</th></tr></thead>
                     <tbody>
                       {itemsEdicion.map((item) => (
@@ -777,24 +809,11 @@ export default function RegistrarReposicionEnfermeria() {
                   </Button>
                 </footer>
               </form>
-            </section>
-          </div>
+            </Modal>
         )}
 
         {mostrarArchivadas && (
-          <div
-            className="internal-requisition-modal-backdrop"
-            role="presentation"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) setMostrarArchivadas(false);
-            }}
-          >
-            <section
-              className="internal-requisition-modal internal-requisition-archived-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="internal-archived-title"
-            >
+          <Modal open sinMarco onClose={() => setMostrarArchivadas(false)} cerrarAlClickFuera panelClassName="internal-requisition-modal internal-requisition-archived-modal" etiquetadoPor="internal-archived-title">
               <header className="internal-requisition-modal-header">
                 <div>
                   <h2 id="internal-archived-title">Solicitudes archivadas</h2>
@@ -821,7 +840,7 @@ export default function RegistrarReposicionEnfermeria() {
                 <div className="internal-requisition-empty">No hay solicitudes archivadas.</div>
               ) : (
                 <div className="internal-requisition-table-wrap internal-requisition-archived-table-wrap">
-                  <table className="internal-requisition-table internal-requisition-archived-table">
+                  <table className="internal-requisition-table internal-requisition-archived-table tabla-apilable">
                     <thead>
                       <tr>
                         <th>Fecha</th>
@@ -871,8 +890,7 @@ export default function RegistrarReposicionEnfermeria() {
                   </table>
                 </div>
               )}
-            </section>
-          </div>
+            </Modal>
         )}
       </main>
     </div>

@@ -1,86 +1,251 @@
-.sigem-menu-button,
-.sigem-sidebar-close,
+/* Barra lateral y barra superior móvil de SIGEM */
+
+.sigem-sidebar {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  z-index: var(--z-sidebar);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: var(--spacing-4);
+  width: 236px;
+  height: 100vh;
+  height: 100dvh;
+  padding: 1.1rem 0.85rem 0.75rem;
+  overflow-y: auto;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+}
+
+.sigem-sidebar__marca {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: 0 0.25rem var(--spacing-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sigem-sidebar__logo { width: 2.3rem; height: 2.3rem; flex-shrink: 0; object-fit: contain; }
+.sigem-sidebar__textos { min-width: 0; }
+.sigem-sidebar__nombre { font-size: 1rem; font-weight: 800; letter-spacing: 0.08em; line-height: 1.2; }
+.sigem-sidebar__sub { color: var(--color-text-secondary); font-size: var(--font-size-xxs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.sigem-sidebar__campana { margin-left: auto; }
+.sigem-sidebar__cerrar { display: none; }
+
+.sigem-sidebar__nav { display: flex; flex: 1; flex-direction: column; gap: 2px; }
+
+.sigem-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 42px;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--duration-ui) var(--ease-out), color var(--duration-ui) var(--ease-out);
+}
+
+.sigem-nav-item__texto { flex: 1; min-width: 0; }
+
+@media (hover: hover) {
+  .sigem-nav-item:hover { background: var(--color-surface-hover); color: var(--color-text-primary); }
+}
+
+.sigem-nav-item.is-active {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+}
+
+/* Marca a la izquierda del ítem activo */
+.sigem-nav-item.is-active::before {
+  content: '';
+  position: absolute;
+  left: -0.85rem;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--color-primary);
+}
+
+.sigem-nav-item.is-pending { box-shadow: inset 0 0 0 1.5px var(--color-warning); }
+
+.sigem-nav-item__badge {
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-warning-soft);
+  color: var(--color-warning-strong);
+  font-size: var(--font-size-xxs);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.sigem-sidebar__aviso {
+  display: flex;
+  gap: var(--spacing-2);
+  margin: var(--spacing-3) 0 0;
+  padding: var(--spacing-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-info-soft);
+  color: var(--color-info-strong);
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+}
+
+.sigem-sidebar__usuario {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3) 0.25rem 0;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.sigem-sidebar__avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.sigem-sidebar__usuario-datos { flex: 1; min-width: 0; }
+.sigem-sidebar__usuario-nombre { overflow: hidden; font-size: var(--font-size-sm); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.sigem-sidebar__usuario-rol { color: var(--color-text-secondary); font-size: var(--font-size-xs); line-height: 1.3; }
+
+.sigem-sidebar__tema {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  width: 100%;
+  min-height: 40px;
+  margin-bottom: var(--spacing-2);
+  padding: 0 0.7rem;
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--duration-ui) var(--ease-out), color var(--duration-ui) var(--ease-out);
+}
+
+.sigem-sidebar__salir {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background-color var(--duration-ui) var(--ease-out), color var(--duration-ui) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .sigem-sidebar__salir:hover { background: var(--color-danger-soft); color: var(--color-danger); }
+  .sigem-sidebar__tema:hover { background: var(--color-surface-hover); color: var(--color-text-primary); }
+}
+
+/* ---------- Barra superior (móvil) ---------- */
+.sigem-topbar,
 .sigem-sidebar-overlay {
   display: none;
 }
 
 @media (max-width: 900px) {
-  .sigem-menu-button {
+  :root { --sigem-topbar-h: 56px; }
+
+  /* Solo en pantallas con barra superior (login y recuperación no la tienen) */
+  body:has(.sigem-topbar) { padding-top: var(--sigem-topbar-h); }
+
+  /* Los encabezados fijos de cada pantalla quedan debajo de la barra */
+  .sigem-sticky-top { top: var(--sigem-topbar-h) !important; }
+
+  .sigem-topbar {
     position: fixed;
-    top: 12px;
-    left: 12px;
-    z-index: 45;
-    display: grid;
-    width: 44px;
-    height: 44px;
-    place-items: center;
-    color: var(--color-primary);
+    inset: 0 0 auto 0;
+    z-index: var(--z-sidebar);
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-3);
+    height: var(--sigem-topbar-h);
+    padding: 0 0.75rem;
     background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-md);
-    cursor: pointer;
-    font-size: 22px;
-    line-height: 1;
+    border-bottom: 1px solid var(--color-border);
+    box-shadow: var(--shadow-sm);
   }
 
+  .sigem-topbar__menu {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: -0.35rem;
+    border-radius: var(--radius-md);
+    color: var(--color-primary-strong);
+    cursor: pointer;
+  }
+
+  .sigem-topbar__logo { width: 1.9rem; height: 1.9rem; object-fit: contain; }
+  .sigem-topbar__marca { font-weight: 800; letter-spacing: 0.08em; }
+  .sigem-topbar__campana { margin-left: auto; }
+
   .sigem-sidebar {
-    position: fixed !important;
+    position: fixed;
     inset: 0 auto 0 0;
-    z-index: 50 !important;
-    width: 220px !important;
-    height: 100vh;
+    z-index: var(--z-drawer);
+    width: min(280px, 85vw);
     transform: translateX(-100%);
-    transition: transform 240ms ease;
-    box-shadow: 18px 0 40px rgba(15, 43, 48, 0.18);
+    visibility: hidden;
+    transition: transform 260ms var(--ease-out), visibility 0s linear 260ms;
+    box-shadow: var(--shadow-lg);
   }
 
   .sigem-sidebar.is-open {
     transform: translateX(0);
+    visibility: visible;
+    transition: transform 260ms var(--ease-out), visibility 0s;
+  }
+
+  .sigem-sidebar__cerrar {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    margin-left: auto;
+    border-radius: var(--radius-md);
+    color: var(--color-text-secondary);
+    cursor: pointer;
   }
 
   .sigem-sidebar-overlay {
     position: fixed;
     inset: 0;
-    z-index: 49;
+    z-index: var(--z-drawer-overlay);
     display: block;
     width: 100%;
     height: 100%;
     padding: 0;
-    cursor: pointer;
-    background: rgba(15, 43, 48, 0.48);
     border: 0;
-    backdrop-filter: blur(1px);
-  }
-
-  .sigem-sidebar-close {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    z-index: 51;
-    display: grid;
-    width: 34px;
-    height: 34px;
-    place-items: center;
+    background: var(--color-overlay);
     cursor: pointer;
-    color: var(--color-text-secondary);
-    background: var(--color-surface-alt);
-    border-radius: 50%;
-    border: 1px solid var(--color-border);
-    font-size: 22px;
-    line-height: 1;
+    animation: ui-aparecer var(--duration-ui) var(--ease-out);
   }
-
-  /* La campana queda a la derecha del logo: se corre para no quedar debajo de la × */
-  .sigem-sidebar-campana {
-    margin-right: 40px;
-  }
-}
-@keyframes sigemControlPulse {
-  0%, 100% { box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.18); }
-  50% { box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.32); }
-}
-
-.sigem-control-pending {
-  animation: sigemControlPulse 1.8s ease-in-out infinite;
 }

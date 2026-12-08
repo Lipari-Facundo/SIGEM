@@ -20,6 +20,16 @@ export const reglas = {
 
   usuario: (valor) => (vacio(valor) || /^[A-Za-z0-9._-]{2,50}$/.test(texto(valor)) ? '' : 'Usá 2 a 50 letras, números, punto, guion o guion bajo (sin espacios).'),
 
+  // Mismas expresiones que backend/.../dto/PatronesValidacion.java
+  nombrePersona: (valor) => (vacio(valor) || /^\p{L}[\p{L} .'-]*$/u.test(texto(valor))
+    ? '' : 'Solo letras, espacios, punto, apóstrofo o guion (sin números).'),
+
+  conLetras: (valor) => (vacio(valor) || /\p{L}/u.test(texto(valor))
+    ? '' : 'Tiene que incluir letras, no solo números o símbolos.'),
+
+  numeroSerie: (valor) => (vacio(valor) || /^[A-Za-z0-9][A-Za-z0-9 ./_-]*$/.test(texto(valor))
+    ? '' : 'Solo letras, números, espacios, punto, barra o guiones.'),
+
   patente: (valor) => (vacio(valor) || /^([A-Z]{3}\d{3}|[A-Z]{2}\d{3}[A-Z]{2})$/i.test(texto(valor).replace(/[\s-]/g, ''))
     ? '' : 'Formato AA123BB o ABC123.'),
 

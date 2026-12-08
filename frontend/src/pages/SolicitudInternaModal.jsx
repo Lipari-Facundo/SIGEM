@@ -3,6 +3,8 @@ import Button from '../components/ui/Button';
 import { reposicionInternaService } from '../services/api';
 import { comoLista } from '../utils/listas';
 import { formatearFechaHora } from '../utils/fechas';
+import Modal from '../components/ui/Modal';
+import { etiquetaEstado } from '../utils/estados';
 
 // PARCIAL cierra la solicitud con lo recibido: lo que faltó se pide en una nueva.
 export const ESTADOS_REABASTECIBLES = ['PENDIENTE', 'EN_PROCESO'];
@@ -24,11 +26,7 @@ export const PRIORIDAD_BADGE_CLASSES = {
   NORMAL: 'is-normal',
   PROGRAMADA: 'is-scheduled',
 };
-export const etiquetaEnum = (valor) => {
-  if (!valor) return '—';
-  const texto = String(valor).replaceAll('_', ' ').toLowerCase();
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
-};
+export const etiquetaEnum = etiquetaEstado;
 
 const pendienteDe = (item) => Math.max(0, (item.cantidadSolicitada || 0) - (item.cantidadEntregada || 0));
 
@@ -115,8 +113,7 @@ export default function SolicitudInternaModal({ solicitudId, modo, onClose, onRe
   };
 
   return (
-    <div className="internal-requisition-modal-backdrop" role="presentation">
-      <section className="internal-requisition-modal" role="dialog" aria-modal="true" aria-labelledby="internal-detail-title">
+    <Modal open sinMarco onClose={onClose} panelClassName="internal-requisition-modal" etiquetadoPor="internal-detail-title">
         <header className="internal-requisition-modal-header">
           <div>
             <h2 id="internal-detail-title">
@@ -150,11 +147,11 @@ export default function SolicitudInternaModal({ solicitudId, modo, onClose, onRe
             )}
             {modo === 'reabastecer' && !reabastecer && (
               <div className="internal-requisition-alert is-error" role="alert">
-                Esta solicitud está {solicitud.estado}: ya no se puede reabastecer.
+                Esta solicitud está {etiquetaEstado(solicitud.estado).toLowerCase()}: ya no se puede reabastecer.
               </div>
             )}
             <div className="internal-requisition-table-wrap">
-              <table className="internal-requisition-table">
+              <table className="internal-requisition-table tabla-apilable">
                 <thead>
                   <tr>
                     <th>Insumo</th>
@@ -230,7 +227,7 @@ export default function SolicitudInternaModal({ solicitudId, modo, onClose, onRe
             )}
 
             <footer className="internal-requisition-modal-actions">
-              <Button type="button" disabled={guardando} onClick={onClose}>
+              <Button type="button" variant="secondary" disabled={guardando} onClick={onClose}>
                 {reabastecer ? 'Cancelar' : 'Cerrar'}
               </Button>
               {reabastecer && (
@@ -241,7 +238,6 @@ export default function SolicitudInternaModal({ solicitudId, modo, onClose, onRe
             </footer>
           </form>
         )}
-      </section>
-    </div>
+      </Modal>
   );
 }

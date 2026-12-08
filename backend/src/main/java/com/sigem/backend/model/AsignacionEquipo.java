@@ -22,6 +22,7 @@ public class AsignacionEquipo {
     @JoinColumn(name = "movil_id", nullable = false)
     private Movil movil;
 
+    @UsuarioResumidoJson
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "coordinador_id", nullable = false)
     private Usuario coordinador;

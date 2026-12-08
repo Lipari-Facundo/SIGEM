@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { limpiarSesion } from '../utils/sesion';
 
 const API_ERROR_TRANSLATIONS = {
   'bad credentials': 'Usuario o contraseña incorrectos',
@@ -41,7 +42,7 @@ api.interceptors.response.use(
 
     const isLoginRequest = error.config?.url?.includes('/auth/login');
     if (error.response?.status === 401 && !isLoginRequest) {
-      localStorage.clear();
+      limpiarSesion();
       window.location.href = '/login';
     } else if (error.response?.status === 403 && error.response?.data?.debeCambiarPassword
         && window.location.pathname !== '/cambiar-password') {
@@ -51,7 +52,7 @@ api.interceptors.response.use(
         const guardado = JSON.parse(localStorage.getItem('user') || 'null');
         if (guardado) localStorage.setItem('user', JSON.stringify({ ...guardado, debeCambiarPassword: true }));
       } catch {
-        localStorage.clear();
+        limpiarSesion();
       }
       window.location.href = localStorage.getItem('user') ? '/cambiar-password' : '/login';
     }
@@ -61,6 +62,8 @@ api.interceptors.response.use(
 
 export const tableroService = {
   resumen: (params) => api.get('/tablero/resumen', { params }),
+  estadoIa: () => api.get('/tablero/ia/estado'),
+  resumenIa: (params) => api.post('/tablero/ia/resumen', null, { params }),
 };
 
 export const authService = {

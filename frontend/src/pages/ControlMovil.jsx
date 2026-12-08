@@ -10,6 +10,9 @@ import { useControlMovilEstado } from '../context/ControlMovilEstadoContext';
 import './ControlMovil.css';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
 import { fechaServidor } from '../utils/fechas';
+import Modal from '../components/ui/Modal';
+import useConfirm from '../hooks/useConfirm';
+import { etiquetaEstado } from '../utils/estados';
 
 const CATEGORIAS = [
   { key: 'MEDICACION', label: 'Medicación', icon: '💊' },
@@ -18,7 +21,7 @@ const CATEGORIAS = [
   { key: 'CURACION', label: 'Curación', icon: '🩹' },
   { key: 'ANTISEPTICO', label: 'Antisépticos', icon: '🧴' },
   { key: 'MONITOREO', label: 'Monitoreo', icon: '📟' },
-  { key: 'VIA_AEREA', label: 'Vía aérea', icon: '🫁' },
+  { key: 'VIA_AEREA', label: 'Vía aérea', icon: '🌬️' },
   { key: 'KIT', label: 'Kits', icon: '🧰' },
   { key: 'EQUIPO_MEDICO', label: 'Equipos médicos', icon: '🩺' },
 ];
@@ -32,6 +35,7 @@ const MOTIVOS = ['Agotado', 'Vencido', 'Roto/dañado', 'Sin reponer'];
 const COLLATOR_NATURAL = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 
 export default function ControlMovil() {
+  const confirmar = useConfirm();
   const navigate = useNavigate();
   const { user } = useAuth();
   const {
@@ -267,8 +271,8 @@ export default function ControlMovil() {
   const observacionCompleta = (insumoId) => [motivoPorInsumo[insumoId], observacionPorInsumo[insumoId]]
     .filter(Boolean).join(' · ');
 
-  const limpiarBorrador = () => {
-    if (!window.confirm('¿Limpiar el borrador de este móvil?')) return;
+  const limpiarBorrador = async () => {
+    if (!(await confirmar({ titulo: 'Limpiar borrador', mensaje: 'Se borran las cantidades cargadas para este móvil. No se puede deshacer.', textoConfirmar: 'Limpiar borrador', tono: 'danger' }))) return;
     if (claveBorrador) sessionStorage.removeItem(claveBorrador);
     const cantidades = Object.fromEntries(plantilla.filter((item) => item.tipo === 'CONSUMIBLE').map((item) => [item.insumoId, '']));
     const estados = Object.fromEntries(plantilla.filter((item) => item.tipo === 'REUTILIZABLE').map((item) => [
@@ -305,7 +309,7 @@ export default function ControlMovil() {
       return;
     }
 
-    if (!window.confirm('Este control es definitivo y actualiza el stock real de insumos consumibles del móvil. ¿Querés continuar?')) {
+    if (!(await confirmar({ titulo: 'Enviar control', mensaje: 'El control es definitivo y actualiza el stock real de los insumos consumibles del móvil.', textoConfirmar: 'Enviar control' }))) {
       return;
     }
 
@@ -611,7 +615,7 @@ export default function ControlMovil() {
     );
   };
 
-  const marcarSeccionCompleta = (event, currentCategory) => {
+  const marcarSeccionCompleta = async (event, currentCategory) => {
     event.preventDefault();
 
     const categoriasLength = seccionesConEstado.length;
@@ -693,7 +697,7 @@ export default function ControlMovil() {
         const confirmacion = equiposPendientes.length > 0
           ? `¿Completar “${currentCategory.label}” con las cantidades recomendadas y confirmar que los equipos reutilizables sin estado definido están operativos y aprobaron sus pruebas?`
           : `¿Asignar la cantidad recomendada a los consumibles pendientes de “${currentCategory.label}”?`;
-        if (!window.confirm(confirmacion)) return;
+        if (!(await confirmar({ titulo: 'Completar sección', mensaje: confirmacion, textoConfirmar: 'Completar' }))) return;
       }
 
       console.log('[ControlMovil] Advancing checklist section', {
@@ -796,7 +800,7 @@ export default function ControlMovil() {
                 <div style={S.overline}>Resultado del control</div>
                 <h1 style={S.h1}>Control registrado</h1>
               </div>
-              <span style={resultBadge(resultado.resultado)}>{resultado.resultado}</span>
+              <span style={resultBadge(resultado.resultado)}>{etiquetaEstado(resultado.resultado)}</span>
             </div>
 
             <div style={S.statsGrid}>
@@ -865,8 +869,8 @@ export default function ControlMovil() {
           </div>
         </header>
 
-        {mensaje && <div style={S.success}>{mensaje}</div>}
-        {error && <div style={S.error}>{error}</div>}
+        {mensaje && <div role="status" style={S.success}>{mensaje}</div>}
+        {error && <div role="alert" style={S.error}>{error}</div>}
         {errorEstadoControl && (
           <div style={S.error} role="alert">
             {errorEstadoControl} El envío del control permanece bloqueado hasta verificar la guardia.
@@ -1023,8 +1027,7 @@ export default function ControlMovil() {
         )}
 
         {detalleSeleccionado && (
-          <div className="controlHistoryOverlay" style={S.modalOverlay} onClick={() => setDetalleSeleccionado(null)}>
-            <section className="controlHistoryModal" style={S.modal} aria-labelledby="control-history-title" onClick={(event) => event.stopPropagation()}>
+          <Modal open sinMarco className="controlPortal" onClose={() => setDetalleSeleccionado(null)} cerrarAlClickFuera panelClassName="controlHistoryModal" panelStyle={S.modal} etiquetadoPor="control-history-title">
               <header className="controlHistoryHeader">
                 <div className="controlHistoryTitleBlock">
                   <p className="controlHistoryEyebrow">Constancia histórica · Solo lectura</p>
@@ -1157,8 +1160,7 @@ export default function ControlMovil() {
                   })}
                 </div>
               </div>
-            </section>
-          </div>
+            </Modal>
         )}
       </main>
     </div>
@@ -1281,7 +1283,7 @@ const S = {
   controlFlow: { display: 'grid', gap: '0.65rem', minWidth: 0 },
   stickyProgress: {
     position: 'sticky',
-    top: 0,
+    top: 'var(--sigem-topbar-h, 0px)',
     zIndex: 8,
     display: 'grid',
     gap: '0.5rem',

@@ -54,9 +54,9 @@ button {
 .align-middle { vertical-align: middle; }
 .px-4 { padding-left: 1rem !important; padding-right: 1rem !important; }
 .py-3 { padding-top: 0.75rem !important; padding-bottom: 0.75rem !important; }
-.bg-white { background-color: #fff; }
-.bg-red-50 { background-color: #fef2f2; }
-.hover\:bg-gray-50:hover { background-color: #f9fafb; }
+.bg-white { background-color: var(--color-surface); }
+.bg-red-50 { background-color: var(--color-danger-soft); }
+.hover\:bg-gray-50:hover { background-color: var(--color-surface-alt); }
 .flex { display: flex; }
 .flex-col { flex-direction: column; }
 .items-center { align-items: center; }
@@ -66,6 +66,48 @@ button {
 a {
   color: inherit;
   text-decoration: none;
+}
+
+/* Foco de teclado visible en todo el sistema. El !important gana sobre los
+   `outline: none` inline que todavía quedan en algunas pantallas. */
+:focus-visible {
+  outline: 2px solid var(--color-primary) !important;
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--color-primary-soft);
+  color: var(--color-text-primary);
+}
+
+/* Texto solo para lectores de pantalla */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Números alineados en tablas y contadores */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 h1 {
@@ -102,7 +144,7 @@ h2 {
   display: block;
   margin-top: 4px;
   color: var(--color-danger);
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 600;
 }
 
@@ -112,4 +154,43 @@ select.campo-invalido,
 textarea.campo-invalido {
   border-color: var(--color-danger) !important;
   outline-color: var(--color-danger);
+}
+
+/* Estructura común de las pantallas: barra lateral + contenido */
+.sigem-pagina {
+  display: flex;
+  min-height: 100vh;
+  overflow-x: clip;
+}
+
+.sigem-main {
+  flex: 1;
+  min-width: 0;
+  padding: 1.25rem 1.5rem 2rem;
+}
+
+@media (max-width: 640px) {
+  .sigem-main { padding: 1rem 0.85rem 1.5rem; }
+}
+
+/* Celdas numéricas: alineadas a la derecha y con cifras del mismo ancho */
+.celda-num,
+th.celda-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Textos largos sin espacios (correos, nombres compuestos): se cortan antes que desbordar.
+   En títulos y párrafos se permite cortar en cualquier punto; en tablas solo si no hay otra,
+   para no partir palabras normales en columnas angostas. */
+body { overflow-wrap: break-word; }
+h1, h2, h3, h4, p, dd, dt, li, label, legend, figcaption, strong, span, a { overflow-wrap: anywhere; }
+/* En tablas, botones y badges no: ahí "anywhere" achica el ancho mínimo y aplasta el texto */
+td, th, td *, th *, button, button *, .ui-btn, .ui-btn *, .ui-badge, select { overflow-wrap: break-word; }
+
+/* Celular: sin destello gris al tocar (ya hay foco y estado presionado propios) y sin zoom
+   automático de iOS al enfocar campos con letra menor a 16 px */
+a, button, [role="button"], [role="tab"], [role="switch"], summary { -webkit-tap-highlight-color: transparent; }
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: max(16px, 1em) !important; }
 }

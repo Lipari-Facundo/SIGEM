@@ -13,6 +13,7 @@ public class MovilDTO {
     private Long id;
     private TipoMovil tipoMovil;
     @Size(max = 100, message = "La marca no puede superar 100 caracteres")
+    @Pattern(regexp = PatronesValidacion.CON_LETRAS, message = "La marca debe incluir letras, no solo números o símbolos")
     private String marca;
     @Size(max = 100, message = "El modelo no puede superar 100 caracteres")
     private String modelo;
@@ -26,6 +27,7 @@ public class MovilDTO {
     @PastOrPresent(message = "La fecha de registro no puede ser futura")
     private LocalDate fechaRegistro;
     @Size(max = 255, message = "La base operativa no puede superar 255 caracteres")
+    @Pattern(regexp = PatronesValidacion.CON_LETRAS, message = "La base operativa debe incluir letras, no solo números o símbolos")
     private String baseOperativa;
     @PositiveOrZero(message = "El kilometraje no puede ser negativo")
     @Max(value = 2000000, message = "El kilometraje no es válido")

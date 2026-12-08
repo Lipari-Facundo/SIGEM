@@ -158,8 +158,9 @@ public class IncidenteController {
             @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
                     java.time.LocalDate endDate
     ) {
-        java.time.LocalDateTime start = startDate != null ? startDate.atStartOfDay() : null;
-        java.time.LocalDateTime end   = endDate != null ? endDate.atTime(java.time.LocalTime.MAX) : null;
+        // Días en hora de Argentina, igual que el resto del tablero (las fechas se guardan en UTC)
+        java.time.LocalDateTime start = com.sigem.backend.service.TableroService.inicioUtc(startDate);
+        java.time.LocalDateTime end   = com.sigem.backend.service.TableroService.finInclusivoUtc(endDate);
         return ResponseEntity.ok(incidenteService.getDashboardData(start, end));
     }
 }

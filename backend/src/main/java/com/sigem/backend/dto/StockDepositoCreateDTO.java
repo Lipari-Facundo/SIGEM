@@ -9,6 +9,7 @@ import com.sigem.backend.model.TipoInsumo;
 public class StockDepositoCreateDTO {
     private Long insumoId;
     @Size(max = 255, message = "El nombre no puede superar 255 caracteres")
+    @Pattern(regexp = PatronesValidacion.CON_LETRAS, message = "El nombre del insumo debe incluir letras, no solo números o símbolos")
     private String nombre;
     private CategoriaInsumo categoria;
     private TipoInsumo tipo;

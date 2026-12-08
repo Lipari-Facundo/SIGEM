@@ -30,7 +30,6 @@ import java.util.stream.Collectors;
 @Service
 public class TableroService {
 
-    private static final int MAX_CRITICOS = 15;
 
     private final StockDepositoCentralRepository stockRepository;
     private final SolicitudReposicionRepository solicitudRepository;
@@ -67,7 +66,7 @@ public class TableroService {
                         .thenComparing(s -> s.getInsumo().getNombre(), Comparator.nullsLast(String::compareToIgnoreCase)))
                 .toList();
 
-        List<Map<String, Object>> criticos = bajos.stream().limit(MAX_CRITICOS).map(s -> {
+        List<Map<String, Object>> criticos = bajos.stream().map(s -> {
             Map<String, Object> fila = new LinkedHashMap<>();
             fila.put("nombre", s.getInsumo().getNombre());
             fila.put("categoria", s.getInsumo().getCategoria() == null ? null : s.getInsumo().getCategoria().name());
@@ -166,7 +165,8 @@ public class TableroService {
         return numero == null ? 0 : numero;
     }
 
-    private static LocalDateTime inicioUtc(LocalDate dia) {
+    /** Comienzo del día (hora de Argentina) expresado en UTC, como se guardan las fechas. */
+    public static LocalDateTime inicioUtc(LocalDate dia) {
         return dia == null ? null
                 : dia.atStartOfDay(RelojConfig.ZONA_NEGOCIO).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
     }
@@ -174,5 +174,10 @@ public class TableroService {
     /** Exclusivo: comienzo del día siguiente. */
     private static LocalDateTime finUtc(LocalDate dia) {
         return dia == null ? null : inicioUtc(dia.plusDays(1));
+    }
+
+    /** Inclusivo: último instante del día (hora de Argentina) en UTC, para consultas con {@code <=}. */
+    public static LocalDateTime finInclusivoUtc(LocalDate dia) {
+        return dia == null ? null : finUtc(dia).minusNanos(1000);
     }
 }

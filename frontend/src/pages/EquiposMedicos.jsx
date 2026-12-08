@@ -5,7 +5,11 @@ import './EquiposMedicos.css';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
 import { comoLista } from '../utils/listas';
 import { fechaServidor } from '../utils/fechas';
-import { hoyIso } from '../utils/validaciones';
+import { hoyIso, reglas } from '../utils/validaciones';
+import Modal from '../components/ui/Modal';
+import Tabs from '../components/ui/Tabs';
+import useConfirm from '../hooks/useConfirm';
+import { etiquetaEstado } from '../utils/estados';
 
 const TABS = [
   { id: 'inventario', label: 'Inventario' },
@@ -53,10 +57,11 @@ const ESTADOS_EN_MANTENIMIENTO = ['EN_MANTENIMIENTO', 'MANTENIMIENTO'];
 
 function StatusBadge({ value }) {
   const slug = String(value || 'SIN_ESTADO').toLowerCase().replaceAll('_', '-');
-  return <span className={`medical-status medical-status--${slug}`}>{String(value || '—').replaceAll('_', ' ')}</span>;
+  return <span className={`medical-status medical-status--${slug}`}>{etiquetaEstado(value)}</span>;
 }
 
 export default function EquiposMedicos() {
+  const confirmar = useConfirm();
   const [tab, setTab] = useState('inventario');
   const [equipos, setEquipos] = useState([]);
   const [todosEquipos, setTodosEquipos] = useState([]);
@@ -141,6 +146,14 @@ export default function EquiposMedicos() {
 
   const submit = async (event) => {
     event.preventDefault();
+    if (modal === 'alta') {
+      const errorAlta = (reglas.numeroSerie(form.numeroSerie.trim()) && `Número de serie: ${reglas.numeroSerie(form.numeroSerie.trim())}`)
+        || (reglas.conLetras(form.marca.trim()) && `Marca: ${reglas.conLetras(form.marca.trim())}`);
+      if (errorAlta) {
+        setError(errorAlta);
+        return;
+      }
+    }
     setSaving(true);
     setError('');
     try {
@@ -153,7 +166,7 @@ export default function EquiposMedicos() {
         });
         setNotice('Equipo registrado correctamente.');
       } else if (modal === 'baja') {
-        if (!window.confirm(`¿Dar de baja el equipo ${equipoBaja.numeroSerie}? Esta acción no se puede deshacer.`)) return;
+        if (!(await confirmar({ titulo: 'Dar de baja', mensaje: `¿Dar de baja el equipo ${equipoBaja.numeroSerie}? Esta acción no se puede deshacer.`, textoConfirmar: 'Dar de baja', tono: 'danger' }))) return;
         await equipoMedicoService.darDeBaja(equipoBaja.id, baja);
         setNotice('Equipo dado de baja lógicamente.');
       } else if (modal === 'mapping') {
@@ -166,7 +179,7 @@ export default function EquiposMedicos() {
         });
         setNotice('Tipo clasificado y registrado en el historial.');
       } else {
-        if (!window.confirm('¿Confirmar el movimiento? Se registrará en el historial inmutable.')) return;
+        if (!(await confirmar({ titulo: 'Registrar movimiento', mensaje: 'El movimiento queda en el historial y no se puede modificar.', textoConfirmar: 'Registrar' }))) return;
         const common = {
           responsableId: form.responsableId ? Number(form.responsableId) : null,
           motivo: form.motivo.trim(),
@@ -296,19 +309,12 @@ export default function EquiposMedicos() {
         {error && <div className="medical-alert" role="alert">{error}</div>}
         {notice && <div className="medical-notice" role="status">{notice}<button type="button" onClick={() => setNotice('')}>×</button></div>}
 
-        <nav className="medical-tabs" aria-label="Secciones de equipos médicos">
-          {TABS.map((item) => (
-            <button
-              type="button"
-              key={item.id}
-              className={tab === item.id ? 'is-active' : ''}
-              onClick={() => setTab(item.id)}
-            >
-              {item.label}
-              {item.id === 'inventario' && <span>{equipos.length}</span>}
-            </button>
-          ))}
-        </nav>
+        <Tabs
+          ariaLabel="Secciones de equipos médicos"
+          items={TABS.map((item) => ({ ...item, badge: item.id === 'inventario' ? equipos.length : undefined }))}
+          value={tab}
+          onChange={setTab}
+        />
 
         {tab === 'inventario' && (
           <section className="medical-panel">
@@ -326,7 +332,7 @@ export default function EquiposMedicos() {
                 <select value={filtros.estado} onChange={(event) => setFiltros({ ...filtros, estado: event.target.value })}>
                   <option value="">Todos</option>
                   {['OPERATIVO', 'FUNCIONANDO', 'DISPONIBLE', 'EN_USO', 'AVERIADO', 'EN_MANTENIMIENTO', 'MANTENIMIENTO', 'FUERA_DE_SERVICIO', 'BAJA'].map((value) => (
-                    <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>
+                    <option key={value} value={value}>{etiquetaEstado(value)}</option>
                   ))}
                 </select>
               </label>
@@ -334,7 +340,7 @@ export default function EquiposMedicos() {
                 <select value={filtros.ubicacion} onChange={(event) => setFiltros({ ...filtros, ubicacion: event.target.value })}>
                   <option value="">Todas</option>
                   {['MOVIL', 'DEPOSITO_ENFERMERIA', 'CENTRO_REPARACION', 'RETIRADO_BAJA'].map((value) => (
-                    <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>
+                    <option key={value} value={value}>{etiquetaEstado(value)}</option>
                   ))}
                 </select>
               </label>
@@ -342,13 +348,13 @@ export default function EquiposMedicos() {
                 <select value={filtros.mantenimiento} onChange={(event) => setFiltros({ ...filtros, mantenimiento: event.target.value })}>
                   <option value="">Todos</option>
                   {['SIN_REGISTRO', 'VIGENTE', 'PROXIMO_A_VENCER', 'VENCIDO'].map((value) => (
-                    <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>
+                    <option key={value} value={value}>{etiquetaEstado(value)}</option>
                   ))}
                 </select>
               </label>
             </div>
             <div className="medical-table-wrap">
-              <table className="medical-table">
+              <table className="medical-table tabla-apilable">
                 <thead><tr>
                   <th>Tipo / equipo</th><th>Número de serie</th><th>Estado</th><th>Ubicación</th><th>Preventivo</th><th>Próximo vencimiento</th><th>Acciones</th>
                 </tr></thead>
@@ -358,7 +364,7 @@ export default function EquiposMedicos() {
                       <td><strong>{item.tipoNombre || item.tipo || 'Sin tipo'}</strong><small>{[item.marca, item.modelo].filter(Boolean).join(' · ') || '—'}</small></td>
                       <td className="medical-serial">{item.numeroSerie}</td>
                       <td><StatusBadge value={item.estado} /></td>
-                      <td>{item.ubicacion?.replaceAll('_', ' ')}{item.movilNombre && <small>{item.movilNombre}</small>}</td>
+                      <td>{item.ubicacion ? etiquetaEstado(item.ubicacion) : ''}{item.movilNombre && <small>{item.movilNombre}</small>}</td>
                       <td><StatusBadge value={item.mantenimientoPreventivo} /></td>
                       <td>{item.proximoVencimiento || '—'}</td>
                       <td>
@@ -407,7 +413,7 @@ export default function EquiposMedicos() {
           <section className="medical-panel">
             <div className="medical-panel-heading"><div><h2>Historial inmutable</h2><p>Movimientos y mantenimientos ordenados cronológicamente</p></div></div>
             <div className="medical-table-wrap">
-              <table className="medical-table">
+              <table className="medical-table tabla-apilable">
                 <thead><tr><th>Fecha</th><th>Evento</th><th>Equipo</th><th>Móvil</th><th>Actor / responsable</th><th>Motivo</th><th>Estado / ubicación</th></tr></thead>
                 <tbody>
                   {historial.map((item) => (
@@ -458,8 +464,7 @@ export default function EquiposMedicos() {
       </main>
 
       {modal === 'elegir-mantenimiento' && equipoMantenimiento && (
-        <div className="medical-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setModal('')}>
-          <section className="medical-modal medical-modal--chico" role="dialog" aria-modal="true" aria-labelledby="medical-elegir-title">
+        <Modal open sinMarco onClose={() => setModal('')} cerrarAlClickFuera panelClassName="medical-modal medical-modal--chico" etiquetadoPor="medical-elegir-title">
             <header><div><p className="medical-eyebrow">Mantenimiento</p><h2 id="medical-elegir-title">
               {equipoMantenimiento.tipoNombre || 'Equipo'} · N° {equipoMantenimiento.numeroSerie}
             </h2></div><button type="button" className="medical-close" onClick={() => setModal('')} aria-label="Cerrar">×</button></header>
@@ -475,13 +480,11 @@ export default function EquiposMedicos() {
                 <small>Falla o avería. Se envía a reparación.</small>
               </button>
             </div>
-          </section>
-        </div>
+          </Modal>
       )}
 
       {modal && modal !== 'elegir-mantenimiento' && (
-        <div className="medical-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setModal('')}>
-          <section className="medical-modal" role="dialog" aria-modal="true" aria-labelledby="medical-modal-title">
+        <Modal open sinMarco onClose={() => setModal('')} panelClassName="medical-modal" etiquetadoPor="medical-modal-title">
             <header><div><p className="medical-eyebrow">Gestión de activos</p><h2 id="medical-modal-title">
               {modal === 'alta' ? 'Alta de equipo' : modal === 'baja' ? 'Baja lógica de equipo' : modal === 'mapping' ? 'Vincular al control de móvil' : modal === 'clasificacion' ? 'Clasificar equipo existente' : 'Registrar operación'}
             </h2></div><button type="button" className="medical-close" onClick={() => setModal('')} aria-label="Cerrar">×</button></header>
@@ -617,8 +620,7 @@ export default function EquiposMedicos() {
                 <button type="submit" className="medical-button" disabled={saving}>{saving ? 'Guardando…' : 'Confirmar'}</button>
               </footer>
             </form>
-          </section>
-        </div>
+          </Modal>
       )}
     </div>
   );

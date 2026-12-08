@@ -4,6 +4,9 @@ import { incidenteService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { fechaServidor } from '../utils/fechas';
 import { reglas, validar, hayErrores, MENSAJE_REVISAR } from '../utils/validaciones';
+import Modal from '../components/ui/Modal';
+import { etiquetaEstado } from '../utils/estados';
+import Button from '../components/ui/Button';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -16,25 +19,34 @@ const ESTADO_LABELS = {
   CANCELADO: 'Cancelado',
 };
 
+// Colores de badge por estado y prioridad (tokens semánticos de styles/tokens.css)
+const TONO = {
+  warning: { background: 'var(--color-warning-soft)', color: 'var(--color-warning-strong)' },
+  danger: { background: 'var(--color-danger-soft)', color: 'var(--color-danger-strong)' },
+  info: { background: 'var(--color-info-soft)', color: 'var(--color-info-strong)' },
+  success: { background: 'var(--color-success-soft)', color: 'var(--color-success-strong)' },
+  neutral: { background: 'var(--color-surface-muted)', color: 'var(--color-text-secondary)' },
+};
+
 const ESTADO_COLORS = {
-  PENDIENTE:  { bg: '#FFF8E1', color: '#F57F17' },
-  PENDIENTE_REASIGNACION: { bg: '#FFEBEE', color: '#B91F1F' },
-  EN_PROCESO: { bg: '#E3F2FD', color: '#1565C0' },
-  RECHAZADO:  { bg: '#FFEBEE', color: '#C62828' },
-  FINALIZADO: { bg: '#E8F5E9', color: '#2E7D32' },
-  CANCELADO: { bg: '#F3F4F6', color: '#4B5563' },
+  PENDIENTE: TONO.warning,
+  PENDIENTE_REASIGNACION: TONO.danger,
+  EN_PROCESO: TONO.info,
+  RECHAZADO: TONO.danger,
+  FINALIZADO: TONO.success,
+  CANCELADO: TONO.neutral,
 };
 
 const PRIORIDAD_COLORS = {
-  ALTA:  { bg: '#FFEBEE', color: '#C62828' },
-  MEDIA: { bg: '#FFF8E1', color: '#F57F17' },
-  BAJA:  { bg: '#E8F5E9', color: '#2E7D32' },
+  ALTA: TONO.danger,
+  MEDIA: TONO.warning,
+  BAJA: TONO.neutral,
 };
 
 const PRIORIDADES = [
-  { value: 'ALTA',  label: '🔴 Alta' },
-  { value: 'MEDIA', label: '🟡 Media' },
-  { value: 'BAJA',  label: '🟢 Baja' },
+  { value: 'ALTA',  label: 'Alta' },
+  { value: 'MEDIA', label: 'Media' },
+  { value: 'BAJA',  label: 'Baja' },
 ];
 
 // La edición no cambia a quién está asignado (eso se hace con "Reasignar").
@@ -55,11 +67,11 @@ const EMPTY_FORM = {
 const ESQUEMA_INCIDENTE = {
   guardiaId:      [reglas.requerido('Elegí a quién asignar el incidente.')],
   prioridad:      [reglas.requerido('Elegí la prioridad.')],
-  ubicacion:      [reglas.requerido('La ubicación es obligatoria.'), reglas.largoMaximo(255)],
-  motivo:         [reglas.requerido('El motivo es obligatorio.'), reglas.largoMaximo(255)],
-  pacienteNombre: [reglas.largoMaximo(255)],
+  ubicacion:      [reglas.requerido('La ubicación es obligatoria.'), reglas.conLetras, reglas.largoMaximo(255)],
+  motivo:         [reglas.requerido('El motivo es obligatorio.'), reglas.conLetras, reglas.largoMaximo(255)],
+  pacienteNombre: [reglas.nombrePersona, reglas.largoMaximo(255)],
   pacienteDni:    [reglas.dni],
-  descripcion:    [reglas.largoMaximo(2000)],
+  descripcion:    [reglas.conLetras, reglas.largoMaximo(2000)],
 };
 
 export default function Incidentes() {
@@ -137,7 +149,7 @@ export default function Incidentes() {
         ...form,
         guardiaId: Number(form.guardiaId),
       });
-      mostrarMsg('✅ Incidente creado y asignado correctamente');
+      mostrarMsg('Incidente creado y asignado correctamente');
       setForm(EMPTY_FORM);
       setErroresCampo({});
       await cargarDatos();
@@ -154,7 +166,7 @@ export default function Incidentes() {
     setLoading(true);
     try {
       await incidenteService.cambiarEstado(id, estado);
-      mostrarMsg(`✅ Incidente ${ESTADO_LABELS[estado].toLowerCase()}`);
+      mostrarMsg(`Incidente ${ESTADO_LABELS[estado].toLowerCase()}`);
       await cargarDatos();
     } catch (e) {
       mostrarError(e.response?.data?.message || 'Error al actualizar el incidente');
@@ -420,7 +432,7 @@ export default function Incidentes() {
 
               <div style={{ marginTop: '20px' }}>
                 <button style={S.btnPrimary} onClick={crearIncidente} disabled={loading}>
-                  {loading ? 'Guardando...' : '🚨 Crear incidente'}
+                  {loading ? 'Guardando...' : 'Crear incidente'}
                 </button>
               </div>
             </section>
@@ -430,12 +442,12 @@ export default function Incidentes() {
               <h2 style={S.sectionTitle}>Seguimiento de incidentes</h2>
               {pendientesReasignacion.length > 0 && (
                 <section style={S.urgentSection}>
-                  <h3 style={S.urgentTitle}>🚨 Incidentes pendientes de reasignación</h3>
+                  <h3 style={S.urgentTitle}>Incidentes pendientes de reasignación</h3>
                   {pendientesReasignacion.map(incidente => (
                     <div key={incidente.id} style={S.urgentItem}>
                       <div>
                         <strong>Incidente #{incidente.id}: {incidente.motivo}</strong>
-                        <div>📍 {incidente.ubicacion}</div>
+                        <div>{incidente.ubicacion}</div>
                         <div><b>Motivo del rechazo:</b> {incidente.motivoUltimoRechazo || 'No informado'}</div>
                       </div>
                       <button style={S.btnUrgent} onClick={() => abrirReasignacion(incidente)}>
@@ -494,7 +506,7 @@ export default function Incidentes() {
                 <p style={S.emptyText}>No hay atenciones registradas hoy.</p>
               ) : (
                 <div style={{ overflowX: 'auto' }}>
-                  <table style={S.table}>
+                  <table className="tabla-apilable" style={S.table}>
                     <thead>
                       <tr>
                         {['#','Ubicación','Motivo','Paciente','Prioridad','Estado','Hora'].map(h => (
@@ -514,7 +526,7 @@ export default function Incidentes() {
                             <td style={S.td}>{inc.pacienteNombre || '-'}</td>
                             <td style={S.td}>
                               <span style={{ ...S.badge, ...pc }}>
-                                {inc.prioridad || '-'}
+                                {etiquetaEstado(inc.prioridad)}
                               </span>
                             </td>
                             <td style={S.td}>
@@ -540,9 +552,8 @@ export default function Incidentes() {
 
       </main>
       {incidenteRechazo && (
-        <div style={S.overlay}>
-          <div style={S.modal}>
-            <h2 style={S.modalTitle}>🚨 Rechazar incidente #{incidenteRechazo.id}</h2>
+        <Modal open sinMarco onClose={() => setIncidenteRechazo(null)} panelStyle={S.modal} etiqueta="Rechazar incidente">
+            <h2 style={S.modalTitle}>Rechazar incidente #{incidenteRechazo.id}</h2>
             <p style={S.modalText}>El motivo es obligatorio y será enviado al despachador.</p>
             <textarea
               autoFocus
@@ -557,14 +568,12 @@ export default function Incidentes() {
                 Confirmar rechazo
               </button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
 
       {incidenteReasignar && (
-        <div style={S.overlay}>
-          <div style={S.modal}>
-            <h2 style={S.modalTitle}>🚑 Reasignar incidente #{incidenteReasignar.id}</h2>
+        <Modal open sinMarco onClose={() => setIncidenteReasignar(null)} panelStyle={S.modal} etiqueta="Reasignar incidente">
+            <h2 style={S.modalTitle}>Reasignar incidente #{incidenteReasignar.id}</h2>
             <p style={S.modalText}>Seleccioná la guardia activa que continuará la atención.</p>
             <select style={S.input} value={guardiaReasignacion} onChange={e => setGuardiaReasignacion(e.target.value)}>
               <option value="">Seleccioná una guardia activa</option>
@@ -580,13 +589,11 @@ export default function Incidentes() {
                 Confirmar reasignación
               </button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
 
       {incidenteEditar && (
-        <div style={S.overlay}>
-          <div style={{ ...S.modal, width: 'min(40rem, 100%)' }} role="dialog" aria-modal="true" aria-labelledby="titulo-editar-incidente">
+        <Modal open sinMarco onClose={() => setIncidenteEditar(null)} panelStyle={{ ...S.modal, width: 'min(40rem, 100%)' }} etiquetadoPor="titulo-editar-incidente">
             <h2 id="titulo-editar-incidente" style={S.modalTitle}>Editar incidente #{incidenteEditar.id}</h2>
             <p style={S.modalText}>La asignación no cambia: para asignarlo a otro móvil usá "Reasignar".</p>
             <div style={S.grid2}>
@@ -629,13 +636,11 @@ export default function Incidentes() {
               <button style={S.btnCancel} onClick={() => setIncidenteEditar(null)}>Volver</button>
               <button style={S.btnPrimary} disabled={loading} onClick={guardarEdicion}>Guardar cambios</button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
 
       {incidenteCancelar && (
-        <div style={S.overlay}>
-          <div style={S.modal}>
+        <Modal open sinMarco onClose={() => setIncidenteCancelar(null)} panelStyle={S.modal} etiqueta="Cancelar incidente">
             <h2 style={S.modalTitle}>Cancelar incidente #{incidenteCancelar.id}</h2>
             <p style={S.modalText}>El motivo de cancelación es obligatorio y será informado al enfermero asignado.</p>
             <textarea
@@ -651,8 +656,7 @@ export default function Incidentes() {
                 Confirmar cancelación
               </button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
     </div>
   );
@@ -669,16 +673,16 @@ function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading
       {/* Header de la tarjeta */}
       <div style={SC.cardHeader}>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          <span style={{ ...SC.badge, ...pc }}>{inc.prioridad}</span>
+          <span style={{ ...SC.badge, ...pc }}>{etiquetaEstado(inc.prioridad)}</span>
           <span style={{ ...SC.badge, ...ec }}>{ESTADO_LABELS[inc.estado]}</span>
           {inc.estado === 'EN_PROCESO' && !inc.fechaLlegadaLugar && (
-            <span style={{ ...SC.badge, background: '#E3F2FD', color: '#1565C0' }}>
-              🚗 En camino
+            <span style={{ ...SC.badge, background: 'var(--color-info-soft)', color: 'var(--color-info)' }}>
+              En camino
             </span>
           )}
           {inc.estado === 'EN_PROCESO' && inc.fechaLlegadaLugar && (
-            <span style={{ ...SC.badge, background: '#E8F5E9', color: '#2E7D32' }}>
-              📍 En el lugar
+            <span style={{ ...SC.badge, background: 'var(--color-success-soft)', color: 'var(--color-success)' }}>
+              En el lugar
             </span>
           )}
         </div>
@@ -704,38 +708,38 @@ function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading
         <div style={SC.cardActions}>
           {inc.estado === 'EN_PROCESO' && !inc.fechaLlegadaLugar && (
             <button
-              style={{ ...SC.btn, background: '#E3F2FD', color: '#1565C0' }}
+              style={{ ...SC.btn, background: 'var(--color-info-soft)', color: 'var(--color-info)' }}
               disabled={loading}
               onClick={() => onLlegada(inc.id)}
             >
-              📍 Marcar llegada al lugar
+              Marcar llegada al lugar
             </button>
           )}
           {acciones.includes('EN_PROCESO') && (
             <button
-              style={{ ...SC.btn, background: '#1565C0', color: '#fff' }}
+              style={{ ...SC.btn, background: 'var(--color-info)', color: 'var(--color-on-primary)' }}
               disabled={loading}
               onClick={() => onAccion(inc.id, 'EN_PROCESO')}
             >
-              ✅ Aceptar
+              Aceptar
             </button>
           )}
           {acciones.includes('RECHAZAR') && (
             <button
-              style={{ ...SC.btn, background: '#FFEBEE', color: '#C62828' }}
+              style={{ ...SC.btn, background: 'var(--color-danger-soft)', color: 'var(--color-danger)' }}
               disabled={loading}
               onClick={() => onRechazar(inc)}
             >
-              ❌ Rechazar
+              Rechazar
             </button>
           )}
           {acciones.includes('FINALIZADO') && (
             <button
-              style={{ ...SC.btn, background: '#2E7D32', color: '#fff' }}
+              style={{ ...SC.btn, background: 'var(--color-success)', color: 'var(--color-on-primary)' }}
               disabled={loading}
               onClick={() => onAccion(inc.id, 'FINALIZADO')}
             >
-              🏁 Finalizar
+              Finalizar
             </button>
           )}
         </div>
@@ -748,8 +752,8 @@ function DataRow({ icon, label, value }) {
   return (
     <div style={{ display: 'flex', gap: '8px', padding: '5px 0', fontSize: '13px' }}>
       <span>{icon}</span>
-      <span style={{ color: '#666', minWidth: '70px' }}>{label}:</span>
-      <span style={{ color: '#111', fontWeight: '500', flex: 1 }}>{value}</span>
+      <span style={{ color: 'var(--color-text-muted)', minWidth: '70px' }}>{label}:</span>
+      <span style={{ color: 'var(--color-text-primary)', fontWeight: '500', flex: 1 }}>{value}</span>
     </div>
   );
 }
@@ -829,7 +833,7 @@ function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar }) {
   }
   return (
     <div style={{ overflowX: 'auto' }}>
-      <table style={S.table}>
+      <table className="tabla-apilable" style={S.table}>
         <thead>
           <tr>
             {['#','Ubicación','Motivo','Asignado a','Móvil','Prioridad','Estado','Paciente','Asignación','Acción'].map(h => (
@@ -866,7 +870,7 @@ function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar }) {
                     : '-'}
                 </td>
                 <td style={S.td}>
-                  <span style={{ ...S.badge, ...pc }}>{inc.prioridad || '-'}</span>
+                  <span style={{ ...S.badge, ...pc }}>{etiquetaEstado(inc.prioridad)}</span>
                 </td>
                 <td className="text-center align-middle px-4 py-3" style={S.td}>
                   <span style={{ ...S.badge, ...ec }}>
@@ -876,11 +880,11 @@ function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar }) {
                     <span style={{
                       ...S.badge,
                       ...(inc.fechaLlegadaLugar
-                        ? { background: '#E8F5E9', color: '#2E7D32' }
-                        : { background: '#E3F2FD', color: '#1565C0' }),
+                        ? { background: 'var(--color-success-soft)', color: 'var(--color-success)' }
+                        : { background: 'var(--color-info-soft)', color: 'var(--color-info)' }),
                       marginTop: '5px',
                     }}>
-                      {inc.fechaLlegadaLugar ? '📍 En el lugar' : '🚗 En camino'}
+                      {inc.fechaLlegadaLugar ? 'En el lugar' : 'En camino'}
                     </span>
                   )}
                 </td>
@@ -889,35 +893,32 @@ function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar }) {
                   {fechaServidor(inc.fechaAsignacion).toLocaleString('es-AR')}
                 </td>
                 <td className="text-center align-middle px-4 py-3" style={{ ...S.td, textAlign: 'center' }}>
-                  <div className="flex flex-col items-center justify-center gap-2">
+                  <div style={S.accionesFila}>
                   {!esCerrado(inc) && (
-                    <button style={S.btnSmall} title="Editar los datos del incidente" onClick={() => onEditar(inc)}>
-                      ✏️ Editar
-                    </button>
+                    <Button size="sm" variant="secondary" title="Editar los datos del incidente" onClick={() => onEditar(inc)}>
+                      Editar
+                    </Button>
                   )}
                   {(inc.estado === 'PENDIENTE'
                     || inc.estado === 'PENDIENTE_REASIGNACION'
                     || inc.estado === 'EN_PROCESO') && (
-                    <button
-                      style={inc.estado === 'EN_PROCESO' && inc.fechaLlegadaLugar
-                        ? S.btnSmallDisabled : S.btnSmall}
+                    <Button
+                      size="sm"
+                      variant="secondary"
                       disabled={inc.estado === 'EN_PROCESO' && Boolean(inc.fechaLlegadaLugar)}
                       title={inc.estado === 'EN_PROCESO' && inc.fechaLlegadaLugar
                         ? 'El enfermero ya llegó al lugar' : 'Reasignar incidente'}
                       onClick={() => onReasignar(inc)}
                     >
                       Reasignar
-                    </button>
+                    </Button>
                   )}
                   {(inc.estado === 'PENDIENTE'
                     || inc.estado === 'PENDIENTE_REASIGNACION'
                     || inc.estado === 'EN_PROCESO') && (
-                    <button
-                      style={{ ...S.btnSmall, ...S.btnSmallDanger }}
-                      onClick={() => onCancelar(inc)}
-                    >
+                    <Button size="sm" variant="danger-ghost" onClick={() => onCancelar(inc)}>
                       Cancelar
-                    </button>
+                    </Button>
                   )}
                   </div>
                 </td>
@@ -935,7 +936,7 @@ function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar }) {
 function Field({ label, error, children }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-      <label style={{ fontSize: '13px', fontWeight: '600', color: '#333' }}>{label}</label>
+      <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--color-text-primary)' }}>{label}</label>
       {children}
       {error && <small className="campo-error" role="alert">{error}</small>}
     </div>
@@ -946,35 +947,36 @@ function Field({ label, error, children }) {
 
 const S = {
   filtrosBar:   { display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: "12px", marginBottom: "14px" },
-  filtroCampo:  { display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px", fontWeight: "600", color: "#3A4A4C" },
-  filtroSelect: { minWidth: "160px", border: "1.5px solid #D6E4E3", borderRadius: "8px", padding: "7px 10px", fontSize: "13px", background: "#fff" },
-  filtroLimpiar:{ background: "#F0F7F6", color: "#0F5C68", border: "1px solid #D6E4E3", borderRadius: "8px", padding: "8px 12px", cursor: "pointer", fontSize: "12px" },
-  page:       { display: 'flex', minHeight: '100vh', fontFamily: "'Segoe UI', sans-serif" },
-  main:       { flex: 1, background: '#F3F8F9', padding: '20px' },
+  filtroCampo:  { display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px", fontWeight: "600", color: "var(--color-primary-strong)" },
+  filtroSelect: { minWidth: "160px", border: "1.5px solid var(--color-border)", borderRadius: "8px", padding: "7px 10px", fontSize: "13px", background: "var(--color-surface)" },
+  filtroLimpiar:{ background: "var(--color-surface-hover)", color: "var(--color-primary-strong)", border: "1px solid var(--color-border)", borderRadius: "8px", padding: "8px 12px", cursor: "pointer", fontSize: "12px" },
+  page:       { display: 'flex', minHeight: '100vh', },
+  main:       { flex: 1, background: 'var(--color-surface-hover)', padding: '20px' },
   header:     { marginBottom: '16px' },
-  h1:         { fontSize: '28px', margin: 0, color: '#0E3F3F', fontWeight: '700' },
-  sub:        { color: '#5C6F72', marginTop: '6px', fontSize: '14px' },
-  card:       { background: '#fff', borderRadius: '16px', padding: '20px', marginBottom: '18px', boxShadow: '0 4px 16px rgba(0,0,0,0.06)' },
-  sectionTitle:{ fontSize: '16px', fontWeight: '700', marginBottom: '18px', color: '#0F3E3E', display: 'flex', alignItems: 'center', gap: '10px' },
-  countBadge: { background: '#1B6B6B', color: '#fff', borderRadius: '20px', padding: '2px 10px', fontSize: '13px', fontWeight: '700' },
+  h1:         { fontSize: '28px', margin: 0, color: 'var(--color-primary-strong)', fontWeight: '700' },
+  sub:        { color: 'var(--color-text-muted)', marginTop: '6px', fontSize: '14px' },
+  card:       { background: 'var(--color-surface)', borderRadius: '16px', padding: '20px', marginBottom: '18px', boxShadow: '0 4px 16px rgba(0,0,0,0.06)' },
+  sectionTitle:{ fontSize: '16px', fontWeight: '700', marginBottom: '18px', color: 'var(--color-primary-strong)', display: 'flex', alignItems: 'center', gap: '10px' },
+  countBadge: { background: 'var(--color-primary)', color: 'var(--color-on-primary)', borderRadius: '20px', padding: '2px 10px', fontSize: '13px', fontWeight: '700' },
   grid2:      { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' },
-  input:      { width: '100%', border: '1.5px solid #D6E4E3', borderRadius: '10px', padding: '11px 14px', fontSize: '14px', color: '#1F3838', outline: 'none', background: '#fff', boxSizing: 'border-box' },
-  btnPrimary: { background: '#0F5C68', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', cursor: 'pointer', fontWeight: '700', fontSize: '14px' },
+  input:      { width: '100%', border: '1.5px solid var(--color-border)', borderRadius: '10px', padding: '11px 14px', fontSize: '14px', color: 'var(--color-text-primary)', outline: 'none', background: 'var(--color-surface)', boxSizing: 'border-box' },
+  btnPrimary: { background: 'var(--color-primary-strong)', color: 'var(--color-on-primary)', border: 'none', borderRadius: '10px', padding: '12px 24px', cursor: 'pointer', fontWeight: '700', fontSize: '14px' },
   btnSecondary: { borderRadius: '10px', padding: '12px 24px', cursor: 'pointer', fontWeight: '700', fontSize: '14px' },
-  table:      { width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' },
-  th:         { textAlign: 'left', padding: '11px 12px', borderBottom: '2px solid #E8EDF1', color: '#334456', fontSize: '13px', fontWeight: '700', whiteSpace: 'normal' },
-  td:         { padding: '11px 12px', borderBottom: '1px solid #F3F6F8', color: '#3C4B58', fontSize: '13px', verticalAlign: 'top', whiteSpace: 'normal', wordBreak: 'break-word' },
-  badge:      { display: 'inline-flex', padding: '3px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: '600' },
-  emptyText:  { color: '#777', fontSize: '14px', textAlign: 'center', padding: '24px 0' },
-  msgBar:     { background: '#ECF9F0', border: '1px solid #A8D7A8', color: '#235A35', borderRadius: '12px', padding: '11px 14px', marginBottom: '14px' },
-  errorBar:   { background: '#FFF2F2', border: '1px solid #F0B3B3', color: '#9B2A2A', borderRadius: '12px', padding: '11px 14px', marginBottom: '14px' },
-  cardGrid:   { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '16px' },
-  urgentSection: { background: '#FFF5F5', border: '2px solid var(--color-danger)', borderRadius: '12px', padding: '14px', marginBottom: '18px' },
+  table:      { width: '100%', minWidth: '960px', borderCollapse: 'collapse' },
+  accionesFila: { display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '6px' },
+  th:         { textAlign: 'left', padding: '11px 12px', borderBottom: '2px solid var(--color-surface-muted)', color: 'var(--color-text-primary)', fontSize: '13px', fontWeight: '700', whiteSpace: 'normal' },
+  td:         { padding: '11px 12px', borderBottom: '1px solid var(--color-page-bg)', color: 'var(--color-text-primary)', fontSize: '13px', verticalAlign: 'middle', whiteSpace: 'normal', overflowWrap: 'break-word' },
+  badge:      { display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 'var(--radius-pill)', fontSize: 'var(--font-size-xs)', fontWeight: 700, whiteSpace: 'nowrap', lineHeight: 1.3 },
+  emptyText:  { color: 'var(--color-text-muted)', fontSize: '14px', textAlign: 'center', padding: '24px 0' },
+  msgBar:     { background: 'var(--color-success-soft)', border: '1px solid var(--color-success-soft)', color: 'var(--color-success-strong)', borderRadius: '12px', padding: '11px 14px', marginBottom: '14px' },
+  errorBar:   { background: 'var(--color-danger-soft)', border: '1px solid var(--color-danger-soft)', color: 'var(--color-danger-strong)', borderRadius: '12px', padding: '11px 14px', marginBottom: '14px' },
+  cardGrid:   { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', gap: '16px' },
+  urgentSection: { background: 'var(--color-danger-soft)', border: '2px solid var(--color-danger)', borderRadius: '12px', padding: '14px', marginBottom: '18px' },
   urgentTitle: { color: 'var(--color-danger)', margin: '0 0 12px', fontSize: '16px' },
-  urgentItem: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '14px', padding: '12px', background: '#fff', borderRadius: '8px', marginTop: '8px', color: '#4a1c1c' },
-  btnUrgent: { background: 'var(--color-danger)', color: '#fff', border: 'none', borderRadius: '8px', padding: '9px 14px', cursor: 'pointer', fontWeight: '700', whiteSpace: 'nowrap' },
-  btnSmall: { background: 'var(--color-primary)', color: '#fff', border: 'none', borderRadius: '7px', padding: '8px 16px', cursor: 'pointer', fontSize: '12px', fontWeight: '700' },
-  btnSmallDanger: { background: '#B91C1C', color: '#fff' },
+  urgentItem: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '14px', padding: '12px', background: 'var(--color-surface)', borderRadius: '8px', marginTop: '8px', color: 'var(--color-danger-strong)' },
+  btnUrgent: { background: 'var(--color-danger)', color: 'var(--color-on-primary)', border: 'none', borderRadius: '8px', padding: '9px 14px', cursor: 'pointer', fontWeight: '700', whiteSpace: 'nowrap' },
+  btnSmall: { background: 'var(--color-primary)', color: 'var(--color-on-primary)', border: 'none', borderRadius: '7px', padding: '8px 16px', cursor: 'pointer', fontSize: '12px', fontWeight: '700' },
+  btnSmallDanger: { background: 'var(--color-danger)', color: 'var(--color-on-primary)' },
   btnSmallDisabled: { background: 'var(--color-surface-muted)', color: 'var(--color-text-muted)', border: '1px solid var(--color-border)', borderRadius: '7px', padding: '6px 9px', cursor: 'not-allowed', fontSize: '12px', fontWeight: '700' },
   overlay: { position: 'fixed', inset: 0, zIndex: 'var(--z-modal)', background: 'rgba(15, 42, 48, 0.5)', display: 'grid', placeItems: 'center', padding: '1rem' },
   modal: { width: 'min(32rem, 100%)', background: 'var(--color-surface)', borderRadius: 'var(--radius-lg)', padding: '1.4rem', boxShadow: 'var(--shadow-lg)' },
@@ -982,17 +984,17 @@ const S = {
   modalText: { color: 'var(--color-text-secondary)', fontSize: '0.9rem' },
   modalActions: { display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '1rem' },
   btnCancel: { background: 'var(--color-surface-muted)', color: 'var(--color-text-primary)', border: 'none', borderRadius: '8px', padding: '10px 15px', cursor: 'pointer', fontWeight: '700' },
-  btnDanger: { background: 'var(--color-danger)', color: '#fff', border: 'none', borderRadius: '8px', padding: '10px 15px', cursor: 'pointer', fontWeight: '700' },
+  btnDanger: { background: 'var(--color-danger)', color: 'var(--color-on-primary)', border: 'none', borderRadius: '8px', padding: '10px 15px', cursor: 'pointer', fontWeight: '700' },
 };
 
 // ─── Estilos tarjeta de incidente ─────────────────────────────────────────────
 
 const SC = {
-  card:       { background: '#F8FFFE', border: '1.5px solid #D6E4E3', borderRadius: '14px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' },
+  card:       { background: 'var(--color-surface-alt)', border: '1.5px solid var(--color-border)', borderRadius: '14px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' },
   cardHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' },
   cardBody:   { display: 'flex', flexDirection: 'column', gap: '2px' },
-  cardActions:{ display: 'flex', gap: '8px', flexWrap: 'wrap', paddingTop: '10px', borderTop: '1px solid #E0F2F1' },
-  badge:      { display: 'inline-flex', padding: '3px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: '600' },
-  idTag:      { background: '#E0F2F1', color: '#1B6B6B', padding: '3px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: '700' },
+  cardActions:{ display: 'flex', gap: '8px', flexWrap: 'wrap', paddingTop: '10px', borderTop: '1px solid var(--color-primary-soft)' },
+  badge:      { display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 'var(--radius-pill)', fontSize: 'var(--font-size-xs)', fontWeight: 700, whiteSpace: 'nowrap', lineHeight: 1.3 },
+  idTag:      { background: 'var(--color-primary-soft)', color: 'var(--color-primary)', padding: '3px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: '700' },
   btn:        { border: 'none', borderRadius: '8px', padding: '8px 16px', cursor: 'pointer', fontSize: '13px', fontWeight: '600' },
 };

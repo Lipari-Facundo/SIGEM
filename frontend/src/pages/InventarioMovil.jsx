@@ -9,14 +9,15 @@ import { useControlMovilEstado } from '../context/ControlMovilEstadoContext';
 import './InventarioMovil.css';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
 import { fechaServidor } from '../utils/fechas';
+import Modal from '../components/ui/Modal';
 
 const CATEGORIAS = [
   { key: 'MEDICACION', label: 'Medicación', icon: '💊' },
   { key: 'DESCARTABLE', label: 'Descartables', icon: '🧤' },
   { key: 'TRAUMA', label: 'Trauma', icon: '🩹' },
-  { key: 'VIA_AEREA', label: 'Vía aérea', icon: '🫁' },
+  { key: 'VIA_AEREA', label: 'Vía aérea', icon: '🌬️' },
   { key: 'EQUIPO_MEDICO', label: 'Equipos médicos', icon: '🩺' },
-  { key: 'OXIGENO', label: 'Oxígeno', icon: '🫧' },
+  { key: 'OXIGENO', label: 'Oxígeno', icon: '💨' },
   { key: 'ANTISEPTICO', label: 'Antisépticos', icon: '🧴' },
   { key: 'KIT', label: 'Kits', icon: '🧰' },
   { key: 'MONITOREO', label: 'Monitoreo', icon: '📟' },
@@ -435,7 +436,7 @@ export default function InventarioMovil() {
     <div style={S.page}>
       <Sidebar />
       <main style={S.main}>
-        <header className="sigem-sticky-top" style={S.header}>
+        <header className="sigem-sticky-top inventario-encabezado" style={S.header}>
           <div>
             <p style={S.overline}>Operación del móvil</p>
             <h1 style={S.h1}>Inventario móvil</h1>
@@ -445,17 +446,17 @@ export default function InventarioMovil() {
             {guardiaActiva && (
               <>
                 <button style={{ ...S.btnHeader, ...(!puedeRealizarOperacion ? S.btnDisabled : {}) }}
-                  onClick={abrirModal} disabled={!puedeRealizarOperacion}>📦 Registrar uso</button>
+                  onClick={abrirModal} disabled={!puedeRealizarOperacion}>Registrar uso</button>
                 <button style={{ ...S.btnHeader, ...(!puedeRealizarOperacion ? S.btnDisabled : {}) }}
-                  onClick={abrirModalReposicion} disabled={!puedeRealizarOperacion}>📋 Solicitar reposición</button>
+                  onClick={abrirModalReposicion} disabled={!puedeRealizarOperacion}>Solicitar reposición</button>
               </>
             )}
-            <div style={S.headerIcon}>🎒</div>
+            <div className="inventario-encabezado__icono" style={S.headerIcon} aria-hidden="true">🎒</div>
           </div>
         </header>
 
-        {mensaje && <div style={S.success}>{mensaje}</div>}
-        {error && !modalAbierto && <div style={S.error}>{error}</div>}
+        {mensaje && <div role="status" style={S.success}>{mensaje}</div>}
+        {error && !modalAbierto && <div role="alert" style={S.error}>{error}</div>}
         {guardiaActiva && (cargandoControl || errorControl || controlPendiente
           || (!cargandoControl && !errorControl && !estadoControl?.guardiaActiva)) && (
           <section className="inventario-control-notice" style={S.controlNotice} role={errorControl ? 'alert' : 'status'}>
@@ -669,7 +670,7 @@ export default function InventarioMovil() {
                   ? <EmptyState icon="🧾" title={historial.length ? 'Sin resultados' : 'Sin registros de uso'}
                     description={historial.length ? 'No hay registros que coincidan con los filtros.' : 'Todavía no hay consumos registrados para este móvil.'} />
                       : <div style={S.tableWrap}>
-                        <table className="inventario-data-table" style={S.dataTable}>
+                        <table className="inventario-data-table tabla-apilable" style={S.dataTable}>
                           <thead><tr><th>Fecha</th><th>Atención asociada</th><th>Enfermero</th><th>Acción</th></tr></thead>
                           <tbody>{lotesFiltrados.map(lote => {
                             const registro = lote.registros[0];
@@ -717,7 +718,7 @@ export default function InventarioMovil() {
                   ? <EmptyState icon="📋" title={solicitudes.length ? 'Sin resultados' : 'Sin solicitudes'}
                     description={solicitudes.length ? 'No hay solicitudes que coincidan con los filtros.' : 'Todavía no enviaste solicitudes de reposición.'} />
                       : <div style={S.tableWrap}>
-                        <table className="inventario-data-table" style={S.dataTable}>
+                        <table className="inventario-data-table tabla-apilable" style={S.dataTable}>
                           <thead><tr><th>Fecha</th><th>Hora</th><th>Enfermero</th><th>Estado de solicitud</th><th>Acción</th></tr></thead>
                           <tbody>{solicitudesFiltradas.map(solicitud => (
                             <tr key={solicitud.id}>
@@ -741,8 +742,7 @@ export default function InventarioMovil() {
       </main>
 
       {modalAbierto && (
-        <div style={S.overlay} onMouseDown={cerrarModal}>
-          <div style={S.modal} onMouseDown={event => event.stopPropagation()}>
+        <Modal open sinMarco onClose={cerrarModal} panelStyle={S.modal}>
             <div style={S.modalHeader}>
               <div>
                 <p style={S.sectionLabel}>Stock del móvil</p>
@@ -750,7 +750,7 @@ export default function InventarioMovil() {
               </div>
               <button style={S.closeButton} onClick={cerrarModal} aria-label="Cerrar">×</button>
             </div>
-            {error && <div style={S.error}>{error}</div>}
+            {error && <div role="alert" style={S.error}>{error}</div>}
             <label style={S.label} htmlFor="incidente">Atención asociada (opcional)</label>
             <select id="incidente" style={S.input} value={incidenteId} onChange={event => setIncidenteId(event.target.value)}>
               <option value="">Sin atención asociada</option>
@@ -836,13 +836,11 @@ export default function InventarioMovil() {
                 <Button size="sm" onClick={registrarConsumo} disabled={!puedeRealizarOperacion || guardando || consumosElegidos.length === 0}>{guardando ? 'Guardando...' : 'Confirmar uso'}</Button>
               </div>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
 
       {modalReposicion && (
-        <div style={S.overlay} onMouseDown={() => !guardandoReposicion && setModalReposicion(false)}>
-          <div style={S.modal} onMouseDown={event => event.stopPropagation()}>
+        <Modal open sinMarco onClose={() => !guardandoReposicion && setModalReposicion(false)} panelStyle={S.modal}>
             <div style={S.modalHeader}>
               <div>
                 <p style={S.sectionLabel}>Stock real contra estándar</p>
@@ -850,7 +848,7 @@ export default function InventarioMovil() {
               </div>
               <button style={S.closeButton} onClick={() => !guardandoReposicion && setModalReposicion(false)} aria-label="Cerrar">×</button>
             </div>
-            {error && <div style={S.error}>{error}</div>}
+            {error && <div role="alert" style={S.error}>{error}</div>}
             <div style={S.reposicionSummary}>
               <div><strong>{seleccionadosReposicion}</strong><span> insumos para reponer</span></div>
               <div><strong>{cambiosEquipoSeleccionados}</strong><span> cambios de equipo</span></div>
@@ -994,14 +992,11 @@ export default function InventarioMovil() {
               <Button variant="secondary" onClick={() => setModalReposicion(false)}>Cancelar</Button>
               <Button onClick={crearReposicion} disabled={!puedeRealizarOperacion || guardandoReposicion || (seleccionadosReposicion === 0 && cambiosEquipoSeleccionados === 0)}>{guardandoReposicion ? 'Enviando...' : `Enviar solicitud (${seleccionadosReposicion + cambiosEquipoSeleccionados})`}</Button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
 
       {usoDetalle && (
-        <div style={S.overlay} onMouseDown={() => setUsoDetalle(null)}>
-          <section style={S.detailModal} role="dialog" aria-modal="true" aria-labelledby="usage-detail-title"
-            onMouseDown={event => event.stopPropagation()}>
+        <Modal open sinMarco onClose={() => setUsoDetalle(null)} cerrarAlClickFuera panelStyle={S.detailModal} etiquetadoPor="usage-detail-title">
             <header style={S.modalHeader}>
               <div>
                 <p style={S.sectionLabel}>Historial de uso</p>
@@ -1032,14 +1027,11 @@ export default function InventarioMovil() {
                 </>
               );
             })()}
-          </section>
-        </div>
+          </Modal>
       )}
 
       {solicitudDetalle && (
-        <div style={S.overlay} onMouseDown={() => setSolicitudDetalle(null)}>
-          <section style={S.detailModal} role="dialog" aria-modal="true" aria-labelledby="request-detail-title"
-            onMouseDown={event => event.stopPropagation()}>
+        <Modal open sinMarco onClose={() => setSolicitudDetalle(null)} cerrarAlClickFuera panelStyle={S.detailModal} etiquetadoPor="request-detail-title">
             <header style={S.modalHeader}>
               <div>
                 <p style={S.sectionLabel}>Solicitud N.º {solicitudDetalle.id}</p>
@@ -1055,7 +1047,7 @@ export default function InventarioMovil() {
             </dl>
             <h3 style={S.detailSectionTitle}>Insumos y cambios solicitados</h3>
             <div style={S.tableWrap}>
-              <table className="inventario-data-table" style={S.dataTable}>
+              <table className="inventario-data-table tabla-apilable" style={S.dataTable}>
                 <thead><tr><th>Insumo</th><th>Solicitado</th><th>Entregado</th><th>Pendiente</th></tr></thead>
                 <tbody>{(solicitudDetalle.items || []).map(item => {
                   const reutilizable = item.tipo === 'REUTILIZABLE' || item.motivoCambio;
@@ -1088,7 +1080,7 @@ export default function InventarioMovil() {
               <>
                 <h3 style={S.detailSectionTitle}>Entregas realizadas</h3>
                 <div style={S.tableWrap}>
-                  <table className="inventario-data-table" style={S.dataTable}>
+                  <table className="inventario-data-table tabla-apilable" style={S.dataTable}>
                     <thead><tr><th>Fecha y hora</th><th>Insumo</th><th>Cantidad</th><th>Detalle</th></tr></thead>
                     <tbody>{solicitudDetalle.entregas.map((entrega, index) => (
                       <tr key={`${entrega.fecha}-${index}`}>
@@ -1103,8 +1095,7 @@ export default function InventarioMovil() {
               </>
             )}
             {solicitudDetalle.motivoResolucion && <DetailNote title="Motivo de resolución" text={solicitudDetalle.motivoResolucion} />}
-          </section>
-        </div>
+          </Modal>
       )}
     </div>
   );
@@ -1126,7 +1117,7 @@ function DetailNote({ title, text }) {
 function CompactTable({ headers, rows }) {
   return (
     <div style={S.tableWrap}>
-      <table className="inventario-data-table" style={S.dataTable}>
+      <table className="inventario-data-table tabla-apilable" style={S.dataTable}>
         <thead><tr>{headers.map(header => <th key={header}>{header}</th>)}</tr></thead>
         <tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>)}</tbody>
       </table>
@@ -1176,18 +1167,18 @@ function formatearHora(fecha) {
 const S = {
   page: { display: 'flex', minHeight: '100vh', background: 'var(--color-page-bg)', color: 'var(--color-text-primary)' },
   main: { flex: 1, minWidth: 0, padding: 'var(--spacing-7)', maxWidth: 'var(--max-content-width)', margin: '0 auto' },
-  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--spacing-5)', padding: 'var(--spacing-6)', marginBottom: 'var(--spacing-6)', background: 'var(--color-primary)', borderRadius: 'var(--radius-xl)', color: 'var(--color-on-primary)', boxShadow: 'var(--shadow-md)' },
-  overline: { margin: '0 0 var(--spacing-2)', color: 'rgba(255,255,255,0.72)', fontSize: 'var(--font-size-xs)', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase' },
-  h1: { margin: 0, color: 'var(--color-on-primary)', fontSize: 'var(--font-size-4xl)', lineHeight: 'var(--line-height-heading)' },
-  sub: { margin: 'var(--spacing-2) 0 0', color: 'rgba(255,255,255,0.86)', fontSize: 'var(--font-size-md)' },
-  headerActions: { display: 'flex', alignItems: 'center', gap: 'var(--spacing-4)' },
+  header: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--spacing-5)', padding: 'var(--spacing-6)', marginBottom: 'var(--spacing-6)', background: 'var(--color-hero)', borderRadius: 'var(--radius-xl)', color: 'var(--color-on-hero)', boxShadow: 'var(--shadow-md)' },
+  overline: { margin: '0 0 var(--spacing-2)', color: 'color-mix(in srgb, var(--color-on-hero) 72%, transparent)', fontSize: 'var(--font-size-xs)', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase' },
+  h1: { margin: 0, color: 'var(--color-on-hero)', fontSize: 'var(--font-size-4xl)', lineHeight: 'var(--line-height-heading)' },
+  sub: { margin: 'var(--spacing-2) 0 0', color: 'color-mix(in srgb, var(--color-on-hero) 86%, transparent)', fontSize: 'var(--font-size-md)' },
+  headerActions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--spacing-4)' },
   btnHeader: { padding: '0.75rem 1rem', color: 'var(--color-primary-strong)', background: 'var(--color-surface)', border: 'none', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontWeight: 700 },
   btnDisabled: { opacity: 0.48, cursor: 'not-allowed' },
   headerIcon: { display: 'grid', placeItems: 'center', width: '4.5rem', height: '4.5rem', flexShrink: 0, borderRadius: 'var(--radius-lg)', background: 'rgba(255,255,255,0.16)', fontSize: '2.2rem' },
-  success: { marginBottom: 'var(--spacing-5)', padding: 'var(--spacing-4) var(--spacing-5)', color: 'var(--color-success)', background: '#eaf7ef', border: '1px solid #b9e4c8', borderRadius: 'var(--radius-md)' },
-  error: { marginBottom: 'var(--spacing-4)', padding: 'var(--spacing-4) var(--spacing-5)', color: 'var(--color-danger)', background: '#fff0f0', border: '1px solid #f1c6c6', borderRadius: 'var(--radius-md)' },
+  success: { marginBottom: 'var(--spacing-5)', padding: 'var(--spacing-4) var(--spacing-5)', color: 'var(--color-success)', background: 'var(--color-success-soft)', border: '1px solid var(--color-success-soft)', borderRadius: 'var(--radius-md)' },
+  error: { marginBottom: 'var(--spacing-4)', padding: 'var(--spacing-4) var(--spacing-5)', color: 'var(--color-danger)', background: 'var(--color-danger-soft)', border: '1px solid var(--color-danger-soft)', borderRadius: 'var(--radius-md)' },
   status: { padding: 'var(--spacing-7)', textAlign: 'center', color: 'var(--color-text-secondary)' },
-  controlNotice: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(13rem, 0.42fr)', gap: 'var(--spacing-3)', alignItems: 'center', marginBottom: 'var(--spacing-4)', padding: 'var(--spacing-3) var(--spacing-4)', background: '#fff8e8', border: '1px solid var(--color-warning)', borderRadius: 'var(--radius-md)', color: 'var(--color-text-primary)' },
+  controlNotice: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(13rem, 0.42fr)', gap: 'var(--spacing-3)', alignItems: 'center', marginBottom: 'var(--spacing-4)', padding: 'var(--spacing-3) var(--spacing-4)', background: 'var(--color-warning-soft)', border: '1px solid var(--color-warning)', borderRadius: 'var(--radius-md)', color: 'var(--color-text-primary)' },
   controlNoticeText: { margin: '0.2rem 0 0', color: 'var(--color-text-secondary)', fontSize: 'var(--font-size-sm)' },
   exceptionToggle: { display: 'flex', alignItems: 'center', gap: 'var(--spacing-2)', fontSize: 'var(--font-size-sm)', fontWeight: 700 },
   exceptionInput: { gridColumn: '1 / -1', width: '100%', boxSizing: 'border-box', resize: 'vertical', padding: '0.55rem 0.7rem', border: '1px solid var(--color-border-strong)', borderRadius: 'var(--radius-sm)', font: 'inherit' },
@@ -1201,7 +1192,7 @@ const S = {
   item: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--spacing-4)', padding: 'var(--spacing-4) 0', borderBottom: '1px solid var(--color-border)' },
   itemInfo: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--spacing-2)', minWidth: 0 },
   itemName: { fontSize: 'var(--font-size-md)', fontWeight: 600 },
-  reusable: { padding: '0.2rem 0.45rem', color: 'var(--color-info)', background: '#e8f3fb', borderRadius: 'var(--radius-pill)', fontSize: 'var(--font-size-xxs)', fontWeight: 700 },
+  reusable: { padding: '0.2rem 0.45rem', color: 'var(--color-info)', background: 'var(--color-info-soft)', borderRadius: 'var(--radius-pill)', fontSize: 'var(--font-size-xxs)', fontWeight: 700 },
   quantity: { display: 'flex', alignItems: 'baseline', gap: '0.3rem', flexShrink: 0, color: 'var(--color-text-secondary)' },
   historyList: { display: 'grid', gap: 'var(--spacing-5)' },
   filterBar: { display: 'flex', alignItems: 'end', flexWrap: 'wrap', gap: 'var(--spacing-3)', marginBottom: 'var(--spacing-3)', padding: 'var(--spacing-3)', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' },
@@ -1291,10 +1282,10 @@ const S = {
   textarea: { width: '100%', minHeight: '5rem', boxSizing: 'border-box', marginBottom: 'var(--spacing-5)', padding: '0.75rem', resize: 'vertical', border: '1px solid var(--color-border-strong)', borderRadius: 'var(--radius-md)', fontFamily: 'inherit', fontSize: 'var(--font-size-md)' },
   removeButton: { color: 'var(--color-danger)', background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '1.3rem' },
   statusBadge: { padding: '0.35rem 0.6rem', borderRadius: 'var(--radius-pill)', fontSize: 'var(--font-size-xs)', fontWeight: 700 },
-  pendingBadge: { color: '#8a5a00', background: '#fff3d6' },
+  pendingBadge: { color: 'var(--color-warning)', background: 'var(--color-warning-soft)' },
   partialBadge: { color: 'var(--color-primary-strong)', background: 'var(--color-primary-soft)' },
   rejectedBadge: { color: 'var(--color-danger-strong)', background: 'var(--color-danger-soft)' },
   cancelledBadge: { color: 'var(--color-text-muted)', background: 'var(--color-surface-muted)' },
-  cancelButton: { marginTop: 'var(--spacing-4)', padding: '0.6rem 0.85rem', color: 'var(--color-danger)', background: 'transparent', border: '1px solid #e4bcbc', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontWeight: 700 },
+  cancelButton: { marginTop: 'var(--spacing-4)', padding: '0.6rem 0.85rem', color: 'var(--color-danger)', background: 'transparent', border: '1px solid var(--color-danger-soft)', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontWeight: 700 },
   completedBadge: { color: 'var(--color-success-strong)', background: 'var(--color-success-soft)' },
 };

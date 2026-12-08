@@ -1,6 +1,5 @@
-import React from 'react';
-
-const COLORS = ['#0F2A2A', '#2A9090', '#5B9EA0', '#7FB8B8', '#A3D1D1'];
+// Una sola serie: un solo color (antes cada barra tenía uno distinto, sin significado)
+const COLOR_BARRA = 'var(--chart-1)'; // HTML, no SVG: sigue al tema solo
 
 export default function BarChart({ data = [], ariaLabel = 'Gráfico de barras horizontales', height = 120, vertical = false, xAxisTitle = '', yAxisTitle = '' }) {
   const maxValue = Math.max(...data.map((item) => item.value), 1);
@@ -8,13 +7,13 @@ export default function BarChart({ data = [], ariaLabel = 'Gráfico de barras ho
   if (!vertical) {
     return (
       <div style={S.container} role="img" aria-label={ariaLabel}>
-        {data.map((item, index) => {
+        {data.map((item) => {
           const width = Math.max((item.value / maxValue) * 100, 6);
           return (
             <div key={item.label} style={S.row}>
               <div style={S.rowLabel}>{item.label}</div>
               <div style={S.barTrack}>
-                <div style={{ ...S.barFill, width: `${width}%`, background: COLORS[index % COLORS.length] }} />
+                <div style={{ ...S.barFill, width: `${width}%`, background: COLOR_BARRA }} />
               </div>
               <div style={S.rowValue}>{item.value}</div>
             </div>
@@ -30,9 +29,9 @@ export default function BarChart({ data = [], ariaLabel = 'Gráfico de barras ho
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }} role="img" aria-label={ariaLabel}>
       <div style={{ display: 'flex', gap: '12px', alignItems: 'stretch' }}>
         {/* Y axis ticks column */}
-        <div style={{ width: '56px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '8px 6px', fontSize: '12px', color: '#47525D' }}>
+        <div style={{ width: '56px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '8px 6px', fontSize: '12px', color: 'var(--color-text-secondary)' }}>
           <div style={{ textAlign: 'right' }}>{maxValue}</div>
-          <div style={{ textAlign: 'right' }}>{half}</div>
+          {half > 0 && half < maxValue && <div style={{ textAlign: 'right' }}>{half}</div>}
           <div style={{ textAlign: 'right' }}>0</div>
         </div>
 
@@ -47,8 +46,8 @@ export default function BarChart({ data = [], ariaLabel = 'Gráfico de barras ho
               return (
                 <div key={item.label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', flex: '1 1 0', minWidth: 28 }}>
                   <div style={{ width: '100%', display: 'flex', alignItems: 'flex-end', height: '100%', justifyContent: 'center' }}>
-                    <div style={{ width: '70%', height: `${h}%`, background: COLORS[index % COLORS.length], borderRadius: '6px 6px 2px 2px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', boxShadow: 'inset 0 -6px 8px rgba(0,0,0,0.06)' }} title={`${item.label}: ${item.value}`}>
-                      <div style={{ fontSize: '11px', color: '#fff', padding: '2px 4px', borderRadius: '4px', marginBottom: 4, background: 'rgba(0,0,0,0.18)', display: item.value > 0 ? 'block' : 'none' }}>{item.value}</div>
+                    <div style={{ width: '70%', height: `${h}%`, background: COLOR_BARRA, borderRadius: '6px 6px 2px 2px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', boxShadow: 'inset 0 -6px 8px rgba(0,0,0,0.06)' }} title={`${item.label}: ${item.value}`}>
+                      <div style={{ fontSize: '11px', color: 'var(--color-on-primary)', padding: '2px 4px', borderRadius: '4px', marginBottom: 4, background: 'rgba(0,0,0,0.18)', display: item.value > 0 ? 'block' : 'none' }}>{item.value}</div>
                     </div>
                   </div>
                   <div style={S.xLabel}>{showLabel ? item.label : ''}</div>
@@ -72,11 +71,11 @@ export default function BarChart({ data = [], ariaLabel = 'Gráfico de barras ho
 const S = {
   container: { display: 'grid', gap: '12px', width: '100%' },
   row: { display: 'grid', gridTemplateColumns: 'minmax(90px, 1fr) auto minmax(38px, auto)', gap: '10px', alignItems: 'center' },
-  rowLabel: { fontSize: '11px', color: '#47525D', fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  barTrack: { height: '10px', background: '#E5E7EB', borderRadius: '999px', overflow: 'hidden' },
+  rowLabel: { fontSize: '11px', color: 'var(--color-text-secondary)', fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  barTrack: { height: '10px', background: 'var(--color-surface-muted)', borderRadius: '999px', overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: '999px', transition: 'width 0.4s ease' },
-  rowValue: { fontSize: '12px', color: '#0F2A2A', fontWeight: 700, textAlign: 'right' },
-  xLabel: { fontSize: '11px', color: '#47525D', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '88px' },
-  axisTitleX: { fontSize: '12px', color: '#47525D', fontWeight: 700, marginLeft: 'auto' },
-  axisTitleY: { writingMode: 'vertical-rl', transform: 'rotate(180deg)', fontSize: '12px', color: '#47525D', fontWeight: 700 },
+  rowValue: { fontSize: '12px', color: 'var(--color-text-primary)', fontWeight: 700, textAlign: 'right' },
+  xLabel: { fontSize: '11px', color: 'var(--color-text-secondary)', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '88px' },
+  axisTitleX: { fontSize: '12px', color: 'var(--color-text-secondary)', fontWeight: 700, marginLeft: 'auto' },
+  axisTitleY: { writingMode: 'vertical-rl', transform: 'rotate(180deg)', fontSize: '12px', color: 'var(--color-text-secondary)', fontWeight: 700 },
 };

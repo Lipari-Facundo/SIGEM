@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useId, useRef } from 'react';
 import { usuarioService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/Sidebar';
+import Icono from '../components/ui/Icono';
 import { reglas, validar, hayErrores, hoyIso, MENSAJE_REVISAR } from '../utils/validaciones';
 
 const ROL_LABEL = {
@@ -10,16 +11,19 @@ const ROL_LABEL = {
 };
 
 const ROL_COLOR = {
-  ADM: '#1B6B6B', ENF: '#2E7D32', JEF: '#1565C0',
-  DES: '#E65100', DIR: '#6A1B9A',
+  ADM: 'var(--color-primary)', ENF: 'var(--color-success)', JEF: 'var(--color-info)',
+  DES: 'var(--color-danger)', DIR: 'var(--color-accent)',
 };
 
+// Versión translúcida de un color (sirve igual para tokens var(--...) y para hex)
+const tinte = (color, porcentaje) => `color-mix(in srgb, ${color} ${porcentaje}%, transparent)`;
+
 const ESQUEMA_PERFIL = {
-  nombre:          [reglas.requerido('El nombre es obligatorio.'), reglas.largoMaximo(100)],
-  apellido:        [reglas.requerido('El apellido es obligatorio.'), reglas.largoMaximo(100)],
+  nombre:          [reglas.requerido('El nombre es obligatorio.'), reglas.nombrePersona, reglas.largoMaximo(100)],
+  apellido:        [reglas.requerido('El apellido es obligatorio.'), reglas.nombrePersona, reglas.largoMaximo(100)],
   dni:             [reglas.dni],
   fechaNacimiento: [reglas.fechaPasada],
-  domicilio:       [reglas.largoMaximo(500)],
+  domicilio:       [reglas.conLetras, reglas.largoMaximo(500)],
   email:           [reglas.requerido('El correo electrónico es obligatorio.'), reglas.email],
   telefono:        [reglas.telefono],
   password:        [reglas.passwordSegura],
@@ -107,7 +111,7 @@ export default function Perfil() {
       );
       setPassword('');
       setConfirmPassword('');
-      showMsg('✅ Perfil actualizado correctamente');
+      showMsg('Perfil actualizado correctamente');
       await cargarPerfil();
     } catch (e) {
       setError(e.response?.data?.message || 'Error al guardar los cambios.');
@@ -125,7 +129,7 @@ export default function Perfil() {
     ? `${perfil.nombre?.charAt(0) || ''}${perfil.apellido?.charAt(0) || ''}`
     : '??';
 
-  const rolColor = ROL_COLOR[perfil?.rol] || '#1B6B6B';
+  const rolColor = ROL_COLOR[perfil?.rol] || 'var(--color-primary)';
 
   return (
     <div style={S.page}>
@@ -135,7 +139,7 @@ export default function Perfil() {
         {/* ── Hero ── */}
         <div style={{ 
           ...S.hero, 
-          background: `linear-gradient(135deg, ${rolColor}22 0%, #F0F7F7 100%)`,
+          background: `linear-gradient(135deg, ${tinte(rolColor, 13)} 0%, var(--color-surface-hover) 100%)`,
           flexDirection: isMobile ? 'column' : 'row',
           textAlign: isMobile ? 'center' : 'left'
         }}>
@@ -143,12 +147,12 @@ export default function Perfil() {
             {previewFoto ? (
               <img src={previewFoto} alt="Foto de perfil" style={S.avatarImg} />
             ) : (
-              <div style={{ ...S.avatarPlaceholder, background: `linear-gradient(135deg, ${rolColor}, ${rolColor}99)` }}>
+              <div style={{ ...S.avatarPlaceholder, background: `linear-gradient(135deg, ${rolColor}, ${tinte(rolColor, 60)})` }}>
                 <span style={S.initials}>{initials}</span>
               </div>
             )}
-            <button style={S.cameraBtn} onClick={() => fileRef.current.click()} title="Cambiar foto">
-              📷
+            <button type="button" style={S.cameraBtn} onClick={() => fileRef.current.click()} title="Cambiar foto" aria-label="Cambiar foto de perfil">
+              <span aria-hidden="true" style={{ color: 'var(--color-on-primary)', fontSize: '0.8rem', lineHeight: 1 }}>✎</span>
             </button>
             <input
               ref={fileRef}
@@ -162,7 +166,7 @@ export default function Perfil() {
           <div style={S.heroInfo}>
             <h1 style={S.heroName}>{perfil?.nombre} {perfil?.apellido}</h1>
             <div style={{ ...S.heroBadges, justifyContent: isMobile ? 'center' : 'flex-start' }}>
-              <span style={{ ...S.badge, background: `${rolColor}22`, color: rolColor, border: `1px solid ${rolColor}44` }}>
+              <span style={{ ...S.badge, background: tinte(rolColor, 13), color: rolColor, border: `1px solid ${tinte(rolColor, 27)}` }}>
                 {ROL_LABEL[perfil?.rol] || perfil?.rol}
               </span>
               <span style={S.badgeUser}>@{perfil?.username}</span>
@@ -172,14 +176,14 @@ export default function Perfil() {
 
         {/* ── Mensajes ── */}
         <div style={S.container}>
-          {msg && <div style={S.msgOk}>{msg}</div>}
-          {error && <div style={S.msgErr}>{error}</div>}
+          {msg && <div style={S.msgOk} role="status">{msg}</div>}
+          {error && <div style={S.msgErr} role="alert">{error}</div>}
 
           <div style={{ ...S.grid, gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, minmax(420px, 1fr))', gap: isMobile ? '14px' : '18px' }}>
             {/* ── Información Personal ── */}
             <section style={S.card}>
               <h2 style={S.cardTitle}>
-                <span style={S.cardIcon}>👤</span> Información personal
+                <span style={S.cardIcon}><Icono nombre="usuarios" tamano={18} /></span> Información personal
               </h2>
               <div style={{ ...S.formGrid, gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', alignItems: 'start' }}>
                 <Field label="Nombre *" error={erroresCampo.nombre} value={form.nombre} onChange={(v) => setForm({ ...form, nombre: v })} />
@@ -193,7 +197,7 @@ export default function Perfil() {
             {/* ── Contacto ── */}
             <section style={S.card}>
               <h2 style={S.cardTitle}>
-                <span style={S.cardIcon}>📬</span> Contacto y Sistema
+                <span style={S.cardIcon}><Icono nombre="informe" tamano={18} /></span> Contacto y Sistema
               </h2>
               <div style={{ ...S.formGrid, gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', marginBottom: '20px' }}>
                 <Field label="Correo electrónico *" error={erroresCampo.email} type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} />
@@ -212,7 +216,7 @@ export default function Perfil() {
             {/* ── Seguridad ── */}
             <section style={{ ...S.card, gridColumn: isMobile ? 'span 1' : '1 / -1' }}>
               <h2 style={S.cardTitle}>
-                <span style={S.cardIcon}>🔐</span> Seguridad
+                <span style={S.cardIcon}><Icono nombre="control" tamano={18} /></span> Seguridad
               </h2>
               <p style={S.cardHint}>Completar solo si desea cambiar la clave actual.</p>
               <div style={{ ...S.formGrid, gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '12px' }}>
@@ -220,8 +224,8 @@ export default function Perfil() {
                 <Field label="Confirmar contraseña" error={erroresCampo.confirmPassword} type="password" value={confirmPassword} onChange={setConfirmPassword} />
               </div>
               <div style={S.actions}>
-                <button onClick={guardar} style={{...S.btnSave, width: isMobile ? '100%' : 'auto'}} disabled={loading}>
-                  {loading ? '⏳ Guardando...' : '💾 Guardar cambios'}
+                <button type="button" onClick={guardar} className="ui-btn ui-btn--primary ui-btn--lg" style={{ width: isMobile ? '100%' : 'auto' }} disabled={loading} aria-busy={loading || undefined}>
+                  {loading ? 'Guardando…' : 'Guardar cambios'}
                 </button>
               </div>
             </section>
@@ -233,10 +237,12 @@ export default function Perfil() {
 }
 
 function Field({ label, value, onChange, type = 'text', placeholder = '', span = 1, error, max }) {
+  const id = useId();
   return (
     <div style={{ gridColumn: span === 2 ? '1 / -1' : 'span 1', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-      <label style={S.label}>{label}</label>
+      <label style={S.label} htmlFor={id}>{label}</label>
       <input
+        id={id}
         type={type}
         value={value || ''}
         placeholder={placeholder}
@@ -245,30 +251,31 @@ function Field({ label, value, onChange, type = 'text', placeholder = '', span =
         style={S.input}
         className={error ? 'campo-invalido' : undefined}
         aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${id}-error` : undefined}
       />
-      {error && <small className="campo-error" role="alert">{error}</small>}
+      {error && <small id={`${id}-error`} className="campo-error" role="alert">{error}</small>}
     </div>
   );
 }
 
 const S = {
-  page: { display: 'flex', minHeight: '100vh', background: '#F0F7F7', fontFamily: "'Inter', system-ui, sans-serif", overflowX: 'clip' },
+  page: { display: 'flex', minHeight: '100vh', background: 'var(--color-surface-hover)', fontFamily: "'Inter', system-ui, sans-serif", overflowX: 'clip' },
   main: { flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflowX: 'clip' },
   container: { padding: '12px 16px 18px', maxWidth: '1320px', margin: '0 auto', width: '100%', boxSizing: 'border-box' },
 
   // Hero Dinámico
-  hero: { display: 'flex', alignItems: 'center', gap: '14px', padding: '12px 18px', marginBottom: '12px', borderRadius: '18px', border: '1px solid #E8F2F5', boxShadow: '0 12px 24px rgba(15,42,42,0.06)', transition: 'all 0.3s' },
+  hero: { display: 'flex', alignItems: 'center', gap: '14px', padding: '12px 18px', marginBottom: '12px', borderRadius: '18px', border: '1px solid var(--color-surface-muted)', boxShadow: '0 12px 24px rgba(15,42,42,0.06)' },
   avatarWrap: { position: 'relative', display: 'inline-block' },
-  avatarImg: { width: '78px', height: '78px', borderRadius: '50%', objectFit: 'cover', border: '3px solid #fff', boxShadow: '0 8px 18px rgba(0,0,0,0.12)' },
-  avatarPlaceholder: { width: '78px', height: '78px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '3px solid #fff', boxShadow: '0 8px 18px rgba(0,0,0,0.12)' },
-  initials: { color: '#ffffff', fontSize: '28px', fontWeight: '800' },
-  cameraBtn: { position: 'absolute', bottom: '-1px', right: '-1px', width: '30px', height: '30px', borderRadius: '50%', border: '3px solid #fff', background: '#1B6B6B', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' },
+  avatarImg: { width: '78px', height: '78px', borderRadius: '50%', objectFit: 'cover', border: '3px solid var(--color-surface)', boxShadow: '0 8px 18px rgba(0,0,0,0.12)' },
+  avatarPlaceholder: { width: '78px', height: '78px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '3px solid var(--color-surface)', boxShadow: '0 8px 18px rgba(0,0,0,0.12)' },
+  initials: { color: 'var(--color-on-primary)', fontSize: '28px', fontWeight: '800' },
+  cameraBtn: { position: 'absolute', bottom: '-1px', right: '-1px', width: '30px', height: '30px', borderRadius: '50%', border: '3px solid var(--color-surface)', background: 'var(--color-primary)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-on-primary)' },
   
   heroInfo: { flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' },
-  heroName: { fontSize: 'clamp(1.4rem, 4vw, 1.85rem)', fontWeight: '800', color: '#0F2A2A', margin: '0 0 6px' },
+  heroName: { fontSize: 'clamp(1.4rem, 4vw, 1.85rem)', fontWeight: '800', color: 'var(--color-text-primary)', margin: '0 0 6px' },
   heroBadges: { display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' },
   badge: { padding: '6px 14px', borderRadius: '999px', fontSize: '13px', fontWeight: '700' },
-  badgeUser: { color: '#1A1A1A', fontSize: '14px', fontWeight: '600', border: '1px solid #E2E8F2', padding: '6px 14px', borderRadius: '999px', background: '#F7F9FA' }, 
+  badgeUser: { color: 'var(--color-text-primary)', fontSize: '14px', fontWeight: '600', border: '1px solid var(--color-info-soft)', padding: '6px 14px', borderRadius: '999px', background: 'var(--color-surface-alt)' }, 
 
   // Grid Simétrico
   grid: { 
@@ -280,33 +287,28 @@ const S = {
     alignItems: 'stretch'
   },
   card: { 
-    background: '#fff', 
+    background: 'var(--color-surface)', 
     borderRadius: '18px', 
     padding: '16px', 
     boxShadow: '0 14px 30px rgba(15,42,42,0.06)',
     display: 'flex',
     flexDirection: 'column',
     height: '100%',
-    border: '1px solid #E8F2F5'
+    border: '1px solid var(--color-surface-muted)'
   },
-  cardTitle: { fontSize: '15px', fontWeight: '700', color: '#134E4A', margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: '10px' },
-  cardIcon: { fontSize: '1.2rem' },
-  cardHint: { color: '#4C5B65', fontSize: '13px', marginBottom: '12px', marginTop: '0' },
+  cardTitle: { fontSize: '15px', fontWeight: '700', color: 'var(--color-primary-strong)', margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: '10px' },
+  cardIcon: { display: 'inline-grid', placeItems: 'center', width: '30px', height: '30px', borderRadius: 'var(--radius-sm)', background: 'var(--color-primary-soft)', color: 'var(--color-primary-strong)' },
+  cardHint: { color: 'var(--color-text-secondary)', fontSize: '13px', marginBottom: '12px', marginTop: '0' },
 
   formGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' },
-  label: { fontSize: '12px', fontWeight: '700', color: '#3B4A54', textTransform: 'uppercase', letterSpacing: '0.75px' },
-  input: { padding: '12px 14px', borderRadius: '14px', border: '1px solid #D8E3EA', fontSize: '14px', background: '#FCFEFF', color: '#111111', width: '100%', boxSizing: 'border-box', minHeight: '48px' },
+  label: { fontSize: '12px', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.75px' },
+  input: { padding: '12px 14px', borderRadius: '14px', border: '1px solid var(--color-border)', fontSize: '14px', background: 'var(--color-surface)', color: 'var(--color-text-primary)', width: '100%', boxSizing: 'border-box', minHeight: '48px' },
 
-  readOnly: { display: 'flex', justifyContent: 'space-between', padding: '12px 0', borderTop: '1px solid #E5EDF0' },
-  readLabel: { fontSize: '12px', color: '#3B4A54', fontWeight: '700' },
-  readValue: { fontSize: '14px', fontWeight: '700', color: '#1A1A1A' },
+  readOnly: { display: 'flex', justifyContent: 'space-between', padding: '12px 0', borderTop: '1px solid var(--color-surface-muted)' },
+  readLabel: { fontSize: '12px', color: 'var(--color-text-secondary)', fontWeight: '700' },
+  readValue: { fontSize: '14px', fontWeight: '700', color: 'var(--color-text-primary)' },
 
   actions: { marginTop: '14px', display: 'flex', justifyContent: 'flex-end' },
-  btnSave: { 
-    background: '#1B6B6B', color: '#fff', border: 'none', borderRadius: '14px', 
-    padding: '14px 32px', fontSize: '15px', fontWeight: '700', cursor: 'pointer',
-    boxShadow: '0 14px 24px rgba(27, 107, 107, 0.22)', transition: 'transform 0.2s ease'
-  },
-  msgOk: { background: '#DEF7EC', color: '#03543F', padding: '14px 16px', borderRadius: '12px', marginBottom: '18px', fontWeight: '600', textAlign: 'center' },
-  msgErr: { background: '#FDE8E8', color: '#9B1C1C', padding: '14px 16px', borderRadius: '12px', marginBottom: '18px', fontWeight: '600', textAlign: 'center' },
+  msgOk: { background: 'var(--color-success-soft)', color: 'var(--color-success-strong)', padding: '14px 16px', borderRadius: '12px', marginBottom: '18px', fontWeight: '600', textAlign: 'center' },
+  msgErr: { background: 'var(--color-danger-soft)', color: 'var(--color-danger-strong)', padding: '14px 16px', borderRadius: '12px', marginBottom: '18px', fontWeight: '600', textAlign: 'center' },
 };

@@ -214,7 +214,7 @@
 
 .inventario-stock-expand:hover {
   color: var(--color-text-secondary);
-  background: var(--color-surface-hover, #f8fafc);
+  background: var(--color-surface-hover, var(--color-surface-alt));
 }
 
 .inventario-stock-expand:focus-visible {
@@ -236,4 +236,9 @@
   .inventario-stock-filters {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* En celular el ícono decorativo del encabezado le quita lugar a los botones */
+@media (max-width: 640px) {
+  .inventario-encabezado__icono { display: none !important; }
 }

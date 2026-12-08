@@ -145,7 +145,7 @@ export default function PanelEnfermeros() {
 
                   {fila.guardia ? (
                     <dl>
-                      <dt>Móvil</dt><dd>🚑 {fila.guardia.movil || '—'}</dd>
+                      <dt>Móvil</dt><dd>{fila.guardia.movil || '—'}</dd>
                       <dt>Turno</dt><dd>{fila.guardia.turno || '—'}</dd>
                       <dt>Desde</dt><dd>{formatearFechaHora(fila.guardia.inicio)}</dd>
                       <dt>Fin programado</dt><dd>{formatearFechaHora(fila.guardia.finProgramada)}</dd>
@@ -167,7 +167,7 @@ export default function PanelEnfermeros() {
                         className={`panel-enf-badge${incidente.prioridad === 'ALTA' ? ' is-urgencia' : ''}`}
                         title={`Prioridad ${etiqueta(incidente.prioridad)} · ${etiqueta(incidente.estado)}`}
                       >
-                        {incidente.prioridad === 'ALTA' ? '🚨 Urgencia' : '📋 Incidente'} #{incidente.numero} · {etiqueta(incidente.estado)}
+                        {incidente.prioridad === 'ALTA' ? 'Urgencia' : 'Incidente'} #{incidente.numero} · {etiqueta(incidente.estado)}
                       </span>
                     ))}
                   </footer>

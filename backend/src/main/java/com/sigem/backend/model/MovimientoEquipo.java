@@ -32,10 +32,12 @@ public class MovimientoEquipo {
     @Column(name = "tipo_movimiento", length = 40, nullable = false, updatable = false)
     private TipoMovimientoEquipo tipoMovimiento;
 
+    @UsuarioResumidoJson
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "actor_id", nullable = false, updatable = false)
     private Usuario actor;
 
+    @UsuarioResumidoJson
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "responsable_id", updatable = false)
     private Usuario responsable;

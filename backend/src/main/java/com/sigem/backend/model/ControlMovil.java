@@ -1,6 +1,5 @@
 package com.sigem.backend.model;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
@@ -21,7 +20,7 @@ public class ControlMovil {
     @JoinColumn(name = "guardia_id", nullable = false)
     private Guardia guardia;
 
-    @JsonIgnoreProperties({"password", "authorities"})
+    @UsuarioResumidoJson
     @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "enfermero_id", nullable = false)
     private Usuario enfermero;
