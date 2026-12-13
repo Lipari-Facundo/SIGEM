@@ -209,3 +209,12 @@ a, button, [role="button"], [role="tab"], [role="switch"], summary { -webkit-tap
   font-size: var(--font-size-sm);
 }
 .aviso-control-incidente a { color: inherit; font-weight: 700; text-decoration: underline; }
+
+/* Base de los campos: fondo y texto del tema (claro u oscuro) cuando la pantalla no los define.
+   :where() no suma especificidad, así cualquier estilo propio de la pantalla sigue mandando. */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) {
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  border-color: var(--color-border);
+}
+:where(input, textarea)::placeholder { color: var(--color-text-muted); opacity: 1; }

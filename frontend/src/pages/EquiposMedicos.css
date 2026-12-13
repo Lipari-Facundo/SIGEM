@@ -178,30 +178,32 @@
 .medical-form-grid textarea { resize: vertical; }
 
 .medical-table-wrap { width: 100%; overflow-x: auto; }
-.medical-table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
+.medical-table { width: 100%; border-collapse: collapse; table-layout: auto; text-align: left; font-size: var(--font-size-sm); }
+/* Mismo formato que el resto de las tablas del sistema (Reposiciones, Solicitudes, Existencias) */
 .medical-table th {
-  padding: 9px 10px;
-  background: var(--color-surface-hover);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xxs);
+  padding: 0.75rem 0.85rem;
+  background: var(--color-surface-alt);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
   font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
 .medical-table td {
-  padding: 8px 10px;
-  border-top: 1px solid var(--color-page-bg);
-  color: var(--color-primary-strong);
-  font-size: 0.78rem;
+  padding: 0.75rem 0.85rem;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
   vertical-align: middle;
+  overflow-wrap: break-word;
 }
+
+.medical-table tbody tr:hover { background: var(--color-surface-hover); }
 
 .medical-table td strong,
 .medical-table td small { display: block; }
-.medical-table td strong { color: var(--color-primary-strong); font-size: 0.79rem; }
-.medical-table td small { margin-top: 3px; color: var(--color-text-muted); font-size: 0.7rem; }
+.medical-table td strong { color: var(--color-text-primary); font-size: var(--font-size-sm); }
+.medical-table td small { margin-top: 3px; color: var(--color-text-muted); font-size: var(--font-size-xs); }
 .medical-serial { font-variant-numeric: tabular-nums; font-weight: 700; }
 
 .medical-status {
@@ -267,7 +269,7 @@
 
 @media (min-width: 901px) {
   .medical-table th,
-  .medical-table td { overflow-wrap: anywhere; }
+  .medical-table td { overflow-wrap: break-word; }
   .medical-row-actions { gap: 6px; flex-wrap: wrap; }
 }
 

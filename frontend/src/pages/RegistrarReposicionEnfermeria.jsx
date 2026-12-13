@@ -637,16 +637,16 @@ export default function RegistrarReposicionEnfermeria() {
                         }).format(new Date(getRequestTimestamp(request)))
                         : '—'}</td>
                       <td>
-                        <span className={`internal-requisition-badge ${
-                          ESTADO_BADGE_CLASSES[request.estado] || 'is-neutral'
-                        }`}>
-                          {etiquetaEnum(request.estado)}
-                        </span>
-                        {esAdmin && request.archivado && (
-                          <span className="internal-requisition-badge is-neutral internal-requisition-archived-tag">
-                            Archivado
+                        <span className="internal-requisition-badges">
+                          <span className={`internal-requisition-badge ${
+                            ESTADO_BADGE_CLASSES[request.estado] || 'is-neutral'
+                          }`}>
+                            {etiquetaEnum(request.estado)}
                           </span>
-                        )}
+                          {esAdmin && request.archivado && (
+                            <span className="internal-requisition-badge is-neutral">Archivado</span>
+                          )}
+                        </span>
                       </td>
                       <td>
                         <span className={`internal-requisition-badge ${

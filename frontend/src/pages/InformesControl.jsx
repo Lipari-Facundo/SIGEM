@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { encabezadoInforme, pieInforme, nombreArchivo } from '../utils/pdf';
 import Modal from '../components/ui/Modal';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
+import { etiquetaEstado } from '../utils/estados';
 
 const RESULTADO_FILTROS = [
   { value: 'TODOS', label: 'Todos' },
@@ -219,7 +220,7 @@ export default function InformesControl() {
                     <td style={S.td}>{control.movilNumeroInterno} / {control.movilPatente}</td>
                     <td style={S.td}>{control.enfermeroNombre}</td>
                     <td style={S.td}>
-                      <span style={{ ...S.badge, ...(control.resultado === 'CONFORME' ? S.badgeOk : S.badgeWarn) }}>{control.resultado}</span>
+                      <span style={{ ...S.badge, ...(control.resultado === 'CONFORME' ? S.badgeOk : S.badgeWarn) }}>{etiquetaEstado(control.resultado)}</span>
                     </td>
                     <td style={S.td}>{control.totalFaltantes}</td>
                     <td style={S.td}>{control.totalEquiposConNovedad}</td>
@@ -245,7 +246,7 @@ export default function InformesControl() {
                 <div style={S.metaGrid}>
                   <div><strong>Fecha:</strong> {fechaServidor(detalle.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</div>
                   <div><strong>Enfermero:</strong> {detalle.enfermeroNombre}</div>
-                  <div><strong>Resultado:</strong> <span style={{ ...S.badge, ...(detalle.resultado === 'CONFORME' ? S.badgeOk : S.badgeWarn) }}>{detalle.resultado}</span></div>
+                  <div><strong>Resultado:</strong> <span style={{ ...S.badge, ...(detalle.resultado === 'CONFORME' ? S.badgeOk : S.badgeWarn) }}>{etiquetaEstado(detalle.resultado)}</span></div>
                   <div><strong>Observaciones:</strong> {detalle.observaciones || '—'}</div>
                 </div>
 

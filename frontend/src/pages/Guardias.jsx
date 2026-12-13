@@ -184,8 +184,11 @@ export default function Guardias() {
 
             {esCoordinador && (
               <div style={S.centralLocation}>
-                <span style={S.centralIcon}>🏢</span>
-                <span><strong>Central de operaciones</strong><small>Guardia administrativa, sin móvil asignado</small></span>
+                <span style={S.centralIcon} aria-hidden="true">🏢</span>
+                <span style={S.centralTexto}>
+                  <strong>Central de operaciones</strong>
+                  <small style={S.centralDetalle}>Guardia administrativa, sin móvil asignado</small>
+                </span>
               </div>
             )}
 
@@ -310,6 +313,8 @@ const S = {
   gridCentral: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 16rem), 1fr))', gap: '16px', marginBottom: '16px', alignItems: 'stretch' },
   centralLocation: { display: 'flex', alignItems: 'center', gap: '12px', minHeight: '48px', padding: '12px', background: 'var(--color-primary-soft)', border: '1px solid var(--color-border)', borderRadius: '10px', color: 'var(--color-text-primary)' },
   centralIcon: { fontSize: '1.4rem' },
+  centralTexto: { display: 'grid', gap: '2px', minWidth: 0 },
+  centralDetalle: { color: 'var(--color-text-secondary)', fontSize: 'var(--font-size-sm)' },
   field:       { display: 'flex', flexDirection: 'column', gap: '6px' },
   label:       { fontSize: '13px', fontWeight: '600', color: 'var(--color-primary-strong)' },
   hint:        { fontSize: '12px', color: 'var(--color-danger)', margin: '4px 0 0' },

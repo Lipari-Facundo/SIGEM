@@ -1020,7 +1020,7 @@ export default function ControlMovil() {
                             <strong>{fechaServidor(control.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</strong>
                             <div style={S.meta}>Móvil {control.movilNumeroInterno} · {control.movilPatente}</div>
                           </div>
-                          <span style={resultBadge(control.resultado)}>{control.resultado}</span>
+                          <span style={resultBadge(control.resultado)}>{etiquetaEstado(control.resultado)}</span>
                         </div>
                         <div style={S.controlStats}>
                           <span><strong>{control.totalFaltantes}</strong> faltantes</span>
