@@ -7,6 +7,7 @@ import { comoLista } from '../utils/listas';
 import './PanelEnfermeros.css';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 import Button from '../components/ui/Button';
+import Modal from '../components/ui/Modal';
 
 /** Cada cuánto se refresca el panel (ms). */
 const REFRESCO_MS = 60000;
@@ -25,6 +26,8 @@ const etiqueta = (valor) => {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 };
 
+const estadoDe = (fila) => (!fila.activo ? 'Inactivo' : fila.guardia ? 'En guardia' : 'Sin guardia');
+
 const tieneUrgencia = (fila) => fila.incidentesActivos.some((incidente) => incidente.prioridad === 'ALTA');
 
 /** Panel del coordinador: actividad de los enfermeros, su móvil y si tienen una urgencia asignada. */
@@ -35,6 +38,9 @@ export default function PanelEnfermeros() {
   const [filtro, setFiltro] = useState('todos');
   const [busqueda, setBusqueda] = useState('');
   const [actualizado, setActualizado] = useState(null);
+  // Se guarda el id: al refrescar cada minuto, el detalle abierto muestra los datos nuevos
+  const [detalleId, setDetalleId] = useState(null);
+  const detalle = detalleId == null ? null : filas.find((fila) => fila.id === detalleId) || null;
 
   const cargar = useCallback(async () => {
     try {
@@ -134,48 +140,69 @@ export default function PanelEnfermeros() {
                   key={fila.id}
                   className={`panel-enf-card${fila.guardia ? ' is-guardia' : ''}${urgencia ? ' is-urgencia' : ''}${!fila.activo ? ' is-inactivo' : ''}`}
                 >
-                  <header>
-                    <div>
-                      <strong>{fila.nombre}</strong>
-                      <small>@{fila.username}</small>
-                    </div>
+                  <div className="panel-enf-card__datos">
+                    <strong>{fila.nombre}</strong>
                     <span className={`panel-enf-estado${fila.guardia ? ' is-guardia' : !fila.activo ? ' is-inactivo' : ''}`}>
-                      {!fila.activo ? 'Inactivo' : fila.guardia ? 'En guardia' : 'Sin guardia'}
+                      {estadoDe(fila)}
                     </span>
-                  </header>
-
-                  {fila.guardia ? (
-                    <dl>
-                      <dt>Móvil</dt><dd>{fila.guardia.movil || '—'}</dd>
-                      <dt>Turno</dt><dd>{fila.guardia.turno || '—'}</dd>
-                      <dt>Desde</dt><dd>{formatearFechaHora(fila.guardia.inicio)}</dd>
-                      <dt>Fin programado</dt><dd>{formatearFechaHora(fila.guardia.finProgramada)}</dd>
-                    </dl>
-                  ) : (
-                    <p className="panel-enf-sin-guardia">{fila.activo ? 'No tiene una guardia activa.' : 'Usuario dado de baja.'}</p>
-                  )}
-
-                  {fila.guardia?.turnoExcedido && (
-                    <p className="panel-enf-aviso">⏱ Turno excedido: la guardia sigue abierta hasta cerrar sus incidentes.</p>
-                  )}
-
-                  <footer>
-                    {fila.incidentesActivos.length === 0 ? (
-                      <span className="panel-enf-badge">Sin incidentes activos</span>
-                    ) : fila.incidentesActivos.map((incidente) => (
-                      <span
-                        key={incidente.numero}
-                        className={`panel-enf-badge${incidente.prioridad === 'ALTA' ? ' is-urgencia' : ''}`}
-                        title={`Prioridad ${etiqueta(incidente.prioridad)} · ${etiqueta(incidente.estado)}`}
-                      >
-                        {incidente.prioridad === 'ALTA' ? 'Urgencia' : 'Incidente'} #{incidente.numero} · {etiqueta(incidente.estado)}
-                      </span>
-                    ))}
-                  </footer>
+                  </div>
+                  <Button variant="secondary" size="sm" onClick={() => setDetalleId(fila.id)}
+                    aria-label={`Ver detalle de ${fila.nombre}`}>
+                    Ver detalle
+                  </Button>
                 </article>
               );
             })}
           </section>
+        )}
+
+        {detalle && (
+          <Modal open sinMarco onClose={() => setDetalleId(null)} cerrarAlClickFuera
+            panelClassName="panel-enf-modal" etiquetadoPor="panel-enf-detalle-titulo">
+            <header className="panel-enf-modal__encabezado">
+              <div>
+                <h2 id="panel-enf-detalle-titulo">{detalle.nombre}</h2>
+                <small>@{detalle.username}</small>
+              </div>
+              <span className={`panel-enf-estado${detalle.guardia ? ' is-guardia' : !detalle.activo ? ' is-inactivo' : ''}`}>
+                {estadoDe(detalle)}
+              </span>
+            </header>
+
+            {detalle.guardia ? (
+              <dl>
+                <dt>Móvil</dt><dd>{detalle.guardia.movil || '—'}</dd>
+                <dt>Turno</dt><dd>{detalle.guardia.turno || '—'}</dd>
+                <dt>Desde</dt><dd>{formatearFechaHora(detalle.guardia.inicio)}</dd>
+                <dt>Fin programado</dt><dd>{formatearFechaHora(detalle.guardia.finProgramada)}</dd>
+                <dt>Incidente</dt>
+                <dd>
+                  {detalle.incidentesActivos.length === 0 ? 'Sin incidentes activos' : (
+                    <span className="panel-enf-incidentes">
+                      {detalle.incidentesActivos.map((incidente) => (
+                        <span
+                          key={incidente.numero}
+                          className={`panel-enf-badge${incidente.prioridad === 'ALTA' ? ' is-urgencia' : ''}`}
+                        >
+                          #{incidente.numero} · Prioridad {etiqueta(incidente.prioridad).toLowerCase()} · {etiqueta(incidente.estado)}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                </dd>
+              </dl>
+            ) : (
+              <p className="panel-enf-sin-guardia">{detalle.activo ? 'No tiene una guardia activa.' : 'Usuario dado de baja.'}</p>
+            )}
+
+            {detalle.guardia?.turnoExcedido && (
+              <p className="panel-enf-aviso">Turno excedido: la guardia sigue abierta hasta cerrar sus incidentes.</p>
+            )}
+
+            <div className="panel-enf-modal__acciones">
+              <Button variant="secondary" onClick={() => setDetalleId(null)}>Cerrar</Button>
+            </div>
+          </Modal>
         )}
       </main>
     </div>
