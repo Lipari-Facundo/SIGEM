@@ -226,7 +226,7 @@ export default function Moviles() {
 
         {/* Tabla */}
         <div style={S.tableCard}>
-          <table style={S.table}>
+          <table style={S.table} className="tabla-apilable">
             <thead>
               <tr style={S.tableHead}>
                 {['ID','Tipo','Marca / Modelo','Patente','Año','N° Interno','Base Operativa','Estado','Fecha Registro','Acciones'].map(h => (

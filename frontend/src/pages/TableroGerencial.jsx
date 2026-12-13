@@ -458,7 +458,7 @@ function TablaSimple({ titulo, cabecera, filas, vacio = 'Sin datos en el períod
       <h2>{titulo}</h2>
       {filas.length === 0 ? <p className="tablero-vacio">{vacio}</p> : (
         <div className="tablero-tabla-scroll">
-          <table className="tablero-tabla">
+          <table className="tablero-tabla tabla-apilable">
             <thead><tr>{cabecera.map((c) => <th key={c}>{c}</th>)}</tr></thead>
             <tbody>
               {filas.map((fila, i) => (

@@ -32,7 +32,7 @@ const ETIQUETAS = {
   'EN MANTENIMIENTO': 'En mantenimiento',
   FUERA_DE_SERVICIO: 'Fuera de servicio',
   // Equipos médicos
-  FUNCIONANDO: 'Funcionando',
+  FUNCIONANDO: 'Disponible',
   ASIGNADO: 'Asignado',
   AVERIADO: 'Averiado',
   DISPONIBLE: 'Disponible',

@@ -241,7 +241,7 @@ export default function MetricasUGL({ desde = '', hasta = '', filtros }) {
               <div style={S.loading}>No hay incidentes que coincidan con los filtros.</div>
             ) : (
               <div style={S.tableWrapper}>
-                <table style={S.table}>
+                <table style={S.table} className="tabla-apilable">
                   <thead>
                     <tr>
                       <th style={S.th}>ID</th>

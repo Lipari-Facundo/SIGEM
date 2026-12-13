@@ -520,7 +520,7 @@ export default function Usuarios() {
         {/* ── Tabla con scroll horizontal en pantallas pequeñas ── */}
         <div style={S.tableCard}>
           <div style={S.tableScrollWrapper} className="overflow-x-auto w-full block">
-            <table style={S.table} className="min-w-max">
+            <table style={S.table} className="min-w-max tabla-apilable">
             <thead>
               <tr style={S.tableHead}>
                 {['Usuario','Nombre','DNI','Correo electrónico','Rol','Estado','Acciones'].map(h => (

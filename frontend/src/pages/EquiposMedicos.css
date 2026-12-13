@@ -220,7 +220,7 @@
   white-space: nowrap;
 }
 
-.medical-status--operativo,
+.medical-status--operativo { background: var(--color-info-soft); color: var(--color-info-strong); }
 .medical-status--funcionando,
 .medical-status--disponible,
 .medical-status--en-uso,

@@ -1103,7 +1103,7 @@ export default function ControlMovil() {
                           <span className="controlHistoryChevron" aria-hidden="true" />
                         </summary>
                         <div className="controlHistoryTableWrap">
-                          <table className="controlHistoryTable">
+                          <table className="controlHistoryTable tabla-apilable">
                             <thead>
                               <tr>
                                 <th>Elemento</th>

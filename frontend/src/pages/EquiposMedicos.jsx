@@ -57,6 +57,32 @@ const getError = (error) => error.response?.data?.message || error.message || 'N
 /** EN_MANTENIMIENTO es el estado vigente; MANTENIMIENTO es el valor histórico equivalente. */
 const ESTADOS_EN_MANTENIMIENTO = ['EN_MANTENIMIENTO', 'MANTENIMIENTO'];
 
+/**
+ * Estados unificados que ve el usuario (varios valores del sistema significan lo mismo):
+ * Operativo = asignado a un móvil · Disponible = funcionando en el depósito · Mantenimiento ·
+ * Averiado = en el depósito de backup pero no funciona · Baja (incluye "fuera de servicio").
+ */
+const ESTADOS_UNIFICADOS = [
+  { id: 'OPERATIVO', etiqueta: 'Operativo', clase: 'operativo' },
+  { id: 'DISPONIBLE', etiqueta: 'Disponible', clase: 'disponible' },
+  { id: 'MANTENIMIENTO', etiqueta: 'Mantenimiento', clase: 'mantenimiento' },
+  { id: 'AVERIADO', etiqueta: 'Averiado', clase: 'averiado' },
+  { id: 'BAJA', etiqueta: 'Baja', clase: 'baja' },
+];
+
+function estadoUnificado(item) {
+  const estado = item?.estado;
+  if (estado === 'BAJA' || estado === 'FUERA_DE_SERVICIO') return 'BAJA';
+  if (ESTADOS_EN_MANTENIMIENTO.includes(estado)) return 'MANTENIMIENTO';
+  if (estado === 'AVERIADO') return 'AVERIADO';
+  return item?.ubicacion === 'MOVIL' ? 'OPERATIVO' : 'DISPONIBLE';
+}
+
+function EstadoEquipoBadge({ item }) {
+  const unificado = ESTADOS_UNIFICADOS.find((e) => e.id === estadoUnificado(item));
+  return <span className={`medical-status medical-status--${unificado.clase}`}>{unificado.etiqueta}</span>;
+}
+
 function StatusBadge({ value }) {
   const slug = String(value || 'SIN_ESTADO').toLowerCase().replaceAll('_', '-');
   return <span className={`medical-status medical-status--${slug}`}>{etiquetaEstado(value)}</span>;
@@ -99,12 +125,14 @@ export default function EquiposMedicos() {
   }, []);
 
   const loadInventory = useCallback(async () => {
-    const params = Object.fromEntries(Object.entries(filtros).filter(([, value]) => value));
+    // El estado se filtra acá, con los estados unificados (el servidor no los conoce)
+    const params = Object.fromEntries(Object.entries(filtros).filter(([clave, value]) => value && clave !== 'estado'));
     const [filteredResponse, allResponse] = await Promise.all([
       equipoMedicoService.inventario(params),
       equipoMedicoService.inventario(),
     ]);
-    setEquipos(comoLista(filteredResponse.data).filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipo)));
+    setEquipos(comoLista(filteredResponse.data).filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipo)
+      && (!filtros.estado || estadoUnificado(item) === filtros.estado)));
     setTodosEquipos(comoLista(allResponse.data).filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipo)));
   }, [filtros]);
 
@@ -325,8 +353,8 @@ export default function EquiposMedicos() {
               <label>Estado
                 <select value={filtros.estado} onChange={(event) => setFiltros({ ...filtros, estado: event.target.value })}>
                   <option value="">Todos</option>
-                  {['OPERATIVO', 'FUNCIONANDO', 'DISPONIBLE', 'EN_USO', 'AVERIADO', 'EN_MANTENIMIENTO', 'MANTENIMIENTO', 'FUERA_DE_SERVICIO', 'BAJA'].map((value) => (
-                    <option key={value} value={value}>{etiquetaEstado(value)}</option>
+                  {ESTADOS_UNIFICADOS.map((estado) => (
+                    <option key={estado.id} value={estado.id}>{estado.etiqueta}</option>
                   ))}
                 </select>
               </label>
@@ -357,7 +385,7 @@ export default function EquiposMedicos() {
                     <tr key={item.id}>
                       <td><strong>{item.tipoNombre || item.tipo || 'Sin tipo'}</strong><small>{[item.marca, item.modelo].filter(Boolean).join(' · ') || '—'}</small></td>
                       <td className="medical-serial">{item.numeroSerie}</td>
-                      <td><StatusBadge value={item.estado} /></td>
+                      <td><EstadoEquipoBadge item={item} /></td>
                       <td>{item.ubicacion ? etiquetaEstado(item.ubicacion) : ''}{item.movilNombre && <small>{item.movilNombre}</small>}</td>
                       <td><StatusBadge value={item.mantenimientoPreventivo} /></td>
                       <td>{item.proximoVencimiento || '—'}</td>
@@ -444,7 +472,7 @@ export default function EquiposMedicos() {
                   {movil.equipos.map((item) => (
                     <div className={`medical-mobile-equipment-row ${item.faltante ? 'is-missing' : ''}`} key={item.tipo}>
                       <div><strong>{item.tipoNombre}</strong><small>{item.numeroSerie || 'Sin asignación vigente'}</small></div>
-                      {item.faltante ? <StatusBadge value="FALTANTE" /> : <StatusBadge value={item.estado} />}
+                      {item.faltante ? <StatusBadge value="FALTANTE" /> : <EstadoEquipoBadge item={{ ...item, ubicacion: 'MOVIL' }} />}
                     </div>
                   ))}
                 </div>

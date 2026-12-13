@@ -193,7 +193,7 @@ export default function InformesControl() {
           </div>
         ) : (
           <div style={S.tableWrap}>
-            <table style={S.table}>
+            <table style={S.table} className="tabla-apilable">
               <thead>
                 <tr>
                   <th style={S.th}>Fecha</th>
@@ -263,7 +263,7 @@ export default function InformesControl() {
                     return (
                       <div key={categoria} style={S.categoryBox}>
                         <h4 style={S.categoryTitle}>{categoria}</h4>
-                        <table style={S.innerTable}>
+                        <table style={S.innerTable} className="tabla-apilable">
                           <thead>
                             <tr>
                               <th style={S.th}>Insumo</th>
