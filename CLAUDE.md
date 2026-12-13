@@ -20,6 +20,7 @@ Monorepo con dos apps independientes. Todo el dominio (código, mensajes, commit
 | Clonar Supabase → `sigem_dev` local (solo lee Supabase; backend apagado) | `backend/` | `.\scripts\clone-supabase-to-local.ps1` (pide la contraseña; `-SkipDump` reusa el último dump) |
 | Correr backend contra Postgres local (Docker, base `sigem_dev`) | `backend/` | `.\scripts\run-local-docker.ps1` (1ª vez `-Seed`: crea `admin`/`admin123`) |
 | Cargar datos demo (backend local corriendo) | `backend/` | `.\scripts\seed-local-demo.ps1` (usuarios de cada rol con `Demo1234` puesta en la base, 6 móviles, equipos médicos). Los usuarios creados por la app reciben contraseña temporal por mail |
+| Limpiar inconsistencias y cargar 90 días de actividad para los reportes (solo Docker local, repetible) | `backend/` | `.\scripts\cargar-datos-reportes-local.ps1` |
 | Instalar frontend | `frontend/` | `npm ci` |
 | Dev server (proxy `/api` → `:8081`) | `frontend/` | `npm run dev` |
 | Lint frontend | `frontend/` | `npm run lint` |
