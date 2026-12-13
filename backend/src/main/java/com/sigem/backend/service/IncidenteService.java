@@ -292,9 +292,13 @@ public class IncidenteService {
         pendientes.forEach(incidente -> historialRepository
             .findByIncidenteIdOrderByFechaDesc(incidente.getId())
             .stream()
-            .filter(historial -> historial.getTipo() == TipoDesasignacion.RECHAZO)
+            .filter(historial -> historial.getTipo() == TipoDesasignacion.RECHAZO
+                || historial.getTipo() == TipoDesasignacion.FIN_DE_TURNO)
             .findFirst()
-            .ifPresent(historial -> incidente.setMotivoUltimoRechazo(historial.getMotivo())));
+            .ifPresent(historial -> {
+                incidente.setMotivoUltimoRechazo(historial.getMotivo());
+                incidente.setTipoUltimaDevolucion(historial.getTipo().name());
+            }));
         return pendientes;
         }
 

@@ -69,6 +69,20 @@ public class Incidente {
     @Transient
     private String motivoUltimoRechazo;
 
+    /** Cómo volvió al despachador la última vez: RECHAZO o FIN_DE_TURNO (solo para mostrar). */
+    @Transient
+    private String tipoUltimaDevolucion;
+
+    /** Bloqueo optimista: dos cambios simultáneos sobre el mismo incidente no se pisan. */
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
+
+    public String getTipoUltimaDevolucion() { return tipoUltimaDevolucion; }
+    public void setTipoUltimaDevolucion(String tipoUltimaDevolucion) { this.tipoUltimaDevolucion = tipoUltimaDevolucion; }
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
+
     /** Motivo de la excepción con la que se aceptó sin el control del móvil (auditoría). */
     @Column(name = "motivo_excepcion_control", length = 500)
     private String motivoExcepcionControl;

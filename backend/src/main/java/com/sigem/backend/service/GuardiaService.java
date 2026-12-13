@@ -256,6 +256,13 @@ public class GuardiaService {
         }
         despachadores.forEach(d -> notificacionService.crearNotificacion(
                 d, incidente, TipoNotificacion.INCIDENTE_DEVUELTO_FIN_TURNO, mensaje));
+        // Al enfermero también: si lo tenía abierto en pantalla, sabe por qué ya no lo ve
+        if (enfermero != null) {
+            notificacionService.crearNotificacion(enfermero, incidente, TipoNotificacion.INCIDENTE_REASIGNADO,
+                    "Terminó tu turno sin que aceptaras el incidente #"
+                            + (incidente.getNumeroIncidente() != null ? incidente.getNumeroIncidente() : incidente.getId())
+                            + ": volvió al despachador para reasignarlo.");
+        }
     }
 
     /**

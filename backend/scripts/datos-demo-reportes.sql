@@ -27,12 +27,12 @@ UPDATE incidentes SET fecha_cierre = fecha_asignacion + interval '1 hour'
 UPDATE equipos_medicos SET estado = 'OPERATIVO'        WHERE estado = 'EN_USO';
 UPDATE equipos_medicos SET estado = 'FUNCIONANDO'      WHERE estado = 'DISPONIBLE';
 UPDATE equipos_medicos SET estado = 'EN_MANTENIMIENTO' WHERE estado = 'MANTENIMIENTO';
-UPDATE equipos_medicos SET estado = 'BAJA'             WHERE estado = 'FUERA_DE_SERVICIO';
+-- FUERA_DE_SERVICIO es como el servidor guarda "averiado" (no una baja): se deja como está.
 
 -- Turnos guardados con etiquetas viejas → códigos del catálogo (TurnoGuardia)
 UPDATE guardias SET turno = '7-19'  WHERE turno = 'Mañana (7-19)';
 UPDATE guardias SET turno = '19-7'  WHERE turno = 'Noche (19-7)';
-UPDATE guardias SET turno = '8-20'  WHERE turno = 'Tarde (14-22)';
+-- 'Tarde (14-22)' no tiene equivalente en el catálogo: se deja como está.
 
 -- Motivos escritos de dos formas distintas (se agrupan mal en el Tablero)
 UPDATE incidentes SET motivo = 'Emergencia' WHERE motivo IN ('Emergencia médica', 'Emergencia medica');
@@ -72,8 +72,9 @@ DECLARE
   cierre timestamp; prioridad text; numero bigint; cancelado boolean; ctrl_id bigint; novedad boolean;
   sol_id bigint; r double precision; estado_sol text; turno text;
 BEGIN
-  IF array_length(enfermeros, 1) IS NULL OR array_length(moviles_ids, 1) IS NULL OR array_length(despachadores, 1) IS NULL THEN
-    RAISE EXCEPTION 'Faltan enfermeros, despachadores o móviles: corré antes seed-local-demo.ps1';
+  IF array_length(enfermeros, 1) IS NULL OR array_length(moviles_ids, 1) IS NULL OR array_length(despachadores, 1) IS NULL
+     OR array_length(coordinadores, 1) IS NULL THEN
+    RAISE EXCEPTION 'Faltan enfermeros, despachadores, coordinadores o móviles: corré antes seed-local-demo.ps1';
   END IF;
 
   PERFORM setseed(0.42);

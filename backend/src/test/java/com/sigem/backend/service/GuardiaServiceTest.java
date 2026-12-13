@@ -253,6 +253,9 @@ class GuardiaServiceTest {
                 (IncidenteHistorialAsignacion h) -> h.getTipo() == TipoDesasignacion.FIN_DE_TURNO));
         verify(notificacionService).crearNotificacion(eq(despachador), eq(pendiente),
                 eq(TipoNotificacion.INCIDENTE_DEVUELTO_FIN_TURNO), contains("terminó el turno"));
+        // El enfermero también se entera de que el incidente ya no es suyo
+        verify(notificacionService).crearNotificacion(eq(vencida.getEnfermero()), eq(pendiente),
+                eq(TipoNotificacion.INCIDENTE_REASIGNADO), contains("volvió al despachador"));
     }
 
     @Test

@@ -457,7 +457,7 @@ export default function Incidentes() {
                       <div>
                         <strong>Incidente #{incidente.id}: {incidente.motivo}</strong>
                         <div>{incidente.ubicacion}</div>
-                        <div><b>Motivo del rechazo:</b> {incidente.motivoUltimoRechazo || 'No informado'}</div>
+                        <div><b>{incidente.tipoUltimaDevolucion === 'FIN_DE_TURNO' ? 'Devuelto por fin de turno:' : 'Motivo del rechazo:'}</b> {incidente.motivoUltimoRechazo || 'No informado'}</div>
                       </div>
                       <button style={S.btnUrgent} onClick={() => abrirReasignacion(incidente)}>
                         Reasignar ahora

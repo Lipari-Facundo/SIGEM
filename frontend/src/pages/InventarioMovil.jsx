@@ -515,7 +515,7 @@ export default function InventarioMovil() {
                           aria-invalid={Boolean(errorExcepcion)}
                           className={errorExcepcion ? 'campo-invalido' : undefined}
                         />
-                        {errorExcepcion && <div role="alert" style={S.error}>{errorExcepcion}</div>}
+                        {errorExcepcion && <small className="campo-error" role="alert">{errorExcepcion}</small>}
                         <div>
                           <Button size="sm" onClick={guardarExcepcion} disabled={guardandoExcepcion}>
                             {guardandoExcepcion ? 'Guardando…' : 'Guardar excepción'}

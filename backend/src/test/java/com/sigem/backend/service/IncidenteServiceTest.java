@@ -8,12 +8,15 @@ import com.sigem.backend.model.Guardia;
 import com.sigem.backend.model.GuardiaEstado;
 import com.sigem.backend.model.TipoGuardia;
 import com.sigem.backend.model.Incidente;
+import com.sigem.backend.model.IncidenteHistorialAsignacion;
+import com.sigem.backend.model.TipoDesasignacion;
 import com.sigem.backend.model.Usuario;
 import com.sigem.backend.repository.GuardiaRepository;
 import com.sigem.backend.repository.IncidenteHistorialAsignacionRepository;
 import com.sigem.backend.repository.IncidenteRepository;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -301,5 +304,31 @@ class IncidenteServiceTest {
         dto.setTitulo(null);
 
         assertEquals("Paro cardíaco", serviceCon(repo).editar(52L, dto).getTitulo());
+    }
+
+    @Test
+    void losPendientesDeReasignacionMuestranElMotivoDeLaUltimaDevolucionAunqueSeaPorFinDeTurno() {
+        IncidenteRepository incidenteRepository = mock(IncidenteRepository.class);
+        IncidenteHistorialAsignacionRepository historialRepository =
+                mock(IncidenteHistorialAsignacionRepository.class);
+        IncidenteService service = new IncidenteService(
+                incidenteRepository, mock(GuardiaRepository.class), mock(NotificacionService.class),
+                historialRepository, mock(ControlMovilRepository.class));
+        Incidente incidente = new Incidente();
+        incidente.setId(12L);
+        IncidenteHistorialAsignacion finTurno = new IncidenteHistorialAsignacion();
+        finTurno.setTipo(TipoDesasignacion.FIN_DE_TURNO);
+        finTurno.setMotivo("Terminó el turno 7-19 sin que se aceptara el incidente");
+        IncidenteHistorialAsignacion rechazoViejo = new IncidenteHistorialAsignacion();
+        rechazoViejo.setTipo(TipoDesasignacion.RECHAZO);
+        rechazoViejo.setMotivo("sin combustible");
+        when(incidenteRepository.findByEstadoOrderByFechaAsignacionAsc(EstadoIncidente.PENDIENTE_REASIGNACION))
+                .thenReturn(List.of(incidente));
+        when(historialRepository.findByIncidenteIdOrderByFechaDesc(12L)).thenReturn(List.of(finTurno, rechazoViejo));
+
+        Incidente resultado = service.listarPendientesReasignacion().get(0);
+
+        assertEquals("FIN_DE_TURNO", resultado.getTipoUltimaDevolucion());
+        assertEquals("Terminó el turno 7-19 sin que se aceptara el incidente", resultado.getMotivoUltimoRechazo());
     }
 }

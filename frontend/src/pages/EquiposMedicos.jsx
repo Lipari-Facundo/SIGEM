@@ -60,7 +60,7 @@ const ESTADOS_EN_MANTENIMIENTO = ['EN_MANTENIMIENTO', 'MANTENIMIENTO'];
 /**
  * Estados unificados que ve el usuario (varios valores del sistema significan lo mismo):
  * Operativo = asignado a un móvil · Disponible = funcionando en el depósito · Mantenimiento ·
- * Averiado = en el depósito de backup pero no funciona · Baja (incluye "fuera de servicio").
+ * Averiado = en el depósito de backup pero no funciona (incluye "fuera de servicio") · Baja.
  */
 const ESTADOS_UNIFICADOS = [
   { id: 'OPERATIVO', etiqueta: 'Operativo', clase: 'operativo' },
@@ -72,9 +72,10 @@ const ESTADOS_UNIFICADOS = [
 
 function estadoUnificado(item) {
   const estado = item?.estado;
-  if (estado === 'BAJA' || estado === 'FUERA_DE_SERVICIO') return 'BAJA';
+  if (estado === 'BAJA') return 'BAJA';
   if (ESTADOS_EN_MANTENIMIENTO.includes(estado)) return 'MANTENIMIENTO';
-  if (estado === 'AVERIADO') return 'AVERIADO';
+  // El servidor guarda "averiado" como FUERA_DE_SERVICIO (no es una baja)
+  if (estado === 'AVERIADO' || estado === 'FUERA_DE_SERVICIO') return 'AVERIADO';
   return item?.ubicacion === 'MOVIL' ? 'OPERATIVO' : 'DISPONIBLE';
 }
 
