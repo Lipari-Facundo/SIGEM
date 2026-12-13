@@ -16,6 +16,8 @@ import { ESTILOS_TABLA, bloqueTextoIa, encabezadoInforme, graficoBarras, grafico
 import { FILTROS_VACIOS, describirFiltros, filtrarIncidentes, hayFiltrosActivos, serieDesdeIncidentes } from '../utils/tableroFiltros';
 import { etiquetaEstado } from '../utils/estados';
 import './TableroGerencial.css';
+import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
+import Button from '../components/ui/Button';
 
 const PRIORIDADES = ['ALTA', 'MEDIA', 'BAJA'];
 const AVISO_IA = 'Texto generado con IA a partir de datos agregados del período (sin datos de pacientes ni del personal). Verificá las cifras antes de decidir.';
@@ -304,26 +306,25 @@ export default function TableroGerencial() {
       <Sidebar />
       <main className="tablero-main">
         <header className="sigem-sticky-top tablero-header">
-          <div className="tablero-header__titulo">
-            <div>
-              <p className="tablero-overline">Análisis ejecutivo</p>
-              <h1>Tablero gerencial</h1>
-              <p className="tablero-subtitulo">Período: <strong>{textoRango}</strong></p>
-            </div>
-            <button type="button" className="tablero-btn tablero-btn--primario" onClick={exportarPdf} disabled={cargando || Boolean(error)}>
-              ⬇ Exportar informe PDF
-            </button>
-            <button
-              type="button"
-              className="tablero-btn tablero-btn--ia"
-              onClick={resumirConIa}
-              disabled={!iaHabilitada || generandoIa || cargando || Boolean(error)}
-              title={iaHabilitada === false ? 'La IA no está configurada en el servidor' : 'Resume el período con IA (también sale en el PDF)'}
-            >
-              <Icono nombre="chispa" tamano={16} />
-              {generandoIa ? 'Generando…' : 'Resumir con IA'}
-            </button>
-          </div>
+          <EncabezadoSeccion
+            fijo={false}
+            className="tablero-encabezado"
+            antetitulo="Análisis ejecutivo"
+            titulo="Tablero gerencial"
+            descripcion={<>Período: <strong>{textoRango}</strong></>}
+            acciones={<>
+              <Button onClick={exportarPdf} disabled={cargando || Boolean(error)}>Exportar informe PDF</Button>
+              <Button
+                variant="secondary"
+                onClick={resumirConIa}
+                disabled={!iaHabilitada || generandoIa || cargando || Boolean(error)}
+                title={iaHabilitada === false ? 'La IA no está configurada en el servidor' : 'Resume el período con IA (también sale en el PDF)'}
+              >
+                <Icono nombre="chispa" tamano={16} />
+                {generandoIa ? 'Generando…' : 'Resumir con IA'}
+              </Button>
+            </>}
+          />
 
           <div className="tablero-filtro" role="group" aria-label="Filtro de fechas">
             <label>

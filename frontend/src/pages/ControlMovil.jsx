@@ -13,6 +13,7 @@ import { fechaServidor } from '../utils/fechas';
 import Modal from '../components/ui/Modal';
 import useConfirm from '../hooks/useConfirm';
 import { etiquetaEstado } from '../utils/estados';
+import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 
 const CATEGORIAS = [
   { key: 'MEDICACION', label: 'Medicación', icon: '💊' },
@@ -467,7 +468,7 @@ export default function ControlMovil() {
                 setMasAbiertoPorInsumo((previo) => ({ ...previo, [id]: !previo[id] }));
                 if (cantidad === '') actualizarCantidad(id, recomendada);
               }}
-            >+ más</button>
+            >Más cantidad</button>
             {masAbiertoPorInsumo[id] && (
               <div style={S.stepper} aria-label={`Ajuste por encima del recomendado para ${item.nombre}`}>
                 <button type="button" className="control-step-button" style={S.stepButton} onClick={() => actualizarCantidad(id, Math.max(0, Number(cantidad || 0) - 1))} aria-label="Restar una unidad">−</button>
@@ -600,7 +601,7 @@ export default function ControlMovil() {
                   onClick={() => setMotivoPorInsumo((previo) => ({ ...previo, [id]: previo[id] === motivo ? '' : motivo }))}
                 >{motivo}</button>
               ))}
-              <button type="button" className="control-note-toggle" style={S.noteToggle} onClick={() => setNotaAbiertaPorInsumo((previo) => ({ ...previo, [id]: !previo[id] }))}>+ nota</button>
+              <button type="button" className="control-note-toggle" style={S.noteToggle} onClick={() => setNotaAbiertaPorInsumo((previo) => ({ ...previo, [id]: !previo[id] }))}>Agregar nota</button>
             </div>
             {notaAbiertaPorInsumo[id] && (
               <input
@@ -850,10 +851,18 @@ export default function ControlMovil() {
     <div className="controlPage" style={S.page}>
       <Sidebar />
       <main className="controlMain" style={S.main}>
-        <header className="sigem-sticky-top" style={S.header}>
-          <div className="control-heading">
-            <p style={S.overline}>Control de móvil</p>
-            <h1 style={S.h1}>Control del móvil asignado</h1>
+        <EncabezadoSeccion
+          antetitulo="Control de móvil"
+          titulo="Control del móvil asignado"
+          acciones={
+            <div className="control-progress" style={S.progressPill}>
+              <span>{completados} de {plantilla.length} ítems completados</span>
+              <div className="control-progress-track" role="progressbar" aria-valuenow={completados} aria-valuemin={0} aria-valuemax={plantilla.length}>
+                <span style={{ width: `${plantilla.length ? (completados / plantilla.length) * 100 : 0}%` }} />
+              </div>
+            </div>
+          }
+        >
             <div className="control-assignment">
               {guardiaActual?.movil && (
                 <span><strong>Móvil</strong> {guardiaActual.movil.numeroInterno || guardiaActual.movil.patente}</span>
@@ -863,14 +872,7 @@ export default function ControlMovil() {
                 <span><strong>Guardia desde</strong> {fechaServidor(guardiaActual.fechaInicio).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</span>
               )}
             </div>
-          </div>
-          <div className="control-progress" style={S.progressPill}>
-            <span>{completados} de {plantilla.length} ítems completados</span>
-            <div className="control-progress-track" role="progressbar" aria-valuenow={completados} aria-valuemin={0} aria-valuemax={plantilla.length}>
-              <span style={{ width: `${plantilla.length ? (completados / plantilla.length) * 100 : 0}%` }} />
-            </div>
-          </div>
-        </header>
+        </EncabezadoSeccion>
 
         {avisoControl && (
           <div className="aviso-control-incidente" role="alert">

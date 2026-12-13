@@ -10,6 +10,8 @@ import Modal from '../components/ui/Modal';
 import Tabs from '../components/ui/Tabs';
 import useConfirm from '../hooks/useConfirm';
 import { etiquetaEstado } from '../utils/estados';
+import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
+import Button from '../components/ui/Button';
 
 const TABS = [
   { id: 'inventario', label: 'Inventario' },
@@ -287,24 +289,16 @@ export default function EquiposMedicos() {
     <div className="medical-layout">
       <Sidebar />
       <main className="medical-page">
-        <header className="medical-header sigem-sticky-top">
-          <div>
-            <p className="medical-eyebrow">Gestión de activos clínicos</p>
-            <h1>Equipos médicos</h1>
-            <p>Inventario, asignaciones y mantenimiento de ECG, cardiodesfibriladores y respiradores.</p>
-          </div>
-          <div className="medical-header-actions">
-            <button type="button" className="medical-button medical-button--secondary" onClick={abrirVinculo}>
-              Vincular elemento de control
-            </button>
-            <button type="button" className="medical-button medical-button--secondary" onClick={() => openAction('ASIGNACION')}>
-              Registrar movimiento
-            </button>
-            <button type="button" className="medical-button" onClick={() => { setError(''); setForm(initialForm); setModal('alta'); }}>
-              + Alta de equipo
-            </button>
-          </div>
-        </header>
+        <EncabezadoSeccion
+          antetitulo="Gestión de activos clínicos"
+          titulo="Equipos médicos"
+          descripcion="Inventario, asignaciones y mantenimiento de ECG, cardiodesfibriladores y respiradores."
+          acciones={<>
+            <Button variant="secondary" onClick={abrirVinculo}>Vincular elemento de control</Button>
+            <Button variant="secondary" onClick={() => openAction('ASIGNACION')}>Registrar movimiento</Button>
+            <Button onClick={() => { setError(''); setForm(initialForm); setModal('alta'); }}>Alta de equipo</Button>
+          </>}
+        />
 
         {error && <div className="medical-alert" role="alert">{error}</div>}
         {notice && <div className="medical-notice" role="status">{notice}<button type="button" onClick={() => setNotice('')}>×</button></div>}

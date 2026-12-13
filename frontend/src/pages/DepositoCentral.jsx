@@ -308,7 +308,7 @@ export default function DepositoCentral() {
                 variant="primary"
                 onClick={abrirAltaInsumo}
               >
-                + Alta Insumo
+                Alta insumo
               </Button>
             </div>
           )}

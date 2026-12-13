@@ -1025,3 +1025,8 @@
     box-shadow: none;
   }
 }
+
+/* Datos de la asignación dentro del encabezado verde */
+.encabezado-seccion .control-assignment { color: color-mix(in srgb, var(--color-on-hero) 88%, transparent); }
+.encabezado-seccion .control-assignment strong { color: var(--color-on-hero); }
+.encabezado-seccion .control-progress { color: var(--color-text-primary); }

@@ -5,6 +5,8 @@ import { guardiaService } from '../services/api';
 import { formatearFechaHora, formatearHora } from '../utils/fechas';
 import { comoLista } from '../utils/listas';
 import './PanelEnfermeros.css';
+import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
+import Button from '../components/ui/Button';
 
 /** Cada cuánto se refresca el panel (ms). */
 const REFRESCO_MS = 60000;
@@ -79,16 +81,15 @@ export default function PanelEnfermeros() {
     <div className="panel-enf-page">
       <Sidebar />
       <main className="panel-enf-main">
-        <header className="panel-enf-header sigem-sticky-top">
-          <div>
-            <h1>Panel de enfermeros</h1>
-            <p>Quién está de guardia, en qué móvil y si tiene incidentes o urgencias asignadas.</p>
-          </div>
-          <div className="panel-enf-header-acciones">
+        <EncabezadoSeccion
+          antetitulo="Coordinación"
+          titulo="Panel de enfermeros"
+          descripcion="Quién está de guardia, en qué móvil y si tiene incidentes o urgencias asignadas."
+          acciones={<>
             {actualizado && <small>Actualizado {formatearHora(actualizado)} · se refresca cada minuto</small>}
-            <button type="button" className="panel-enf-boton" onClick={cargar}>↻ Actualizar</button>
-          </div>
-        </header>
+            <Button variant="secondary" onClick={cargar}>Actualizar</Button>
+          </>}
+        />
 
         {error && <div className="panel-enf-error" role="alert">{error}</div>}
 

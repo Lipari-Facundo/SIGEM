@@ -9,6 +9,7 @@ import { reglas, validar, hayErrores, MENSAJE_REVISAR } from '../utils/validacio
 import Modal from '../components/ui/Modal';
 import { etiquetaEstado } from '../utils/estados';
 import Button from '../components/ui/Button';
+import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -321,18 +322,13 @@ export default function Incidentes() {
       <Sidebar />
       <main style={S.main}>
 
-        <header className="sigem-sticky-top" style={S.header}>
-          <div>
-            <h1 style={S.h1}>
-              {user?.rol === 'DES' ? 'Gestión de Incidentes' : 'Mis Incidentes'}
-            </h1>
-            <p style={S.sub}>
-              {user?.rol === 'DES'
-                ? 'Registrá y asigná incidentes a enfermeros que estén de guardia.'
-                : 'Atenciones asignadas desde UGL. Aceptá, rechazá o finalizá cada una.'}
-            </p>
-          </div>
-        </header>
+        <EncabezadoSeccion
+          antetitulo={user?.rol === 'DES' ? 'Despacho' : 'Atención'}
+          titulo={user?.rol === 'DES' ? 'Gestión de incidentes' : 'Mis incidentes'}
+          descripcion={user?.rol === 'DES'
+            ? 'Registrá y asigná incidentes a enfermeros que estén de guardia.'
+            : 'Atenciones asignadas desde UGL. Aceptá, rechazá o finalizá cada una.'}
+        />
 
         {msg   && <div style={S.msgBar}>{msg}</div>}
         {error && <div style={S.errorBar}>{error}</div>}

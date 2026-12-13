@@ -4,6 +4,7 @@ import { movilService, guardiaService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { desfasajeMinutos, formatearFechaHora, formatearHora, parseFechaServidor } from '../utils/fechas';
 import useConfirm from '../hooks/useConfirm';
+import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 
 const estadoLabel = { ACTIVA: 'Activa', FINALIZADA: 'Finalizada' };
 const DESFASAJE_MAXIMO_MIN = 5;
@@ -119,10 +120,11 @@ export default function Guardias() {
       <Sidebar />
       <main style={S.main}>
 
-        <header className="sigem-sticky-top" style={S.header}>
-          <h1 style={S.h1}>Guardia</h1>
-          <p style={S.sub}>{esCoordinador ? 'Registrá tu turno de coordinación desde la central de operaciones.' : 'Iniciá y finalizá tu turno desde aquí.'}</p>
-        </header>
+        <EncabezadoSeccion
+          antetitulo="Turnos"
+          titulo="Guardia"
+          descripcion={esCoordinador ? 'Registrá tu turno de coordinación desde la central de operaciones.' : 'Iniciá y finalizá tu turno desde aquí.'}
+        />
 
         {msg   && <div style={S.msgBar}>{msg}</div>}
         {error && <div style={S.errorBar} role="alert">{error}</div>}

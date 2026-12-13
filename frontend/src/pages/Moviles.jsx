@@ -3,6 +3,8 @@ import { movilService } from '../services/api';
 import Sidebar from '../components/Sidebar';
 import { reglas, validar, hayErrores, hoyIso, MENSAJE_REVISAR } from '../utils/validaciones';
 import Modal from '../components/ui/Modal';
+import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
+import Button from '../components/ui/Button';
 
 // ─── Constantes de dominio ────────────────────────────────────────────────────
 
@@ -201,13 +203,12 @@ export default function Moviles() {
 
       <main style={S.main}>
         {/* Header */}
-        <header className="sigem-sticky-top" style={S.header}>
-          <div>
-            <h1 style={S.h1}>Gestión de Móviles</h1>
-            <p style={S.sub}>{lista.length} móvil{lista.length !== 1 ? 'es' : ''} registrado{lista.length !== 1 ? 's' : ''}</p>
-          </div>
-          <button onClick={abrirCrear} style={S.btnPrimary}>+ Nuevo Móvil</button>
-        </header>
+        <EncabezadoSeccion
+          antetitulo="Flota"
+          titulo="Gestión de móviles"
+          descripcion={`${lista.length} móvil${lista.length !== 1 ? 'es' : ''} registrado${lista.length !== 1 ? 's' : ''}`}
+          acciones={<Button onClick={abrirCrear}>Nuevo móvil</Button>}
+        />
 
         {/* Búsqueda */}
         <div style={S.searchBar}>
@@ -237,7 +238,7 @@ export default function Moviles() {
               {listaFiltrada.length === 0 && (
                 <tr>
                   <td colSpan={10} style={S.empty}>
-                    {filtro ? 'No se encontraron resultados para la búsqueda.' : 'No hay móviles registrados. Hacé clic en "+ Nuevo Móvil".'}
+                    {filtro ? 'No se encontraron resultados para la búsqueda.' : 'No hay móviles registrados. Hacé clic en "Nuevo móvil".'}
                   </td>
                 </tr>
               )}

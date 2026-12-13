@@ -8,6 +8,7 @@ import { fechaServidor, formatearFechaHora } from '../utils/fechas';
 import { useAuth } from '../context/AuthContext';
 import { encabezadoInforme, pieInforme, nombreArchivo } from '../utils/pdf';
 import Modal from '../components/ui/Modal';
+import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 
 const RESULTADO_FILTROS = [
   { value: 'TODOS', label: 'Todos' },
@@ -146,12 +147,11 @@ export default function InformesControl() {
     <div style={S.page}>
       <Sidebar />
       <main style={S.main}>
-        <header className="sigem-sticky-top" style={S.header}>
-          <div>
-            <p style={S.overline}>Informes de control</p>
-            <h1 style={S.h1}>Controles de móvil</h1>
-          </div>
-        </header>
+        <EncabezadoSeccion
+          antetitulo="Informes de control"
+          titulo="Controles de móvil"
+          descripcion="Resultados de los controles de móvil registrados por enfermería."
+        />
 
         {error && <div role="alert" style={S.error}>{error}</div>}
 

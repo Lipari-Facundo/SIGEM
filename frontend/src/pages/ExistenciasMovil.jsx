@@ -201,7 +201,7 @@ export default function ExistenciasMovil() {
             <p>Definí los insumos y las cantidades mínimas requeridas para los móviles.</p>
           </div>
           <div className="existencias-movil-actions">
-            <Button type="button" onClick={abrirAlta}>＋ Alta Insumo</Button>
+            <Button type="button" onClick={abrirAlta}>Alta insumo</Button>
             <Button type="button" variant="secondary" onClick={abrirArchivados}>Ver Archivados</Button>
           </div>
         </header>
@@ -218,7 +218,7 @@ export default function ExistenciasMovil() {
             icon="📦"
             title="Sin existencias configuradas"
             description="Agregá los insumos que deben formar parte del móvil."
-            action={<Button onClick={abrirAlta}>＋ Alta Insumo</Button>}
+            action={<Button onClick={abrirAlta}>Alta insumo</Button>}
           />
         ) : (
           <>
