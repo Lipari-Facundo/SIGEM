@@ -349,6 +349,20 @@ class EquiposMedicosServiceTest {
     }
 
     @Test
+    void elHistorialGeneralIgnoraMantenimientosDeEquiposSinTipoEnLugarDeFallar() {
+        EquipoMedico sinTipo = new EquipoMedico();
+        sinTipo.setNombre("Equipo sin clasificar");
+        sinTipo.setNumeroSerie("SIN-TIPO-001");
+        sinTipo.setEstado(EstadoEquipoMedico.FUNCIONANDO);
+        sinTipo = equipoRepository.saveAndFlush(sinTipo);
+        mantenimientoRepository.saveAndFlush(new MantenimientoEquipo(sinTipo, TipoMantenimientoEquipo.PREVENTIVO,
+                LocalDate.now(), actor, enfermero, "Revisión", null, null, null, null, null, null));
+
+        assertTrue(service.listarHistorial(actor, null).isEmpty());
+        assertTrue(service.listarMantenimientos(actor, null).isEmpty());
+    }
+
+    @Test
     void coordinadorEnfermeriaTieneAccesoSoloAlModuloPorReglaDeServicio() {
         Usuario coordinador = new Usuario();
         coordinador.setRol(Rol.JEF);

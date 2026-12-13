@@ -37,6 +37,37 @@ UPDATE guardias SET turno = '19-7'  WHERE turno = 'Noche (19-7)';
 -- Motivos escritos de dos formas distintas (se agrupan mal en el Tablero)
 UPDATE incidentes SET motivo = 'Emergencia' WHERE motivo IN ('Emergencia médica', 'Emergencia medica');
 
+-- Planillas de stock: se archivan los insumos de prueba ("Prueba1"...) y los móviles de traslado y de
+-- apoyo reciben una planilla real tomada de la de UTIM (traslado: sin medicación ni vía aérea avanzada;
+-- apoyo: curación, antisépticos, descartables y kits).
+UPDATE stock_estandar_movil s SET archivado = true
+  FROM insumos i
+ WHERE i.id = s.insumo_id AND i.nombre ILIKE 'prueba%' AND NOT s.archivado;
+
+INSERT INTO stock_estandar_movil (tipo_movil, insumo_id, cantidad_recomendada, archivado)
+SELECT destino.tipo, s.insumo_id, GREATEST(1, CEIL(s.cantidad_recomendada * destino.factor))::int, false
+  FROM stock_estandar_movil s
+  JOIN insumos i ON i.id = s.insumo_id AND i.activo
+  CROSS JOIN (VALUES ('AMBULANCIA_TRASLADO', 0.6), ('VEHICULO_APOYO', 0.5)) AS destino(tipo, factor)
+ WHERE s.tipo_movil = 'AMBULANCIA_UTIM' AND NOT s.archivado
+   AND (   (destino.tipo = 'AMBULANCIA_TRASLADO' AND i.categoria NOT IN ('MEDICACION', 'VIA_AEREA'))
+        OR (destino.tipo = 'VEHICULO_APOYO' AND i.categoria IN ('CURACION', 'ANTISEPTICO', 'DESCARTABLE', 'KIT')))
+ON CONFLICT (tipo_movil, insumo_id) DO NOTHING;
+
+-- Stock de cada móvil: los insumos de su planilla que no tenía se cargan completos; en traslado y
+-- apoyo (que estaban vacíos) también se completan los que estaban en cero.
+INSERT INTO movil_insumo (movil_id, insumo_id, cantidad_actual)
+SELECT m.id, s.insumo_id, s.cantidad_recomendada
+  FROM moviles m
+  JOIN stock_estandar_movil s ON s.tipo_movil = m.tipo_movil AND NOT s.archivado
+ON CONFLICT (movil_id, insumo_id) DO NOTHING;
+
+UPDATE movil_insumo mi SET cantidad_actual = s.cantidad_recomendada
+  FROM moviles m, stock_estandar_movil s
+ WHERE m.id = mi.movil_id AND s.tipo_movil = m.tipo_movil AND s.insumo_id = mi.insumo_id
+   AND NOT s.archivado AND mi.cantidad_actual = 0
+   AND m.tipo_movil IN ('AMBULANCIA_TRASLADO', 'VEHICULO_APOYO');
+
 -- ─── 2. Borrar la carga anterior (marca [demo-reportes]) ──────────────────────
 CREATE TEMP TABLE demo_guardias AS
   SELECT DISTINCT guardia_id AS id FROM control_movil WHERE observaciones LIKE '[demo-reportes]%';
@@ -195,13 +226,13 @@ BEGIN
 
   -- Mantenimiento preventivo de los equipos que no están dados de baja (uno o dos en el período)
   INSERT INTO mantenimientos_equipos (equipo_id, tipo, fecha_realizacion, responsable_id, observaciones,
-                                      numero_serie_snapshot, marca_snapshot, modelo_snapshot)
+                                      tipo_equipo_snapshot, numero_serie_snapshot, marca_snapshot, modelo_snapshot)
   SELECT e.id, CASE WHEN random() < 0.8 THEN 'PREVENTIVO' ELSE 'CORRECTIVO' END,
          (current_date - (5 + floor(random() * 80)::int)),
          coordinadores[1 + floor(random() * array_length(coordinadores, 1))::int],
-         '[demo-reportes] Revisión periódica', e.numero_serie, e.marca, e.modelo
+         '[demo-reportes] Revisión periódica', e.tipo_equipo_id, e.numero_serie, e.marca, e.modelo
     FROM equipos_medicos e, generate_series(1, 2) AS vez
-   WHERE e.estado <> 'BAJA' AND (vez = 1 OR random() < 0.4)
+   WHERE e.estado <> 'BAJA' AND e.tipo_equipo_id IS NOT NULL AND (vez = 1 OR random() < 0.4)
      AND NOT EXISTS (SELECT 1 FROM mantenimientos_equipos m WHERE m.observaciones LIKE '[demo-reportes]%');
 
   RAISE NOTICE 'Carga [demo-reportes] terminada.';
