@@ -275,13 +275,13 @@
 
 @media (max-width: 900px) {
   .medical-layout { display: block; }
-  .medical-page { padding: 68px 18px 22px; }
+  .medical-page { padding: 18px 18px 22px; }
   .medical-header { align-items: flex-start; flex-direction: column; }
   .medical-filters { grid-template-columns: repeat(2, minmax(130px, 1fr)); }
 }
 
 @media (max-width: 560px) {
-  .medical-page { padding: 68px 12px 20px; }
+  .medical-page { padding: 16px 12px 20px; }
   .medical-header-actions { width: 100%; }
   .medical-header-actions .medical-button { flex: 1; padding-inline: 8px; }
   .medical-tabs { gap: 15px; }

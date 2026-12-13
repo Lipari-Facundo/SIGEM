@@ -8,7 +8,7 @@
 .panel-enf-boton { padding: 8px 14px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); color: var(--color-primary); font-weight: 700; cursor: pointer; }
 .panel-enf-boton:hover { background: var(--color-surface-muted); }
 .panel-enf-error { background: var(--color-danger-soft); color: var(--color-danger); padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 13px; }
-.panel-enf-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 12px; margin-bottom: 16px; }
+.panel-enf-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 45%), 1fr)); gap: 12px; margin-bottom: 16px; }
 .panel-enf-filtros { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .panel-enf-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .panel-enf-chips button { padding: 6px 12px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--color-primary-strong); font-size: 12px; font-weight: 600; cursor: pointer; }

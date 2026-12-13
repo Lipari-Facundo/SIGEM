@@ -229,7 +229,7 @@ export default function Guardias() {
         <section style={S.card}>
           <h2 style={S.sectionTitle}>Guardias recientes</h2>
           <div style={{ overflowX: 'auto' }}>
-            <table style={S.table}>
+            <table style={S.table} className="tabla-apilable">
               <thead>
                 <tr>
                   {['#','Destino de guardia','Móvil','Turno','Inicio','Fin programado','Fin','Estado','Acción'].map(h => (

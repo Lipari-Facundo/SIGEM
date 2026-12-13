@@ -11,6 +11,7 @@ import useMensajeTemporal from '../hooks/useMensajeTemporal';
 import { fechaServidor } from '../utils/fechas';
 import Modal from '../components/ui/Modal';
 import { reglas } from '../utils/validaciones';
+import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 
 const CATEGORIAS = [
   { key: 'MEDICACION', label: 'Medicación', icon: '💊' },
@@ -457,24 +458,15 @@ export default function InventarioMovil() {
     <div style={S.page}>
       <Sidebar />
       <main style={S.main}>
-        <header className="sigem-sticky-top inventario-encabezado" style={S.header}>
-          <div>
-            <p style={S.overline}>Operación del móvil</p>
-            <h1 style={S.h1}>Inventario móvil</h1>
-            <p style={S.sub}>Consultá y registrá el uso de los insumos de tu guardia.</p>
-          </div>
-          <div style={S.headerActions}>
-            {guardiaActiva && (
-              <>
-                <button style={{ ...S.btnHeader, ...(!puedeRealizarOperacion ? S.btnDisabled : {}) }}
-                  onClick={abrirModal} disabled={!puedeRealizarOperacion}>Registrar uso</button>
-                <button style={{ ...S.btnHeader, ...(!puedeRealizarOperacion ? S.btnDisabled : {}) }}
-                  onClick={abrirModalReposicion} disabled={!puedeRealizarOperacion}>Solicitar reposición</button>
-              </>
-            )}
-            <div className="inventario-encabezado__icono" style={S.headerIcon} aria-hidden="true">🎒</div>
-          </div>
-        </header>
+        <EncabezadoSeccion
+          antetitulo="Operación del móvil"
+          titulo="Inventario del móvil"
+          descripcion="Consultá y registrá el uso de los insumos de tu guardia."
+          acciones={guardiaActiva ? <>
+            <Button onClick={abrirModal} disabled={!puedeRealizarOperacion}>Registrar uso</Button>
+            <Button variant="secondary" onClick={abrirModalReposicion} disabled={!puedeRealizarOperacion}>Solicitar reposición</Button>
+          </> : null}
+        />
 
         {mensaje && <div role="status" style={S.success}>{mensaje}</div>}
         {error && !modalAbierto && <div role="alert" style={S.error}>{error}</div>}

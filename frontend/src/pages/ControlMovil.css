@@ -482,7 +482,7 @@
 
 @media (max-width: 860px) {
   :is(.controlPage, .controlPortal) .controlMain {
-    padding: 68px 12px 14px;
+    padding: 16px 12px 14px;
   }
 
   :is(.controlPage, .controlPortal) .controlWorkspace {
