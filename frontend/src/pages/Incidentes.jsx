@@ -80,7 +80,7 @@ const ESQUEMA_INCIDENTE = {
 export default function Incidentes() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { aceptarBloqueado } = useControlMovilEstado();
+  const { aceptarBloqueado, excepcionEnUso } = useControlMovilEstado();
   const [incidentes, setIncidentes]     = useState([]);
   const [guardias, setGuardias]         = useState([]);
   const [atencionesDia, setAtencionesDia] = useState([]);
@@ -483,11 +483,18 @@ export default function Incidentes() {
               {user?.rol === 'ENF' && aceptarBloqueado && (
                 <div className="aviso-control-incidente" role="status">
                   <strong>Para aceptar incidentes completá el control del móvil.</strong>
-                  <span>
-                    Si no llegás a hacerlo, registrá una excepción con el motivo en{' '}
-                    <Link to="/inventario">Inventario del móvil</Link>. Después de atender vas a tener que completar el{' '}
-                    <Link to="/control-movil">control del móvil</Link>.
-                  </span>
+                  {excepcionEnUso ? (
+                    <span>
+                      La excepción que registraste ya se usó para el incidente en curso. Para aceptar otro, completá el{' '}
+                      <Link to="/control-movil">control del móvil</Link>.
+                    </span>
+                  ) : (
+                    <span>
+                      Si no llegás a hacerlo, registrá una excepción con el motivo en{' '}
+                      <Link to="/inventario">Inventario del móvil</Link>. Vale para un solo incidente y, después de atenderlo,
+                      vas a tener que completar el <Link to="/control-movil">control del móvil</Link>.
+                    </span>
+                  )}
                 </div>
               )}
 

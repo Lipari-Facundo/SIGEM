@@ -69,6 +69,13 @@ public class Incidente {
     @Transient
     private String motivoUltimoRechazo;
 
+    /** Motivo de la excepción con la que se aceptó sin el control del móvil (auditoría). */
+    @Column(name = "motivo_excepcion_control", length = 500)
+    private String motivoExcepcionControl;
+
+    public String getMotivoExcepcionControl() { return motivoExcepcionControl; }
+    public void setMotivoExcepcionControl(String motivoExcepcionControl) { this.motivoExcepcionControl = motivoExcepcionControl; }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 

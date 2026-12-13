@@ -7,11 +7,15 @@ public class EstadoControlGuardiaDTO {
     /** Excepción guardada en la guardia: permite aceptar un incidente sin el control. */
     private boolean excepcionActiva;
     private String motivoExcepcion;
+    /** La excepción ya se usó para aceptar un incidente que sigue en curso: no habilita aceptar otro. */
+    private boolean excepcionEnUso;
 
     public boolean isExcepcionActiva() { return excepcionActiva; }
     public void setExcepcionActiva(boolean excepcionActiva) { this.excepcionActiva = excepcionActiva; }
     public String getMotivoExcepcion() { return motivoExcepcion; }
     public void setMotivoExcepcion(String motivoExcepcion) { this.motivoExcepcion = motivoExcepcion; }
+    public boolean isExcepcionEnUso() { return excepcionEnUso; }
+    public void setExcepcionEnUso(boolean excepcionEnUso) { this.excepcionEnUso = excepcionEnUso; }
 
     public boolean isGuardiaActiva() { return guardiaActiva; }
     public void setGuardiaActiva(boolean guardiaActiva) { this.guardiaActiva = guardiaActiva; }

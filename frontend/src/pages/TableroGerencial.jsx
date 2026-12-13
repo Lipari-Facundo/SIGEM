@@ -305,7 +305,7 @@ export default function TableroGerencial() {
     <div className="tablero-page">
       <Sidebar />
       <main className="tablero-main">
-        <header className="sigem-sticky-top tablero-header">
+        <div className="sigem-sticky-top tablero-header">
           <EncabezadoSeccion
             fijo={false}
             className="tablero-encabezado"
@@ -356,7 +356,7 @@ export default function TableroGerencial() {
           </div>
 
           <Tabs items={PESTANAS} value={pestana} onChange={setPestana} ariaLabel="Secciones del tablero" />
-        </header>
+        </div>
 
         <div className="tablero-contenido">
           {error && <div className="tablero-error" role="alert">{error}</div>}

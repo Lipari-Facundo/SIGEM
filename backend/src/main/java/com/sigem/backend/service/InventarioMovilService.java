@@ -1215,6 +1215,7 @@ public class InventarioMovilService {
                             && !guardia.getMotivoExcepcionControl().isBlank();
                     dto.setExcepcionActiva(excepcion && !dto.isControlCompletado());
                     dto.setMotivoExcepcion(dto.isExcepcionActiva() ? guardia.getMotivoExcepcionControl() : null);
+                    dto.setExcepcionEnUso(dto.isExcepcionActiva() && guardia.getIncidenteExcepcionId() != null);
                 });
         return dto;
     }

@@ -22,6 +22,8 @@ public interface GuardiaRepository extends JpaRepository<Guardia, Long> {
 
     Optional<Guardia> findByEnfermeroUsernameAndEstado(String username, GuardiaEstado estado);
 
+    Optional<Guardia> findByIncidenteExcepcionId(Long incidenteId);
+
         Optional<Guardia> findByEnfermeroUsernameAndEstadoAndTipoGuardia(
             String username, GuardiaEstado estado, TipoGuardia tipoGuardia);
 

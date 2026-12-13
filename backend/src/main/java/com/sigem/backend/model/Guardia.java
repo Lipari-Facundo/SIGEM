@@ -56,6 +56,10 @@ public class Guardia {
     @Column(name = "fecha_excepcion_control")
     private LocalDateTime fechaExcepcionControl;
 
+    /** Incidente que se aceptó usando la excepción: mientras tenga valor, la excepción ya está en uso. */
+    @Column(name = "incidente_excepcion_id")
+    private Long incidenteExcepcionId;
+
     public LocalDateTime getFechaFinProgramada() { return fechaFinProgramada; }
     public void setFechaFinProgramada(LocalDateTime fechaFinProgramada) { this.fechaFinProgramada = fechaFinProgramada; }
     public boolean isTurnoExcedido() { return turnoExcedido; }
@@ -66,6 +70,8 @@ public class Guardia {
     public void setMotivoExcepcionControl(String motivoExcepcionControl) { this.motivoExcepcionControl = motivoExcepcionControl; }
     public LocalDateTime getFechaExcepcionControl() { return fechaExcepcionControl; }
     public void setFechaExcepcionControl(LocalDateTime fechaExcepcionControl) { this.fechaExcepcionControl = fechaExcepcionControl; }
+    public Long getIncidenteExcepcionId() { return incidenteExcepcionId; }
+    public void setIncidenteExcepcionId(Long incidenteExcepcionId) { this.incidenteExcepcionId = incidenteExcepcionId; }
 
     public Long getId() {
         return id;

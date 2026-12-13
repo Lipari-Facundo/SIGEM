@@ -39,8 +39,6 @@ export default function ControlMovil() {
   const confirmar = useConfirm();
   const navigate = useNavigate();
   const location = useLocation();
-  // Aviso al llegar desde Incidentes después de finalizar una atención
-  const avisoControl = location.state?.avisoControl || '';
   const { user } = useAuth();
   const {
     estado: estadoControlGuardia,
@@ -48,6 +46,12 @@ export default function ControlMovil() {
     error: errorEstadoControl,
     refrescar: refrescarEstadoControl,
   } = useControlMovilEstado();
+  // Aviso al llegar desde Incidentes después de finalizar una atención: se muestra una vez
+  // (se borra del historial, así no vuelve al recargar) y desaparece cuando el control queda hecho
+  const [avisoControl] = useState(() => location.state?.avisoControl || '');
+  useEffect(() => {
+    if (location.state?.avisoControl) navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, location.state, navigate]);
   const [tab, setTab] = useState('nuevo');
   const [plantilla, setPlantilla] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -874,7 +878,7 @@ export default function ControlMovil() {
             </div>
         </EncabezadoSeccion>
 
-        {avisoControl && (
+        {avisoControl && !estadoControlGuardia?.controlCompletado && !resultado && (
           <div className="aviso-control-incidente" role="alert">
             <strong>Control del móvil obligatorio</strong>
             <span>{avisoControl}</span>

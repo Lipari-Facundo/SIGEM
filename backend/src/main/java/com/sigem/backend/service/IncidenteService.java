@@ -237,6 +237,7 @@ public class IncidenteService {
         incidente.setAsignadoA(nuevaGuardia.getEnfermero());
         incidente.setMovil(nuevaGuardia.getMovil());
         incidente.setEstado(EstadoIncidente.PENDIENTE);
+        liberarExcepcionDe(incidente);
         incidente.setFechaLlegadaLugar(null);
         incidente.setFechaAsignacion(LocalDateTime.now());
 
@@ -268,6 +269,7 @@ public class IncidenteService {
             guardarHistorial(incidente, enfermero, movil, TipoDesasignacion.CANCELACION, motivoLimpio);
         }
 
+        liberarExcepcionDe(incidente);
         incidente.setMotivoCancelacion(motivoLimpio);
         incidente.setEstado(EstadoIncidente.CANCELADO);
         incidente.setFechaCierre(LocalDateTime.now());
@@ -374,16 +376,14 @@ public class IncidenteService {
                 .filter(g -> g.getTipoGuardia() != TipoGuardia.CENTRAL)
                 .orElse(null);
         if (nuevoEstado == EstadoIncidente.EN_PROCESO) {
-            exigirControlOExcepcion(guardia, usuario);
+            exigirControlOExcepcion(guardia, usuario, incidente);
         }
 
         incidente.setEstado(nuevoEstado);
 
         // Terminada la atención, la excepción ya se usó: el control vuelve a ser obligatorio
-        if (nuevoEstado == EstadoIncidente.FINALIZADO && guardia != null && guardia.getMotivoExcepcionControl() != null) {
-            guardia.setMotivoExcepcionControl(null);
-            guardia.setFechaExcepcionControl(null);
-            guardiaRepository.save(guardia);
+        if (nuevoEstado == EstadoIncidente.FINALIZADO) {
+            liberarExcepcionDe(incidente);
         }
 
         if (nuevoEstado == EstadoIncidente.FINALIZADO
@@ -394,15 +394,36 @@ public class IncidenteService {
         return incidenteRepository.save(incidente);
     }
 
-    /** Para aceptar un incidente, el control del móvil de la guardia tiene que estar hecho o con una excepción guardada. */
-    private void exigirControlOExcepcion(Guardia guardia, Usuario enfermero) {
+    /**
+     * Para aceptar un incidente, el control del móvil de la guardia tiene que estar hecho o con una excepción guardada.
+     * La excepción vale para un solo incidente: al aceptarlo queda atada a él y se anota el motivo en el incidente.
+     */
+    private void exigirControlOExcepcion(Guardia guardia, Usuario enfermero, Incidente incidente) {
         if (guardia == null) return;
-        boolean controlHecho = controlMovilRepository.existsByGuardia_IdAndEnfermero_Id(guardia.getId(), enfermero.getId());
-        boolean excepcion = guardia.getMotivoExcepcionControl() != null && !guardia.getMotivoExcepcionControl().isBlank();
-        if (!controlHecho && !excepcion) {
+        if (controlMovilRepository.existsByGuardia_IdAndEnfermero_Id(guardia.getId(), enfermero.getId())) return;
+        String motivo = guardia.getMotivoExcepcionControl();
+        if (motivo == null || motivo.isBlank()) {
             throw new ResourceConflictException(
                     "Completá el control del móvil o registrá una excepción en Inventario del móvil antes de aceptar el incidente");
         }
+        if (guardia.getIncidenteExcepcionId() != null && !guardia.getIncidenteExcepcionId().equals(incidente.getId())) {
+            throw new ResourceConflictException(
+                    "La excepción ya se usó para otro incidente en curso. Completá el control del móvil antes de aceptar uno nuevo");
+        }
+        guardia.setIncidenteExcepcionId(incidente.getId());
+        guardiaRepository.save(guardia);
+        incidente.setMotivoExcepcionControl(motivo);
+    }
+
+    /** El incidente que usó la excepción dejó de estar en curso (finalizado, cancelado o reasignado): se da por usada. */
+    private void liberarExcepcionDe(Incidente incidente) {
+        if (incidente.getId() == null) return;
+        guardiaRepository.findByIncidenteExcepcionId(incidente.getId()).ifPresent(guardia -> {
+            guardia.setMotivoExcepcionControl(null);
+            guardia.setFechaExcepcionControl(null);
+            guardia.setIncidenteExcepcionId(null);
+            guardiaRepository.save(guardia);
+        });
     }
 
     /**

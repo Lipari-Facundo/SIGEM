@@ -76,7 +76,9 @@ export default function SolicitudesReposicion() {
 
   useEffect(() => {
     if (!solicitudId || loading) return;
-    const solicitud = solicitudes.find(item => String(item.id) === String(solicitudId));
+    // También las archivadas: "Ver detalle" desde el modal de archivados abre una que no está en el historial
+    const solicitud = solicitudes.find(item => String(item.id) === String(solicitudId))
+      || archivadas.find(item => String(item.id) === String(solicitudId));
     if (solicitud) {
       setSolicitudSeleccionada(solicitud);
       setError('');
@@ -88,7 +90,7 @@ export default function SolicitudesReposicion() {
       setError(`No se encontró la solicitud #${solicitudId} en el historial disponible.`);
       setSolicitudSeleccionada(null);
     }
-  }, [solicitudId, loading, solicitudes, solicitudSeleccionada?.id]);
+  }, [solicitudId, loading, solicitudes, archivadas, solicitudSeleccionada?.id]);
 
   const solicitudesFiltradas = useMemo(() => solicitudes.filter(solicitud => {
     const fechaCoincide = !filtroFecha || String(solicitud.fecha || '').slice(0, 10) === filtroFecha;
