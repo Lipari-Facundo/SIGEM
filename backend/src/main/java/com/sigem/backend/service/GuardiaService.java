@@ -16,7 +16,11 @@ import com.sigem.backend.model.TipoNotificacion;
 import com.sigem.backend.model.TurnoGuardia;
 import com.sigem.backend.model.Usuario;
 import com.sigem.backend.repository.GuardiaRepository;
+import com.sigem.backend.model.IncidenteHistorialAsignacion;
+import com.sigem.backend.model.TipoDesasignacion;
+import com.sigem.backend.repository.IncidenteHistorialAsignacionRepository;
 import com.sigem.backend.repository.IncidenteRepository;
+import com.sigem.backend.repository.UsuarioRepository;
 import com.sigem.backend.repository.MovilRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,15 +51,20 @@ public class GuardiaService {
     private final MovilRepository movilRepository;
     private final IncidenteRepository incidenteRepository;
     private final NotificacionService notificacionService;
+    private final IncidenteHistorialAsignacionRepository historialRepository;
+    private final UsuarioRepository usuarioRepository;
     private final Clock clock;
 
     public GuardiaService(GuardiaRepository guardiaRepository, MovilRepository movilRepository,
                           IncidenteRepository incidenteRepository, NotificacionService notificacionService,
+                          IncidenteHistorialAsignacionRepository historialRepository, UsuarioRepository usuarioRepository,
                           Clock clock) {
         this.guardiaRepository = guardiaRepository;
         this.movilRepository = movilRepository;
         this.incidenteRepository = incidenteRepository;
         this.notificacionService = notificacionService;
+        this.historialRepository = historialRepository;
+        this.usuarioRepository = usuarioRepository;
         this.clock = clock;
     }
 
@@ -171,8 +180,9 @@ public class GuardiaService {
     }
 
     /**
-     * Cierra las guardias cuyo turno terminó. Si el enfermero tiene incidentes activos, la guardia
-     * se extiende (turno excedido) y se cierra en una pasada posterior, cuando ya no los tenga.
+     * Cierra las guardias cuyo turno terminó. Solo un incidente ya aceptado (EN_PROCESO) extiende la guardia
+     * (turno excedido) hasta que se finalice. Los que siguen pendientes de aceptar vuelven al despachador
+     * para reasignarlos, con una notificación de que terminó el turno del enfermero.
      *
      * @return cantidad de guardias cerradas en esta pasada
      */
@@ -184,6 +194,10 @@ public class GuardiaService {
                 GuardiaEstado.ACTIVA, ahora)) {
             Usuario enfermero = guardia.getEnfermero();
             List<Incidente> activos = incidentesActivos(guardia);
+            activos.stream()
+                    .filter(i -> i.getEstado() == EstadoIncidente.PENDIENTE)
+                    .forEach(i -> devolverAlDespachador(i, guardia));
+            activos = activos.stream().filter(i -> i.getEstado() == EstadoIncidente.EN_PROCESO).toList();
             if (!activos.isEmpty()) {
                 if (!guardia.isTurnoExcedido()) {
                     guardia.setTurnoExcedido(true);
@@ -211,6 +225,37 @@ public class GuardiaService {
             log.info("Cierre automático de guardias: {} guardia(s) finalizada(s)", cerradas);
         }
         return cerradas;
+    }
+
+    /** El turno terminó sin que el enfermero aceptara el incidente: se desasigna y queda para reasignar. */
+    private void devolverAlDespachador(Incidente incidente, Guardia guardia) {
+        Usuario enfermero = incidente.getAsignadoA();
+        IncidenteHistorialAsignacion historial = new IncidenteHistorialAsignacion();
+        historial.setIncidente(incidente);
+        historial.setEnfermero(enfermero);
+        historial.setMovil(incidente.getMovil());
+        historial.setTipo(TipoDesasignacion.FIN_DE_TURNO);
+        historial.setMotivo("Terminó el turno " + guardia.getTurno() + " sin que se aceptara el incidente");
+        historialRepository.save(historial);
+
+        incidente.setAsignadoA(null);
+        incidente.setMovil(null);
+        incidente.setEstado(EstadoIncidente.PENDIENTE_REASIGNACION);
+        incidenteRepository.save(incidente);
+
+        String nombre = enfermero == null ? "el enfermero asignado"
+                : (enfermero.getNombre() + " " + enfermero.getApellido()).trim();
+        String mensaje = "Incidente #" + (incidente.getNumeroIncidente() != null ? incidente.getNumeroIncidente() : incidente.getId())
+                + ": terminó el turno de " + nombre + " sin que lo aceptara. Reasignalo a otra guardia.";
+        // Avisa a todos los despachadores activos (el que lo creó puede no estar de turno)
+        List<Usuario> despachadores = usuarioRepository.findByRolOrderByApellidoAscNombreAsc(Rol.DES).stream()
+                .filter(u -> u.isActivo())
+                .toList();
+        if (despachadores.isEmpty() && incidente.getCreadoPor() != null) {
+            despachadores = List.of(incidente.getCreadoPor());
+        }
+        despachadores.forEach(d -> notificacionService.crearNotificacion(
+                d, incidente, TipoNotificacion.INCIDENTE_DEVUELTO_FIN_TURNO, mensaje));
     }
 
     /**

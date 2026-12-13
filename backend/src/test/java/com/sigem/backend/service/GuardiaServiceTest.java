@@ -13,7 +13,11 @@ import com.sigem.backend.model.TipoGuardia;
 import com.sigem.backend.model.TipoNotificacion;
 import com.sigem.backend.model.Usuario;
 import com.sigem.backend.repository.GuardiaRepository;
+import com.sigem.backend.repository.IncidenteHistorialAsignacionRepository;
 import com.sigem.backend.repository.IncidenteRepository;
+import com.sigem.backend.repository.UsuarioRepository;
+import com.sigem.backend.model.IncidenteHistorialAsignacion;
+import com.sigem.backend.model.TipoDesasignacion;
 import com.sigem.backend.repository.MovilRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,6 +58,8 @@ class GuardiaServiceTest {
     @Mock private MovilRepository movilRepository;
     @Mock private IncidenteRepository incidenteRepository;
     @Mock private NotificacionService notificacionService;
+    @Mock private IncidenteHistorialAsignacionRepository historialRepository;
+    @Mock private UsuarioRepository usuarioRepository;
 
     private GuardiaService service;
     private Usuario enfermero;
@@ -75,7 +81,7 @@ class GuardiaServiceTest {
 
     private GuardiaService crearServicio(Instant ahora) {
         return new GuardiaService(guardiaRepository, movilRepository, incidenteRepository,
-                notificacionService, Clock.fixed(ahora, ZoneOffset.UTC));
+                notificacionService, historialRepository, usuarioRepository, Clock.fixed(ahora, ZoneOffset.UTC));
     }
 
     private GuardiaDTO pedido(String turno) {
@@ -220,6 +226,52 @@ class GuardiaServiceTest {
         assertTrue(vencida.isTurnoExcedido());
         verify(notificacionService, org.mockito.Mockito.times(1)).crearNotificacion(eq(enfermero), isNull(),
                 eq(TipoNotificacion.GUARDIA_TURNO_EXCEDIDO), any());
+    }
+
+    @Test
+    void alTerminarElTurnoConUnIncidenteSinAceptarLaGuardiaSeCierraYElIncidenteVuelveAlDespachador() {
+        Guardia vencida = guardiaActiva(AHORA_UTC.minusMinutes(1));
+        Usuario despachador = new Usuario();
+        despachador.setId(3L);
+        despachador.setRol(Rol.DES);
+        Incidente pendiente = incidenteActivo(21);
+        pendiente.setEstado(EstadoIncidente.PENDIENTE);
+        pendiente.setAsignadoA(enfermero);
+        pendiente.setMovil(movil);
+        pendiente.setCreadoPor(despachador);
+        when(guardiaRepository.findByEstadoAndFechaFinProgramadaLessThanEqual(GuardiaEstado.ACTIVA, AHORA_UTC))
+                .thenReturn(List.of(vencida));
+        when(incidenteRepository.findByAsignadoAIdAndEstadoIn(eq(9L), anyList())).thenReturn(List.of(pendiente));
+        when(usuarioRepository.findByRolOrderByApellidoAscNombreAsc(Rol.DES)).thenReturn(List.of(despachador));
+
+        assertEquals(1, service.cerrarGuardiasVencidas());
+
+        assertEquals(GuardiaEstado.FINALIZADA, vencida.getEstado());
+        assertEquals(EstadoIncidente.PENDIENTE_REASIGNACION, pendiente.getEstado());
+        assertEquals(null, pendiente.getAsignadoA());
+        verify(historialRepository).save(org.mockito.ArgumentMatchers.argThat(
+                (IncidenteHistorialAsignacion h) -> h.getTipo() == TipoDesasignacion.FIN_DE_TURNO));
+        verify(notificacionService).crearNotificacion(eq(despachador), eq(pendiente),
+                eq(TipoNotificacion.INCIDENTE_DEVUELTO_FIN_TURNO), contains("terminó el turno"));
+    }
+
+    @Test
+    void conUnIncidenteAceptadoLaGuardiaSeExtiendeYLosPendientesVuelvenAlDespachador() {
+        Guardia vencida = guardiaActiva(AHORA_UTC.minusMinutes(1));
+        Incidente aceptado = incidenteActivo(30);
+        Incidente pendiente = incidenteActivo(31);
+        pendiente.setEstado(EstadoIncidente.PENDIENTE);
+        pendiente.setAsignadoA(enfermero);
+        when(guardiaRepository.findByEstadoAndFechaFinProgramadaLessThanEqual(GuardiaEstado.ACTIVA, AHORA_UTC))
+                .thenReturn(List.of(vencida));
+        when(incidenteRepository.findByAsignadoAIdAndEstadoIn(eq(9L), anyList())).thenReturn(List.of(aceptado, pendiente));
+
+        assertEquals(0, service.cerrarGuardiasVencidas());
+
+        assertEquals(GuardiaEstado.ACTIVA, vencida.getEstado());
+        assertTrue(vencida.isTurnoExcedido());
+        assertEquals(EstadoIncidente.EN_PROCESO, aceptado.getEstado());
+        assertEquals(EstadoIncidente.PENDIENTE_REASIGNACION, pendiente.getEstado());
     }
 
     @Test
