@@ -14,8 +14,9 @@ export const CHART = {
   cursor: '#eef6f6',
 };
 
-/** Series categóricas sin significado propio, en orden. */
-export const SERIES = ['#1b6b6b', '#3a9c8f', '#166aab', '#965a00', '#7a5ea8', '#b91f1f'];
+/** Series categóricas sin significado propio, en orden: tonos bien distintos entre sí
+ *  (todos con contraste ≥ 3:1 sobre el fondo de la tarjeta). El rojo queda reservado a "alta / fuera de servicio". */
+export const SERIES = ['#1b6b6b', '#166aab', '#a96a00', '#7a5ea8', '#b8487a', '#4f7d1f', '#2f8f84', '#5b6b7a'];
 
 /** Colores con significado (estado de móvil, prioridad de incidente). */
 export const COLOR_ESTADO = {
@@ -42,7 +43,7 @@ const CHART_OSCURO = {
   grilla: '#27444a',
   cursor: '#1d3539',
 };
-const SERIES_OSCURO = ['#4cb8ac', '#7fd1c4', '#5aa9e6', '#e0a23c', '#b494e0', '#f0736b'];
+const SERIES_OSCURO = ['#4cb8ac', '#5aa9e6', '#e0a23c', '#b494e0', '#e57fae', '#93c45a', '#7fd1c4', '#9fb0bf'];
 const COLOR_ESTADO_OSCURO = {
   OPERATIVO: '#4cbb78',
   EN_SERVICIO: '#5aa9e6',
@@ -58,6 +59,7 @@ const crearPaleta = (chart, series, estado) => ({
   ...chart,
   estado,
   colorDe: (clave, indice = 0) => estado[clave] || series[indice % series.length],
+  serie: (indice) => series[indice % series.length],
 });
 const PALETA_CLARA = crearPaleta(CHART, SERIES, COLOR_ESTADO);
 const PALETA_OSCURA = crearPaleta(CHART_OSCURO, SERIES_OSCURO, COLOR_ESTADO_OSCURO);

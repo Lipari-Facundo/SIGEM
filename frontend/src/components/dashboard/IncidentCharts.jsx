@@ -15,7 +15,6 @@ import {
 import './IncidentCharts.css';
 import ChartCard from './ChartCard';
 import KpiSummary from './KpiSummary';
-import BarChart from './BarChart';
 import { incidenteService, movilService } from '../../services/api';
 import { filtrarIncidentes, hayFiltrosActivos, serieDesdeIncidentes } from '../../utils/tableroFiltros';
 import { diaLocalServidor, enRangoDias } from '../../utils/fechas';
@@ -23,6 +22,12 @@ import { paletaGrafico } from '../../utils/chartColors';
 import { useTema } from '../../context/TemaContext';
 import { etiquetaEstado } from '../../utils/estados';
 
+
+// "2026-10-22" → "22/10/2026" (el resto de los textos se muestran tal cual)
+const diaLegible = (dia) => {
+  const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dia || '');
+  return partes ? `${partes[3]}/${partes[2]}/${partes[1]}` : (dia ?? '-');
+};
 
 function CustomTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
@@ -34,6 +39,31 @@ function CustomTooltip({ active, payload }) {
     <div style={S.tooltip}>
       <strong>{label}</strong>
       <span>{value}</span>
+    </div>
+  );
+}
+
+/** Incidentes por día: se adapta al ancho y saltea etiquetas del eje cuando hay muchos días. */
+function SerieTemporal({ data }) {
+  const C = paletaGrafico(useTema().tema);
+  const muchos = data.length > 20;
+  return (
+    <div style={S.responsiveChart} role="img" aria-label="Incidentes por día en el rango seleccionado">
+      <ResponsiveContainer width="100%" height={240}>
+        <RechartsBarChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 4 }}>
+          <CartesianGrid vertical={false} stroke={C.grilla} />
+          <XAxis
+            dataKey="label"
+            interval="preserveStartEnd"
+            minTickGap={14}
+            tickLine={false}
+            tick={{ fill: C.eje, fontSize: 11 }}
+          />
+          <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: C.eje, fontSize: 11 }} />
+          <Tooltip content={<CustomTooltip />} cursor={{ fill: C.cursor }} />
+          <Bar dataKey="value" name="Incidentes" fill={C.primario} radius={[4, 4, 0, 0]} maxBarSize={muchos ? 14 : 36} />
+        </RechartsBarChart>
+      </ResponsiveContainer>
     </div>
   );
 }
@@ -62,8 +92,9 @@ function HorizontalBarChart({ data, ariaLabel }) {
           />
           <Tooltip content={<CustomTooltip />} cursor={{ fill: C.cursor }} />
           <Bar dataKey="value" radius={[0, 5, 5, 0]} barSize={18}>
-            {data.map((entry) => (
-              <Cell key={entry.label} fill={C.primario} />
+            {/* Un color por categoría, para distinguir cada barra de un vistazo */}
+            {data.map((entry, indice) => (
+              <Cell key={entry.label} fill={C.serie(indice)} />
             ))}
           </Bar>
         </RechartsBarChart>
@@ -249,7 +280,7 @@ export default function IncidentCharts({ startDate = '', endDate = '', filtros =
         <div className="dashboard-col dashboard-col-8">
           <ChartCard title="Incidentes a lo largo del tiempo" description="Tendencia de incidentes por día en el rango seleccionado." loading={loading}>
             {loading ? <SkeletonCard /> : lineData.length ? (
-              <BarChart data={lineData} vertical={true} height={120} xAxisTitle="Fecha" yAxisTitle="Incidentes" />
+              <SerieTemporal data={lineData} />
             ) : <div style={S.empty}>No hay datos para este rango.</div>}
           </ChartCard>
         </div>
@@ -267,7 +298,7 @@ export default function IncidentCharts({ startDate = '', endDate = '', filtros =
               </div>
               <div style={S.insightItem}>
                 <span style={S.insightLabel}>Día de mayor presión</span>
-                <strong style={S.insightValue}>{seriesVista?.peakIncidentDay ?? '-'}</strong>
+                <strong style={S.insightValue}>{diaLegible(seriesVista?.peakIncidentDay)}</strong>
               </div>
             </div>
           </ChartCard>
@@ -341,9 +372,9 @@ const S = {
   legendDot: { width: '0.5rem', height: '0.5rem', borderRadius: '50%', flex: '0 0 auto' },
   tooltip: { display: 'grid', gap: '0.25rem', padding: '0.65rem 0.8rem', borderRadius: '0.6rem', background: 'var(--color-surface)', color: 'var(--color-text-primary)', boxShadow: '0 8px 20px rgba(15, 42, 42, 0.18)', fontSize: '0.75rem', border: '1px solid var(--color-border)' },
   insightList: { display: 'grid', gap: 'var(--spacing-3)' },
-  insightItem: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--spacing-3)', background: 'var(--color-surface-alt)', borderRadius: 'var(--radius-md)', padding: '0.8rem 0.9rem', border: '1px solid var(--color-border)' },
+  insightItem: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--spacing-1) var(--spacing-3)', minWidth: 0, background: 'var(--color-surface-alt)', borderRadius: 'var(--radius-md)', padding: '0.8rem 0.9rem', border: '1px solid var(--color-border)' },
   insightLabel: { color: 'var(--color-text-secondary)', fontSize: 'var(--font-size-sm)', fontWeight: 600 },
-  insightValue: { color: 'var(--color-text-primary)', fontSize: 'var(--font-size-md)', fontWeight: 700 },
+  insightValue: { color: 'var(--color-text-primary)', fontSize: 'var(--font-size-md)', fontWeight: 700, minWidth: 0, maxWidth: '100%', textAlign: 'right', overflowWrap: 'anywhere', marginLeft: 'auto' },
   mobileTopRow: { display: 'grid', gap: 'var(--spacing-4)' },
   mobileGrid: { gridTemplateColumns: '1fr', gridTemplateRows: 'auto', gap: 'var(--spacing-3)' },
 };
