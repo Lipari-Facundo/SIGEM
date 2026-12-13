@@ -1,6 +1,12 @@
 package com.sigem.backend.service;
 
+import com.sigem.backend.repository.ControlMovilRepository;
+
+import com.sigem.backend.exception.ResourceConflictException;
 import com.sigem.backend.model.EstadoIncidente;
+import com.sigem.backend.model.Guardia;
+import com.sigem.backend.model.GuardiaEstado;
+import com.sigem.backend.model.TipoGuardia;
 import com.sigem.backend.model.Incidente;
 import com.sigem.backend.model.Usuario;
 import com.sigem.backend.repository.GuardiaRepository;
@@ -11,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.mock;
@@ -21,14 +28,15 @@ import static org.mockito.Mockito.when;
 class IncidenteServiceTest {
 
     @Test
-    void aceptarIncidenteAsignadoNoRequiereControlDeMovil() {
+    void sinGuardiaActivaEnUnMovilAceptarNoExigeControl() {
         IncidenteRepository incidenteRepository = mock(IncidenteRepository.class);
         GuardiaRepository guardiaRepository = mock(GuardiaRepository.class);
         NotificacionService notificacionService = mock(NotificacionService.class);
         IncidenteHistorialAsignacionRepository historialRepository =
                 mock(IncidenteHistorialAsignacionRepository.class);
         IncidenteService service = new IncidenteService(
-                incidenteRepository, guardiaRepository, notificacionService, historialRepository);
+                incidenteRepository, guardiaRepository, notificacionService, historialRepository,
+                mock(ControlMovilRepository.class));
         Usuario enfermero = new Usuario();
         enfermero.setUsername("enfermero-1");
         Incidente incidente = new Incidente();
@@ -44,7 +52,66 @@ class IncidenteServiceTest {
         assertEquals(EstadoIncidente.EN_PROCESO, actualizado.getEstado());
         verify(incidenteRepository).findByIdAndAsignadoAUsername(31L, "enfermero-1");
         verify(incidenteRepository).save(incidente);
-        verifyNoInteractions(guardiaRepository, notificacionService, historialRepository);
+        verifyNoInteractions(notificacionService, historialRepository);
+    }
+
+    private Guardia guardiaDeMovil(GuardiaRepository guardias, String motivoExcepcion) {
+        Guardia guardia = new Guardia();
+        guardia.setId(9L);
+        guardia.setTipoGuardia(TipoGuardia.MOVIL);
+        guardia.setMotivoExcepcionControl(motivoExcepcion);
+        when(guardias.findByEnfermeroUsernameAndEstado("enfermero-1", GuardiaEstado.ACTIVA)).thenReturn(Optional.of(guardia));
+        return guardia;
+    }
+
+    @Test
+    void conGuardiaEnMovilNoSePuedeAceptarSinControlNiExcepcion() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        GuardiaRepository guardias = mock(GuardiaRepository.class);
+        ControlMovilRepository controles = mock(ControlMovilRepository.class);
+        IncidenteService service = new IncidenteService(repo, guardias, mock(NotificacionService.class),
+                mock(IncidenteHistorialAsignacionRepository.class), controles);
+        Incidente incidente = incidenteEn(EstadoIncidente.PENDIENTE, repo);
+        guardiaDeMovil(guardias, null);
+
+        assertThrows(ResourceConflictException.class, () -> service.actualizarEstado(40L, enfermero(), "EN_PROCESO"));
+        assertEquals(EstadoIncidente.PENDIENTE, incidente.getEstado());
+    }
+
+    @Test
+    void conExcepcionGuardadaSePuedeAceptarYAlFinalizarLaExcepcionSeConsume() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        GuardiaRepository guardias = mock(GuardiaRepository.class);
+        IncidenteService service = new IncidenteService(repo, guardias, mock(NotificacionService.class),
+                mock(IncidenteHistorialAsignacionRepository.class), mock(ControlMovilRepository.class));
+        Incidente incidente = incidenteEn(EstadoIncidente.PENDIENTE, repo);
+        Guardia guardia = guardiaDeMovil(guardias, "Salida urgente sin tiempo para el control");
+        when(repo.save(incidente)).thenReturn(incidente);
+
+        service.actualizarEstado(40L, enfermero(), "EN_PROCESO");
+        assertEquals(EstadoIncidente.EN_PROCESO, incidente.getEstado());
+
+        service.actualizarEstado(40L, enfermero(), "FINALIZADO");
+        assertEquals(EstadoIncidente.FINALIZADO, incidente.getEstado());
+        assertNull(guardia.getMotivoExcepcionControl());
+        verify(guardias).save(guardia);
+    }
+
+    @Test
+    void conElControlHechoSePuedeAceptarSinExcepcion() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        GuardiaRepository guardias = mock(GuardiaRepository.class);
+        ControlMovilRepository controles = mock(ControlMovilRepository.class);
+        IncidenteService service = new IncidenteService(repo, guardias, mock(NotificacionService.class),
+                mock(IncidenteHistorialAsignacionRepository.class), controles);
+        Incidente incidente = incidenteEn(EstadoIncidente.PENDIENTE, repo);
+        guardiaDeMovil(guardias, null);
+        when(controles.existsByGuardia_IdAndEnfermero_Id(9L, null)).thenReturn(true);
+        when(repo.save(incidente)).thenReturn(incidente);
+
+        service.actualizarEstado(40L, enfermero(), "EN_PROCESO");
+
+        assertEquals(EstadoIncidente.EN_PROCESO, incidente.getEstado());
     }
 
     private Incidente incidenteEn(EstadoIncidente estado, IncidenteRepository repo) {
@@ -56,7 +123,7 @@ class IncidenteServiceTest {
 
     private IncidenteService serviceCon(IncidenteRepository repo) {
         return new IncidenteService(repo, mock(GuardiaRepository.class), mock(NotificacionService.class),
-                mock(IncidenteHistorialAsignacionRepository.class));
+                mock(IncidenteHistorialAsignacionRepository.class), mock(ControlMovilRepository.class));
     }
 
     private Usuario enfermero() {
@@ -110,7 +177,7 @@ class IncidenteServiceTest {
         IncidenteRepository repo = mock(IncidenteRepository.class);
         GuardiaRepository guardias = mock(GuardiaRepository.class);
         IncidenteService service = new IncidenteService(repo, guardias, mock(NotificacionService.class),
-                mock(IncidenteHistorialAsignacionRepository.class));
+                mock(IncidenteHistorialAsignacionRepository.class), mock(ControlMovilRepository.class));
         java.time.LocalDateTime inicio = java.time.LocalDateTime.of(2026, 12, 7, 10, 0);
         com.sigem.backend.model.Guardia guardia = new com.sigem.backend.model.Guardia();
         guardia.setFechaInicio(inicio);

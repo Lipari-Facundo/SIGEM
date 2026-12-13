@@ -3,6 +3,7 @@ package com.sigem.backend.controller;
 import com.sigem.backend.dto.ConsumoBatchDTO;
 import com.sigem.backend.dto.ConsumoInsumoDTO;
 import com.sigem.backend.dto.EstadoControlGuardiaDTO;
+import com.sigem.backend.dto.ExcepcionControlDTO;
 import com.sigem.backend.dto.EquipoOperativoMovilDTO;
 import com.sigem.backend.dto.InsumoStockDTO;
 import com.sigem.backend.dto.StockDepositoDTO;
@@ -51,6 +52,15 @@ public class InventarioMovilController {
     public ResponseEntity<EstadoControlGuardiaDTO> estadoControlGuardia(
             @AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.ok(inventarioMovilService.obtenerEstadoControlGuardia(usuario));
+    }
+
+    // Excepción al control del móvil: habilita aceptar el incidente en curso sin el control
+    @PostMapping("/mi-movil/excepcion-control")
+    @PreAuthorize("hasRole('ENF')")
+    public ResponseEntity<EstadoControlGuardiaDTO> registrarExcepcionControl(
+            @AuthenticationPrincipal Usuario usuario,
+            @Valid @RequestBody ExcepcionControlDTO dto) {
+        return ResponseEntity.ok(inventarioMovilService.registrarExcepcionControl(usuario, dto.getMotivo()));
     }
 
     @GetMapping("/mi-movil/equipos-medicos")

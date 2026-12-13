@@ -49,12 +49,23 @@ public class Guardia {
     @Column(name = "cierre_automatico", nullable = false)
     private boolean cierreAutomatico = false;
 
+    /** Excepción al control del móvil: permite aceptar un incidente sin el control. Se limpia al finalizar la atención. */
+    @Column(name = "motivo_excepcion_control", length = 500)
+    private String motivoExcepcionControl;
+
+    @Column(name = "fecha_excepcion_control")
+    private LocalDateTime fechaExcepcionControl;
+
     public LocalDateTime getFechaFinProgramada() { return fechaFinProgramada; }
     public void setFechaFinProgramada(LocalDateTime fechaFinProgramada) { this.fechaFinProgramada = fechaFinProgramada; }
     public boolean isTurnoExcedido() { return turnoExcedido; }
     public void setTurnoExcedido(boolean turnoExcedido) { this.turnoExcedido = turnoExcedido; }
     public boolean isCierreAutomatico() { return cierreAutomatico; }
     public void setCierreAutomatico(boolean cierreAutomatico) { this.cierreAutomatico = cierreAutomatico; }
+    public String getMotivoExcepcionControl() { return motivoExcepcionControl; }
+    public void setMotivoExcepcionControl(String motivoExcepcionControl) { this.motivoExcepcionControl = motivoExcepcionControl; }
+    public LocalDateTime getFechaExcepcionControl() { return fechaExcepcionControl; }
+    public void setFechaExcepcionControl(LocalDateTime fechaExcepcionControl) { this.fechaExcepcionControl = fechaExcepcionControl; }
 
     public Long getId() {
         return id;

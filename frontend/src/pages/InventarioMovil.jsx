@@ -10,6 +10,7 @@ import './InventarioMovil.css';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
 import { fechaServidor } from '../utils/fechas';
 import Modal from '../components/ui/Modal';
+import { reglas } from '../utils/validaciones';
 
 const CATEGORIAS = [
   { key: 'MEDICACION', label: 'Medicación', icon: '💊' },
@@ -77,7 +78,27 @@ export default function InventarioMovil() {
   const [usoDetalle, setUsoDetalle] = useState(null);
   const [solicitudDetalle, setSolicitudDetalle] = useState(null);
   const controlPendiente = Boolean(estadoControl?.guardiaActiva && !estadoControl?.controlCompletado);
-  const excepcionCompleta = usarExcepcionControl && motivoExcepcionControl.trim().length > 0;
+  // La excepción vale una vez guardada en la guardia: habilita el uso, la reposición y aceptar el incidente en curso
+  const excepcionCompleta = Boolean(estadoControl?.excepcionActiva);
+  const [guardandoExcepcion, setGuardandoExcepcion] = useState(false);
+  const [errorExcepcion, setErrorExcepcion] = useState('');
+
+  const guardarExcepcion = async () => {
+    const motivo = motivoExcepcionControl.trim();
+    const problema = !motivo ? 'Indicá el motivo de la excepción.' : reglas.conLetras(motivo);
+    if (problema) { setErrorExcepcion(problema); return; }
+    setGuardandoExcepcion(true);
+    setErrorExcepcion('');
+    try {
+      await inventarioService.registrarExcepcionControl(motivo);
+      window.dispatchEvent(new Event('sigem:control-movil-actualizado'));
+      setMensaje('Excepción registrada. Ya podés aceptar el incidente en curso; al terminar la atención vas a tener que completar el control del móvil.');
+    } catch (e) {
+      setErrorExcepcion(e.response?.data?.message || 'No se pudo registrar la excepción.');
+    } finally {
+      setGuardandoExcepcion(false);
+    }
+  };
   const puedeRealizarOperacion = Boolean(
     !cargandoControl
       && !errorControl
@@ -474,24 +495,43 @@ export default function InventarioMovil() {
                     podés informar una excepción justificada.
                   </p>
                 </div>
-                <label style={S.exceptionToggle}>
-                  <input
-                    type="checkbox"
-                    checked={usarExcepcionControl}
-                    onChange={event => setUsarExcepcionControl(event.target.checked)}
-                  />
-                  Registrar una excepción
-                </label>
-                {usarExcepcionControl && (
-                  <textarea
-                    style={S.exceptionInput}
-                    maxLength={500}
-                    rows={2}
-                    value={motivoExcepcionControl}
-                    onChange={event => setMotivoExcepcionControl(event.target.value)}
-                    placeholder="Motivo obligatorio (máximo 500 caracteres)"
-                    aria-label="Motivo obligatorio de excepción por control incompleto"
-                  />
+                {estadoControl?.excepcionActiva ? (
+                  <p style={S.controlNoticeText}>
+                    <strong>Excepción registrada:</strong> {estadoControl.motivoExcepcion}. Podés aceptar el incidente en curso;
+                    al terminar la atención vas a tener que completar el control del móvil.
+                  </p>
+                ) : (
+                  <>
+                    <label style={S.exceptionToggle}>
+                      <input
+                        type="checkbox"
+                        checked={usarExcepcionControl}
+                        onChange={event => setUsarExcepcionControl(event.target.checked)}
+                      />
+                      Registrar una excepción
+                    </label>
+                    {usarExcepcionControl && (
+                      <div style={S.exceptionForm}>
+                        <textarea
+                          style={S.exceptionInput}
+                          maxLength={500}
+                          rows={2}
+                          value={motivoExcepcionControl}
+                          onChange={event => { setMotivoExcepcionControl(event.target.value); setErrorExcepcion(''); }}
+                          placeholder="Motivo obligatorio (máximo 500 caracteres)"
+                          aria-label="Motivo obligatorio de excepción por control incompleto"
+                          aria-invalid={Boolean(errorExcepcion)}
+                          className={errorExcepcion ? 'campo-invalido' : undefined}
+                        />
+                        {errorExcepcion && <small className="campo-error" role="alert">{errorExcepcion}</small>}
+                        <div>
+                          <Button size="sm" onClick={guardarExcepcion} disabled={guardandoExcepcion}>
+                            {guardandoExcepcion ? 'Guardando…' : 'Guardar excepción'}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
               </>
             )}
@@ -1180,6 +1220,7 @@ const S = {
   status: { padding: 'var(--spacing-7)', textAlign: 'center', color: 'var(--color-text-secondary)' },
   controlNotice: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(13rem, 0.42fr)', gap: 'var(--spacing-3)', alignItems: 'center', marginBottom: 'var(--spacing-4)', padding: 'var(--spacing-3) var(--spacing-4)', background: 'var(--color-warning-soft)', border: '1px solid var(--color-warning)', borderRadius: 'var(--radius-md)', color: 'var(--color-text-primary)' },
   controlNoticeText: { margin: '0.2rem 0 0', color: 'var(--color-text-secondary)', fontSize: 'var(--font-size-sm)' },
+  exceptionForm: { gridColumn: '1 / -1', display: 'grid', gap: 'var(--spacing-2)' },
   exceptionToggle: { display: 'flex', alignItems: 'center', gap: 'var(--spacing-2)', fontSize: 'var(--font-size-sm)', fontWeight: 700 },
   exceptionInput: { gridColumn: '1 / -1', width: '100%', boxSizing: 'border-box', resize: 'vertical', padding: '0.55rem 0.7rem', border: '1px solid var(--color-border-strong)', borderRadius: 'var(--radius-sm)', font: 'inherit' },
   categoryGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(19rem, 1fr))', gap: 'var(--spacing-5)' },

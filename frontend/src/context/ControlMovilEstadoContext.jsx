@@ -54,6 +54,8 @@ export function ControlMovilEstadoProvider({ children }) {
     error,
     refrescar,
     controlPendiente: Boolean(estado?.guardiaActiva && !estado?.controlCompletado),
+    // Aceptar incidentes exige el control hecho o una excepción guardada en la guardia
+    aceptarBloqueado: Boolean(estado?.guardiaActiva && !estado?.controlCompletado && !estado?.excepcionActiva),
   }), [estado, cargando, error, refrescar]);
 
   return (

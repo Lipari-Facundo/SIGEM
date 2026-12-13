@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
@@ -37,6 +37,9 @@ const COLLATOR_NATURAL = new Intl.Collator('es', { numeric: true, sensitivity: '
 export default function ControlMovil() {
   const confirmar = useConfirm();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Aviso al llegar desde Incidentes después de finalizar una atención
+  const avisoControl = location.state?.avisoControl || '';
   const { user } = useAuth();
   const {
     estado: estadoControlGuardia,
@@ -869,6 +872,12 @@ export default function ControlMovil() {
           </div>
         </header>
 
+        {avisoControl && (
+          <div className="aviso-control-incidente" role="alert">
+            <strong>Control del móvil obligatorio</strong>
+            <span>{avisoControl}</span>
+          </div>
+        )}
         {mensaje && <div role="status" style={S.success}>{mensaje}</div>}
         {error && <div role="alert" style={S.error}>{error}</div>}
         {errorEstadoControl && (

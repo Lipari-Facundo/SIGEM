@@ -1,5 +1,7 @@
 package com.sigem.backend.service;
 
+import com.sigem.backend.repository.ControlMovilRepository;
+
 import com.sigem.backend.dto.IncidenteEdicionDTO;
 import com.sigem.backend.exception.ResourceConflictException;
 import com.sigem.backend.exception.ResourceNotFoundException;
@@ -32,15 +34,18 @@ public class IncidenteService {
     private final GuardiaRepository guardiaRepository;
     private final NotificacionService notificacionService;
     private final IncidenteHistorialAsignacionRepository historialRepository;
+    private final ControlMovilRepository controlMovilRepository;
 
     public IncidenteService(IncidenteRepository incidenteRepository,
                             GuardiaRepository guardiaRepository,
                             NotificacionService notificacionService,
-                            IncidenteHistorialAsignacionRepository historialRepository) {
+                            IncidenteHistorialAsignacionRepository historialRepository,
+                            ControlMovilRepository controlMovilRepository) {
         this.incidenteRepository = incidenteRepository;
         this.guardiaRepository = guardiaRepository;
         this.notificacionService = notificacionService;
         this.historialRepository = historialRepository;
+        this.controlMovilRepository = controlMovilRepository;
     }
 
     /**
@@ -365,7 +370,21 @@ public class IncidenteService {
         }
         validarTransicion(incidente.getEstado(), nuevoEstado);
 
+        Guardia guardia = guardiaRepository.findByEnfermeroUsernameAndEstado(usuario.getUsername(), GuardiaEstado.ACTIVA)
+                .filter(g -> g.getTipoGuardia() != TipoGuardia.CENTRAL)
+                .orElse(null);
+        if (nuevoEstado == EstadoIncidente.EN_PROCESO) {
+            exigirControlOExcepcion(guardia, usuario);
+        }
+
         incidente.setEstado(nuevoEstado);
+
+        // Terminada la atención, la excepción ya se usó: el control vuelve a ser obligatorio
+        if (nuevoEstado == EstadoIncidente.FINALIZADO && guardia != null && guardia.getMotivoExcepcionControl() != null) {
+            guardia.setMotivoExcepcionControl(null);
+            guardia.setFechaExcepcionControl(null);
+            guardiaRepository.save(guardia);
+        }
 
         if (nuevoEstado == EstadoIncidente.FINALIZADO
                 || nuevoEstado == EstadoIncidente.RECHAZADO) {
@@ -373,6 +392,17 @@ public class IncidenteService {
         }
 
         return incidenteRepository.save(incidente);
+    }
+
+    /** Para aceptar un incidente, el control del móvil de la guardia tiene que estar hecho o con una excepción guardada. */
+    private void exigirControlOExcepcion(Guardia guardia, Usuario enfermero) {
+        if (guardia == null) return;
+        boolean controlHecho = controlMovilRepository.existsByGuardia_IdAndEnfermero_Id(guardia.getId(), enfermero.getId());
+        boolean excepcion = guardia.getMotivoExcepcionControl() != null && !guardia.getMotivoExcepcionControl().isBlank();
+        if (!controlHecho && !excepcion) {
+            throw new ResourceConflictException(
+                    "Completá el control del móvil o registrá una excepción en Inventario del móvil antes de aceptar el incidente");
+        }
     }
 
     /**

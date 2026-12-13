@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useControlMovilEstado } from '../context/ControlMovilEstadoContext';
 import Sidebar from '../components/Sidebar';
-import { incidenteService } from '../services/api';
+import { incidenteService, inventarioService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { fechaServidor } from '../utils/fechas';
 import { reglas, validar, hayErrores, MENSAJE_REVISAR } from '../utils/validaciones';
@@ -76,6 +78,8 @@ const ESQUEMA_INCIDENTE = {
 
 export default function Incidentes() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const { aceptarBloqueado } = useControlMovilEstado();
   const [incidentes, setIncidentes]     = useState([]);
   const [guardias, setGuardias]         = useState([]);
   const [atencionesDia, setAtencionesDia] = useState([]);
@@ -166,6 +170,15 @@ export default function Incidentes() {
     setLoading(true);
     try {
       await incidenteService.cambiarEstado(id, estado);
+      if (estado === 'FINALIZADO' && user?.rol === 'ENF') {
+        // Terminada la atención, el control del móvil es obligatorio antes de aceptar otro incidente
+        const { data } = await inventarioService.estadoControlGuardia().catch(() => ({ data: null }));
+        window.dispatchEvent(new Event('sigem:control-movil-actualizado'));
+        if (data?.guardiaActiva && !data?.controlCompletado) {
+          navigate('/control-movil', { state: { avisoControl: 'Terminaste la atención. Completá el control del móvil antes de aceptar otro incidente.' } });
+          return;
+        }
+      }
       mostrarMsg(`Incidente ${ESTADO_LABELS[estado].toLowerCase()}`);
       await cargarDatos();
     } catch (e) {
@@ -471,6 +484,16 @@ export default function Incidentes() {
             {/* ── Incidentes activos (pendientes / en proceso) ── */}
             <section style={S.card}>
               <h2 style={S.sectionTitle}>Atenciones activas</h2>
+              {user?.rol === 'ENF' && aceptarBloqueado && (
+                <div className="aviso-control-incidente" role="status">
+                  <strong>Para aceptar incidentes completá el control del móvil.</strong>
+                  <span>
+                    Si no llegás a hacerlo, registrá una excepción con el motivo en{' '}
+                    <Link to="/inventario">Inventario del móvil</Link>. Después de atender vas a tener que completar el{' '}
+                    <Link to="/control-movil">control del móvil</Link>.
+                  </span>
+                </div>
+              )}
 
               {incidentes.filter(i =>
                 i.estado === 'PENDIENTE' || i.estado === 'EN_PROCESO'
@@ -489,6 +512,7 @@ export default function Incidentes() {
                         onLlegada={marcarLlegada}
                         onRechazar={abrirRechazo}
                         loading={loading}
+                        aceptarBloqueado={user?.rol === 'ENF' && aceptarBloqueado}
                       />
                     ))}
                 </div>
@@ -664,7 +688,7 @@ export default function Incidentes() {
 
 // ─── Sub-componente: tarjeta de incidente activo (ENF) ────────────────────────
 
-function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading }) {
+function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading, aceptarBloqueado = false }) {
   const ec = ESTADO_COLORS[inc.estado]    || {};
   const pc = PRIORIDAD_COLORS[inc.prioridad] || {};
 
@@ -718,7 +742,8 @@ function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading
           {acciones.includes('EN_PROCESO') && (
             <button
               style={{ ...SC.btn, background: 'var(--color-info)', color: 'var(--color-on-primary)' }}
-              disabled={loading}
+              disabled={loading || aceptarBloqueado}
+              title={aceptarBloqueado ? 'Completá el control del móvil o registrá una excepción para aceptar' : undefined}
               onClick={() => onAccion(inc.id, 'EN_PROCESO')}
             >
               Aceptar
