@@ -371,9 +371,11 @@ export default function RegistrarReposicionEnfermeria() {
           data,
           ...current.filter((entry) => entry.id !== request.id),
         ].sort((a, b) => (getRequestTimestamp(b) || 0) - (getRequestTimestamp(a) || 0)));
+        setMensajeExito('Solicitud archivada. La encontrás en "Ver archivadas".');
       } else {
         setSolicitudesArchivadas((current) => current.filter((entry) => entry.id !== request.id));
         await cargarHistorial();
+        setMensajeExito('Solicitud desarchivada. Volvió al historial.');
       }
     } catch (exception) {
       console.error('Error al alternar el archivo de la solicitud:', exception);
@@ -829,6 +831,7 @@ export default function RegistrarReposicionEnfermeria() {
                 </button>
               </header>
 
+              {mensajeExito && <div className="internal-requisition-alert is-success" role="status">{mensajeExito}</div>}
               {errorArchivadas && (
                 <div className="internal-requisition-alert is-error" role="alert">
                   {errorArchivadas}

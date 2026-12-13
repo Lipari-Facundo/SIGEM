@@ -8,6 +8,16 @@ import useConfirm from '../hooks/useConfirm';
 const estadoLabel = { ACTIVA: 'Activa', FINALIZADA: 'Finalizada' };
 const DESFASAJE_MAXIMO_MIN = 5;
 const HORAS_AVISO_CIERRE = 12;
+const DURACION_AVISO_CIERRE_MS = 8000;
+const CLAVE_AVISOS_CIERRE = 'sigem.avisosCierreGuardia';
+const leerAvisosVistos = () => {
+  try { return JSON.parse(localStorage.getItem(CLAVE_AVISOS_CIERRE) || '[]'); } catch { return []; }
+};
+const marcarAvisoVisto = (id) => {
+  const vistos = [...leerAvisosVistos().filter((v) => v !== id), id].slice(-20);
+  try { localStorage.setItem(CLAVE_AVISOS_CIERRE, JSON.stringify(vistos)); } catch { /* sin almacenamiento */ }
+  return vistos;
+};
 
 export default function Guardias() {
   const confirmar = useConfirm();
@@ -27,6 +37,16 @@ export default function Guardias() {
   const ultimaCerradaSola = !guardiaActiva && guardias.find(g =>
     g.estado === 'FINALIZADA' && g.cierreAutomatico
     && Date.now() - (parseFechaServidor(g.fechaFin)?.getTime() ?? 0) < HORAS_AVISO_CIERRE * 3600000);
+
+  // El aviso de cierre automático se muestra unos segundos y una sola vez por guardia (no vuelve al navegar)
+  const idCierre = ultimaCerradaSola ? ultimaCerradaSola.id : null;
+  const [avisosVistos, setAvisosVistos] = useState(() => leerAvisosVistos());
+  const mostrarAvisoCierre = idCierre != null && !avisosVistos.includes(idCierre);
+  useEffect(() => {
+    if (!mostrarAvisoCierre) return undefined;
+    const temporizador = setTimeout(() => setAvisosVistos(marcarAvisoVisto(idCierre)), DURACION_AVISO_CIERRE_MS);
+    return () => clearTimeout(temporizador);
+  }, [mostrarAvisoCierre, idCierre]);
 
   const cargarDatos = useCallback(async () => {
     try {
@@ -121,8 +141,8 @@ export default function Guardias() {
           </div>
         )}
 
-        {ultimaCerradaSola && (
-          <div style={S.infoBar}>
+        {mostrarAvisoCierre && (
+          <div style={S.infoBar} role="status">
             ℹ️ Tu guardia del turno {ultimaCerradaSola.turno} se cerró automáticamente a las {formatearHora(ultimaCerradaSola.fechaFin)} porque terminó el turno.
           </div>
         )}
