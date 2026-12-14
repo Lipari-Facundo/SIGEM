@@ -45,7 +45,8 @@ public class ResumenIaService {
             Reglas: usá solo los datos recibidos, citá cifras exactas y no inventes causas ni datos.
             Si un bloque no tiene datos, decilo en una frase. Máximo 220 palabras. Sin saludos ni cierre.
             Estados: OPERATIVO, EN_SERVICIO, EN_TRASLADO, EN_MANTENIMIENTO, FUERA_DE_SERVICIO (móviles);
-            PENDIENTE, EN_PROCESO, PARCIAL, COMPLETADA, RECHAZADA, CANCELADA (pedidos de reposición).""";
+            PENDIENTE, EN_PROCESO, PARCIAL, COMPLETADA, RECHAZADA, CANCELADA (pedidos de reposición);
+            OPERATIVO (asignado a un móvil), DISPONIBLE, MANTENIMIENTO, AVERIADO, BAJA (equipos médicos).""";
 
     private final ClienteIa clienteIa;
     private final TableroService tableroService;
