@@ -520,7 +520,7 @@ export default function EquiposMedicos() {
                       <option value="">Seleccionar</option>{tipos.map((item) => <option key={item.codigo} value={item.codigo}>{item.nombre}</option>)}
                     </select>
                   </label>
-                  <label>Número de serie<input required maxLength="100" value={form.numeroSerie} onChange={(event) => setForm({ ...form, numeroSerie: event.target.value })} /></label>
+                  <label>Número de serie<input required maxLength="100" placeholder="Ej.: CDF-2024-0012 (CDF, ECG o RSP · año · número)" value={form.numeroSerie} onChange={(event) => setForm({ ...form, numeroSerie: event.target.value })} /></label>
                   <label>Marca (opcional)<input maxLength="255" value={form.marca} onChange={(event) => setForm({ ...form, marca: event.target.value })} /></label>
                   <label>Modelo (opcional)<input maxLength="255" value={form.modelo} onChange={(event) => setForm({ ...form, modelo: event.target.value })} /></label>
                 </div>

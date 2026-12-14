@@ -204,7 +204,7 @@
 .medical-table td small { display: block; }
 .medical-table td strong { color: var(--color-text-primary); font-size: var(--font-size-sm); }
 .medical-table td small { margin-top: 3px; color: var(--color-text-muted); font-size: var(--font-size-xs); }
-.medical-serial { font-variant-numeric: tabular-nums; font-weight: 700; }
+.medical-serial { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
 
 .medical-status {
   display: inline-flex;

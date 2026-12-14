@@ -423,7 +423,7 @@ export default function ControlMovil() {
           <strong style={S.itemName}>{item.nombre}</strong>
           <span style={S.itemMeta}>
             {item.tipo === 'CONSUMIBLE'
-              ? `Requerido: ${recomendada} · Registrado: ${cantidad === '' ? '—' : cantidad} ${item.unidadMedida || ''}`
+              ? `Requerido: ${recomendada} · En inventario: ${item.cantidadActual ?? '—'} · Registrado: ${cantidad === '' ? '—' : cantidad} ${item.unidadMedida || ''}`
               : `Stock estándar: ${recomendada} ${item.unidadMedida || ''}`}
           </span>
           <span className={`control-item-status ${
@@ -656,14 +656,14 @@ export default function ControlMovil() {
       const pendientes = currentCategory.insumos.filter((item) => !itemCompleto(item));
       const consumiblesPendientes = pendientes.filter((item) => item.tipo === 'CONSUMIBLE');
       const equiposPendientes = pendientes.filter((item) => item.tipo === 'REUTILIZABLE');
-      const cantidadesFinales = consumiblesPendientes.map((item) => ({
-        insumoId: item.insumoId,
-        cantidad: item.cantidadRecomendada === null
-          || item.cantidadRecomendada === undefined
-          || item.cantidadRecomendada === ''
-          ? Number.NaN
-          : Number(item.cantidadRecomendada),
-      }));
+      // Se toma el stock actual del móvil (Inventario del móvil); si no viniera, la cantidad recomendada
+      const cantidadesFinales = consumiblesPendientes.map((item) => {
+        const base = item.cantidadActual ?? item.cantidadRecomendada;
+        return {
+          insumoId: item.insumoId,
+          cantidad: base === null || base === undefined || base === '' ? Number.NaN : Number(base),
+        };
+      });
       const cantidadInvalida = cantidadesFinales.find(({ cantidad }) => (
         !Number.isInteger(cantidad) || cantidad < 0
       ));
@@ -677,7 +677,7 @@ export default function ControlMovil() {
           insumo,
           cantidad: cantidadInvalida.cantidad,
         });
-        setError(`No se puede completar la sección: la cantidad recomendada de ${insumo?.nombre || 'un insumo'} no es válida.`);
+        setError(`No se puede completar la sección: la cantidad en inventario de ${insumo?.nombre || 'un insumo'} no es válida.`);
         return;
       }
 
@@ -703,8 +703,8 @@ export default function ControlMovil() {
 
       if (pendientes.length > 0) {
         const confirmacion = equiposPendientes.length > 0
-          ? `¿Completar “${currentCategory.label}” con las cantidades recomendadas y confirmar que los equipos reutilizables sin estado definido están operativos y aprobaron sus pruebas?`
-          : `¿Asignar la cantidad recomendada a los consumibles pendientes de “${currentCategory.label}”?`;
+          ? `¿Completar “${currentCategory.label}” con las cantidades que figuran en Inventario del móvil y confirmar que los equipos reutilizables sin estado definido están operativos y aprobaron sus pruebas?`
+          : `¿Cargar en los consumibles pendientes de “${currentCategory.label}” las cantidades que figuran en Inventario del móvil?`;
         if (!(await confirmar({ titulo: 'Completar sección', mensaje: confirmacion, textoConfirmar: 'Completar' }))) return;
       }
 
