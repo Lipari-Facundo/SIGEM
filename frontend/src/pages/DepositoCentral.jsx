@@ -11,6 +11,7 @@ import useMensajeTemporal from '../hooks/useMensajeTemporal';
 import { fechaServidor } from '../utils/fechas';
 import Modal from '../components/ui/Modal';
 import { reglas } from '../utils/validaciones';
+import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 
 const CATEGORIAS_DEPOSITO = {
   MEDICACION: { label: 'Medicación', icon: '💊' },
@@ -295,12 +296,11 @@ export default function DepositoCentral() {
     <div style={S.page}>
       <Sidebar />
       <main style={S.main}>
-        <header className="sigem-sticky-top" style={S.header}>
-          <div>
-            <p style={S.headerOverline}>Abastecimiento · Central de operaciones</p>
-            <h1 style={S.h1}>Depósito central</h1>
-            <p style={S.sub}>Existencias generales, mínimos y movimientos de farmacia.</p>
-          </div>
+        <EncabezadoSeccion
+          antetitulo="Abastecimiento · Central de operaciones"
+          titulo="Depósito central"
+          descripcion="Existencias generales, mínimos y movimientos de farmacia."
+          acciones={<>
           {vista === 'stock' && puedeGestionar && (
             <div className="central-stock-header-actions">
               <Button
@@ -308,11 +308,12 @@ export default function DepositoCentral() {
                 variant="primary"
                 onClick={abrirAltaInsumo}
               >
-                + Alta Insumo
+                Alta insumo
               </Button>
             </div>
           )}
-        </header>
+          </>}
+        />
 
         {mensaje && <div style={S.success} role="status">{mensaje}</div>}
         {archivado && (

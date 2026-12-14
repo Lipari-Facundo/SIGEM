@@ -98,6 +98,7 @@ export const movilService = {
 export const inventarioService = {
   miInventario:       ()       => api.get('/inventario/mi-movil'),
   estadoControlGuardia: ()     => api.get('/inventario/mi-movil/estado-control'),
+  registrarExcepcionControl: (motivo) => api.post('/inventario/mi-movil/excepcion-control', { motivo }),
   misEquiposMedicos:  ()       => api.get('/inventario/mi-movil/equipos-medicos'),
   inventarioDeMovil:  (movilId) => api.get(`/inventario/movil/${movilId}`),
   inicializar:        (movilId) => api.post(`/inventario/movil/${movilId}/inicializar`),

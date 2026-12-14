@@ -93,13 +93,16 @@ public class ControlMovilService {
     public List<ControlPlantillaItemDTO> obtenerPlantilla(Usuario enfermero) {
         Guardia guardia = buscarGuardiaActiva(enfermero);
         Movil movil = guardia.getMovil();
+        Map<Long, Integer> stockActual = new java.util.HashMap<>();
+        movilInsumoRepository.findByMovilIdOrderByInsumoCategoriaAscInsumoNombreAsc(movil.getId())
+                .forEach(mi -> stockActual.put(mi.getInsumo().getId(), mi.getCantidadActual()));
 
         return stockEstandarMovilRepository.findByTipoMovilAndArchivadoFalseAndInsumo_ActivoTrue(movil.getTipoMovil()).stream()
             .filter(stock -> stock.getInsumo() != null)
                 .sorted(Comparator
                         .comparing((StockEstandarMovil stock) -> stock.getInsumo().getCategoria().ordinal())
                         .thenComparing(stock -> stock.getInsumo().getNombre(), String.CASE_INSENSITIVE_ORDER))
-                .map(stock -> mapearPlantillaItem(stock, movil.getId()))
+                .map(stock -> mapearPlantillaItem(stock, movil.getId(), stockActual))
                 .toList();
     }
 
@@ -390,7 +393,8 @@ public class ControlMovilService {
                         "No tenés una guardia activa, no hay móvil para controlar"));
     }
 
-    private ControlPlantillaItemDTO mapearPlantillaItem(StockEstandarMovil stock, Long movilId) {
+    private ControlPlantillaItemDTO mapearPlantillaItem(StockEstandarMovil stock, Long movilId,
+                                                        Map<Long, Integer> stockActual) {
         Insumo insumo = stock.getInsumo();
         ControlPlantillaItemDTO dto = new ControlPlantillaItemDTO();
         dto.setInsumoId(insumo.getId());
@@ -399,6 +403,7 @@ public class ControlMovilService {
         dto.setTipo(insumo.getTipo());
         dto.setUnidadMedida(insumo.getUnidadMedida());
         dto.setCantidadRecomendada(stock.getCantidadRecomendada());
+        dto.setCantidadActual(stockActual.getOrDefault(insumo.getId(), 0));
 
         if (insumo.getTipo() == TipoInsumo.REUTILIZABLE) {
             String nombreNormalizado = normalizarNombre(insumo.getNombre());

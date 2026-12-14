@@ -80,6 +80,8 @@ public class SecurityConfig {
                     .hasAnyRole("ADM", "DES")
                 .requestMatchers(HttpMethod.POST, "/api/inventario/movil/*/inicializar")
                     .hasRole("ADM")
+                .requestMatchers(HttpMethod.POST, "/api/inventario/mi-movil/excepcion-control")
+                    .hasRole("ENF")
                 .requestMatchers(HttpMethod.POST, "/api/inventario/consumo")
                     .hasRole("ENF")
                 .requestMatchers(HttpMethod.GET, "/api/inventario/mi-movil/historial")

@@ -529,7 +529,8 @@ public class EquiposMedicosService {
                 ? mantenimientoRepository.findAllByOrderByFechaRealizacionDescIdDesc()
                 : mantenimientoRepository.findByEquipoIdOrderByFechaRealizacionDescIdDesc(equipoId);
         mantenimientos.stream().map(this::mapearMantenimiento).forEach(resultado::add);
-        resultado.removeIf(item -> !TIPOS.containsKey(item.tipoEquipo()));
+        // Equipos sin tipo cargado: no se muestran (Map.of no admite buscar una clave null)
+        resultado.removeIf(item -> !esTipoConocido(item.tipoEquipo()));
         resultado.sort(Comparator.comparing(EquipoHistorialDTO::fechaHora,
                 Comparator.nullsLast(Comparator.reverseOrder())));
         return resultado;
@@ -543,7 +544,7 @@ public class EquiposMedicosService {
                 : mantenimientoRepository.findByEquipoIdOrderByFechaRealizacionDescIdDesc(equipoId);
         return items.stream()
                 .map(this::mapearMantenimiento)
-                .filter(item -> TIPOS.containsKey(item.tipoEquipo()))
+                .filter(item -> esTipoConocido(item.tipoEquipo()))
                 .toList();
     }
 
@@ -631,6 +632,10 @@ public class EquiposMedicosService {
                 item.getUbicacionAnteriorSnapshot() == null ? null : item.getUbicacionAnteriorSnapshot().name(),
                 item.getUbicacionNuevaSnapshot() == null ? null : item.getUbicacionNuevaSnapshot().name(),
                 item.getMovimiento() == null ? null : item.getMovimiento().getId());
+    }
+
+    private static boolean esTipoConocido(String codigo) {
+        return codigo != null && TIPOS.containsKey(codigo);
     }
 
     private Usuario obtenerResponsable(Long responsableId) {

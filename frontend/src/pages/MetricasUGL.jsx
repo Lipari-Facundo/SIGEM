@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { incidenteService } from '../services/api';
 import KpiCard from '../components/ui/KpiCard';
 import { fechaServidor, diaLocalServidor, enRangoDias } from '../utils/fechas';
+import { etiquetaEstado } from '../utils/estados';
 
 // ─── Mapeos y Constantes de Filtro ──────────────────────────────────────────
 
@@ -240,7 +241,7 @@ export default function MetricasUGL({ desde = '', hasta = '', filtros }) {
               <div style={S.loading}>No hay incidentes que coincidan con los filtros.</div>
             ) : (
               <div style={S.tableWrapper}>
-                <table style={S.table}>
+                <table style={S.table} className="tabla-apilable">
                   <thead>
                     <tr>
                       <th style={S.th}>ID</th>
@@ -265,7 +266,7 @@ export default function MetricasUGL({ desde = '', hasta = '', filtros }) {
                           <td style={S.td}>
                             {inc.prioridad ? (
                               <span style={{ ...S.badge, background: pc.background || 'var(--color-page-bg)', color: pc.color || 'var(--color-text-primary)' }}>
-                                {inc.prioridad}
+                                {etiquetaEstado(inc.prioridad)}
                               </span>
                             ) : (
                               '—'

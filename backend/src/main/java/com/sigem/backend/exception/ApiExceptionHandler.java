@@ -3,6 +3,7 @@ package com.sigem.backend.exception;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -77,6 +78,12 @@ public class ApiExceptionHandler {
                 ? "La operación entra en conflicto con el estado o las restricciones actuales"
                 : ex.getMessage();
         return respuesta(HttpStatus.CONFLICT, message);
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<Map<String, String>> handleCambioSimultaneo(OptimisticLockingFailureException ex) {
+        return respuesta(HttpStatus.CONFLICT,
+                "El registro cambió mientras lo actualizabas (por ejemplo, terminó el turno). Recargá la pantalla y volvé a intentar");
     }
 
     @ExceptionHandler(CredencialesInvalidasException.class)

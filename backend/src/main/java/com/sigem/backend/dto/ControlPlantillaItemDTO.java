@@ -11,6 +11,8 @@ public class ControlPlantillaItemDTO {
     private TipoInsumo tipo;
     private String unidadMedida;
     private Integer cantidadRecomendada;
+    /** Stock actual del insumo en el móvil (lo que figura en Inventario del móvil). */
+    private Integer cantidadActual;
     private boolean requiereSerie;
     private boolean requiereTest;
     private String ultimoNumeroSerie;
@@ -64,6 +66,14 @@ public class ControlPlantillaItemDTO {
 
     public void setCantidadRecomendada(Integer cantidadRecomendada) {
         this.cantidadRecomendada = cantidadRecomendada;
+    }
+
+    public Integer getCantidadActual() {
+        return cantidadActual;
+    }
+
+    public void setCantidadActual(Integer cantidadActual) {
+        this.cantidadActual = cantidadActual;
     }
 
     public boolean isRequiereSerie() {

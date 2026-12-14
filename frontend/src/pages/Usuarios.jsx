@@ -21,6 +21,8 @@ import Tabs from '../components/ui/Tabs';
 import { reglas, validar, hayErrores, MENSAJE_REVISAR } from '../utils/validaciones';
 import useConfirm from '../hooks/useConfirm';
 import Modal from '../components/ui/Modal';
+import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
+import Button from '../components/ui/Button';
 
 // ─── Constantes de dominio ────────────────────────────────────────────────────
 
@@ -454,11 +456,11 @@ export default function Usuarios() {
       <main style={S.main}>
 
         {/* Header */}
-        <header className="sigem-sticky-top" style={S.header}>
-          <div>
-            <h1 style={S.h1}>Gestión de Usuarios</h1>
-          </div>
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+        <EncabezadoSeccion
+          antetitulo="Administración"
+          titulo="Gestión de usuarios"
+          descripcion="Altas, roles y estado de las cuentas del sistema."
+          acciones={<>
             <div style={S.exportSelector}>
               {['PDF', 'CSV'].map(tipo => (
                 <button
@@ -483,11 +485,9 @@ export default function Usuarios() {
             >
               {formatoExportacion === 'CSV' ? '📊' : '📄'} {labelExport}
             </button>
-            <button onClick={abrirCrear} style={S.btnPrimary}>
-              + Nuevo Usuario
-            </button>
-          </div>
-        </header>
+            <Button onClick={abrirCrear}>Nuevo usuario</Button>
+          </>}
+        />
 
         {/* Mensajes */}
         {msg   && <div style={S.msgBar}>{msg}</div>}
@@ -520,7 +520,7 @@ export default function Usuarios() {
         {/* ── Tabla con scroll horizontal en pantallas pequeñas ── */}
         <div style={S.tableCard}>
           <div style={S.tableScrollWrapper} className="overflow-x-auto w-full block">
-            <table style={S.table} className="min-w-max">
+            <table style={S.table} className="min-w-max tabla-apilable">
             <thead>
               <tr style={S.tableHead}>
                 {['Usuario','Nombre','DNI','Correo electrónico','Rol','Estado','Acciones'].map(h => (

@@ -1211,8 +1211,35 @@ public class InventarioMovilService {
                     dto.setMovilNumeroInterno(guardia.getMovil().getNumeroInterno());
                     dto.setControlCompletado(controlMovilRepository.existsByGuardia_IdAndEnfermero_Id(
                             guardia.getId(), enfermero.getId()));
+                    boolean excepcion = guardia.getMotivoExcepcionControl() != null
+                            && !guardia.getMotivoExcepcionControl().isBlank();
+                    dto.setExcepcionActiva(excepcion && !dto.isControlCompletado());
+                    dto.setMotivoExcepcion(dto.isExcepcionActiva() ? guardia.getMotivoExcepcionControl() : null);
+                    dto.setExcepcionEnUso(dto.isExcepcionActiva() && guardia.getIncidenteExcepcionId() != null);
                 });
         return dto;
+    }
+
+    /**
+     * Guarda en la guardia activa una excepción al control del móvil: habilita aceptar el incidente
+     * en curso (y registrar uso o reposición) sin el control. Se limpia al finalizar la atención.
+     */
+    @Transactional
+    public EstadoControlGuardiaDTO registrarExcepcionControl(Usuario enfermero, String motivo) {
+        Guardia guardia = guardiaRepository.findByEnfermeroUsernameAndEstado(enfermero.getUsername(), GuardiaEstado.ACTIVA)
+                .filter(g -> g.getTipoGuardia() != com.sigem.backend.model.TipoGuardia.CENTRAL)
+                .orElseThrow(() -> new ResourceConflictException("Necesitás una guardia activa en un móvil para registrar la excepción"));
+        if (controlMovilRepository.existsByGuardia_IdAndEnfermero_Id(guardia.getId(), enfermero.getId())) {
+            throw new ResourceConflictException("El control del móvil ya está completo: no hace falta una excepción");
+        }
+        String motivoNormalizado = motivo == null ? "" : motivo.trim();
+        if (motivoNormalizado.isEmpty()) {
+            throw new IllegalArgumentException("Indicá el motivo de la excepción");
+        }
+        guardia.setMotivoExcepcionControl(motivoNormalizado);
+        guardia.setFechaExcepcionControl(LocalDateTime.now());
+        guardiaRepository.save(guardia);
+        return obtenerEstadoControlGuardia(enfermero);
     }
 
     private String validarControlOMotivo(Usuario enfermero, Guardia guardia, String motivo) {
@@ -1220,6 +1247,11 @@ public class InventarioMovilService {
                 guardia.getId(), enfermero.getId());
         if (controlCompletado) {
             return null;
+        }
+        // Sin motivo propio vale la excepción guardada en la guardia
+        if ((motivo == null || motivo.isBlank()) && guardia.getMotivoExcepcionControl() != null
+                && !guardia.getMotivoExcepcionControl().isBlank()) {
+            return guardia.getMotivoExcepcionControl();
         }
         if (motivo == null || motivo.isBlank()) {
             throw new RuntimeException(

@@ -75,7 +75,7 @@ const INDICADORES = {
       id: 'reasignar', titulo: 'Para reasignar', icono: 'alerta', path: '/incidentes',
       cargar: () => incidenteService.pendientesReasignacion().then(({ data }) => {
         const n = comoLista(data).length;
-        return { valor: n, detalle: n ? 'Rechazados por el móvil' : 'Nada por reasignar', tono: n ? 'danger' : 'neutral' };
+        return { valor: n, detalle: n ? 'Rechazados o devueltos por fin de turno' : 'Nada por reasignar', tono: n ? 'danger' : 'neutral' };
       }),
     },
   ],

@@ -14,6 +14,7 @@ import com.sigem.backend.model.Guardia;
 import com.sigem.backend.model.GuardiaEstado;
 import com.sigem.backend.model.Insumo;
 import com.sigem.backend.model.Movil;
+import com.sigem.backend.model.MovilInsumo;
 import com.sigem.backend.model.Rol;
 import com.sigem.backend.model.ResultadoControl;
 import com.sigem.backend.model.StockEstandarMovil;
@@ -178,6 +179,28 @@ class ControlMovilServiceTest {
         assertEquals(100L, item.getAsignacionEquipoId());
         assertEquals(12L, item.getEquipoMedicoId());
         assertEquals("SERIE-VIGENTE", item.getUltimoNumeroSerie());
+    }
+
+    @Test
+    void plantillaInformaElStockActualDelMovilParaMarcarLaSeccionCompleta() {
+        EquipoFixture fixture = prepararEquipoSinAsignacion();
+        MovilInsumo enMovil = new MovilInsumo();
+        enMovil.setInsumo(fixture.insumo());
+        enMovil.setCantidadActual(3);
+        when(movilInsumoRepository.findByMovilIdOrderByInsumoCategoriaAscInsumoNombreAsc(5L))
+                .thenReturn(List.of(enMovil));
+
+        ControlPlantillaItemDTO item = service.obtenerPlantilla(fixture.enfermero()).get(0);
+
+        assertEquals(3, item.getCantidadActual());
+        assertEquals(1, item.getCantidadRecomendada());
+    }
+
+    @Test
+    void plantillaSinStockCargadoInformaCero() {
+        EquipoFixture fixture = prepararEquipoSinAsignacion();
+
+        assertEquals(0, service.obtenerPlantilla(fixture.enfermero()).get(0).getCantidadActual());
     }
 
     @Test

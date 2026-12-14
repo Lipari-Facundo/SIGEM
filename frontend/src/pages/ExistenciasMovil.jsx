@@ -6,6 +6,7 @@ import { existenciasMovilService } from '../services/api';
 import './ExistenciasMovil.css';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
 import Modal from '../components/ui/Modal';
+import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 
 const CATEGORIAS = [
   { key: 'MEDICACION', label: 'Medicación', icon: '💊' },
@@ -194,17 +195,15 @@ export default function ExistenciasMovil() {
     <div className="existencias-movil-page">
       <Sidebar />
       <main className="existencias-movil-main">
-        <header className="existencias-movil-header sigem-sticky-top">
-          <div>
-            <p className="existencias-movil-eyebrow">Inventario de móviles</p>
-            <h1>Existencias del Móvil</h1>
-            <p>Definí los insumos y las cantidades mínimas requeridas para los móviles.</p>
-          </div>
-          <div className="existencias-movil-actions">
-            <Button type="button" onClick={abrirAlta}>＋ Alta Insumo</Button>
-            <Button type="button" variant="secondary" onClick={abrirArchivados}>Ver Archivados</Button>
-          </div>
-        </header>
+        <EncabezadoSeccion
+          antetitulo="Inventario de móviles"
+          titulo="Existencias del móvil"
+          descripcion="Definí los insumos y las cantidades mínimas requeridas para los móviles."
+          acciones={<>
+            <Button type="button" onClick={abrirAlta}>Alta insumo</Button>
+            <Button type="button" variant="secondary" onClick={abrirArchivados}>Ver archivados</Button>
+          </>}
+        />
 
         {mensaje && <div className="existencias-movil-alert success" role="status">{mensaje}</div>}
         {error && !modalAbierto && !modalArchivadosAbierto && (
@@ -218,7 +217,7 @@ export default function ExistenciasMovil() {
             icon="📦"
             title="Sin existencias configuradas"
             description="Agregá los insumos que deben formar parte del móvil."
-            action={<Button onClick={abrirAlta}>＋ Alta Insumo</Button>}
+            action={<Button onClick={abrirAlta}>Alta insumo</Button>}
           />
         ) : (
           <>

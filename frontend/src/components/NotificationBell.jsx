@@ -46,6 +46,8 @@ function contenidoNotificacion(notificacion, rol) {
       return { icono: 'caja', tono: 'info', titulo: 'Reposición realizada', mensaje: notificacion.mensaje };
     case 'INCIDENTE_REASIGNADO':
       return { icono: 'alerta', tono: 'aviso', titulo: 'Incidente reasignado', mensaje: 'Tu incidente fue reasignado a otro móvil' };
+    case 'INCIDENTE_DEVUELTO_FIN_TURNO':
+      return { icono: 'reloj', tono: 'urgente', titulo: 'Incidente para reasignar', mensaje: notificacion.mensaje };
     case 'INCIDENTE_RECHAZADO':
       if (rol === 'DES') {
         return { icono: 'sirena', tono: 'urgente', titulo: 'Rechazo urgente', mensaje: notificacion.mensaje || 'Un enfermero rechazó tu incidente' };

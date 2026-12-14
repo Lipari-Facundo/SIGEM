@@ -4,10 +4,21 @@ import { movilService, guardiaService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { desfasajeMinutos, formatearFechaHora, formatearHora, parseFechaServidor } from '../utils/fechas';
 import useConfirm from '../hooks/useConfirm';
+import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 
 const estadoLabel = { ACTIVA: 'Activa', FINALIZADA: 'Finalizada' };
 const DESFASAJE_MAXIMO_MIN = 5;
 const HORAS_AVISO_CIERRE = 12;
+const DURACION_AVISO_CIERRE_MS = 8000;
+const CLAVE_AVISOS_CIERRE = 'sigem.avisosCierreGuardia';
+const leerAvisosVistos = () => {
+  try { return JSON.parse(localStorage.getItem(CLAVE_AVISOS_CIERRE) || '[]'); } catch { return []; }
+};
+const marcarAvisoVisto = (id) => {
+  const vistos = [...leerAvisosVistos().filter((v) => v !== id), id].slice(-20);
+  try { localStorage.setItem(CLAVE_AVISOS_CIERRE, JSON.stringify(vistos)); } catch { /* sin almacenamiento */ }
+  return vistos;
+};
 
 export default function Guardias() {
   const confirmar = useConfirm();
@@ -27,6 +38,16 @@ export default function Guardias() {
   const ultimaCerradaSola = !guardiaActiva && guardias.find(g =>
     g.estado === 'FINALIZADA' && g.cierreAutomatico
     && Date.now() - (parseFechaServidor(g.fechaFin)?.getTime() ?? 0) < HORAS_AVISO_CIERRE * 3600000);
+
+  // El aviso de cierre automático se muestra unos segundos y una sola vez por guardia (no vuelve al navegar)
+  const idCierre = ultimaCerradaSola ? ultimaCerradaSola.id : null;
+  const [avisosVistos, setAvisosVistos] = useState(() => leerAvisosVistos());
+  const mostrarAvisoCierre = idCierre != null && !avisosVistos.includes(idCierre);
+  useEffect(() => {
+    if (!mostrarAvisoCierre) return undefined;
+    const temporizador = setTimeout(() => setAvisosVistos(marcarAvisoVisto(idCierre)), DURACION_AVISO_CIERRE_MS);
+    return () => clearTimeout(temporizador);
+  }, [mostrarAvisoCierre, idCierre]);
 
   const cargarDatos = useCallback(async () => {
     try {
@@ -99,10 +120,11 @@ export default function Guardias() {
       <Sidebar />
       <main style={S.main}>
 
-        <header className="sigem-sticky-top" style={S.header}>
-          <h1 style={S.h1}>Guardia</h1>
-          <p style={S.sub}>{esCoordinador ? 'Registrá tu turno de coordinación desde la central de operaciones.' : 'Iniciá y finalizá tu turno desde aquí.'}</p>
-        </header>
+        <EncabezadoSeccion
+          antetitulo="Turnos"
+          titulo="Guardia"
+          descripcion={esCoordinador ? 'Registrá tu turno de coordinación desde la central de operaciones.' : 'Iniciá y finalizá tu turno desde aquí.'}
+        />
 
         {msg   && <div style={S.msgBar}>{msg}</div>}
         {error && <div style={S.errorBar} role="alert">{error}</div>}
@@ -121,8 +143,8 @@ export default function Guardias() {
           </div>
         )}
 
-        {ultimaCerradaSola && (
-          <div style={S.infoBar}>
+        {mostrarAvisoCierre && (
+          <div style={S.infoBar} role="status">
             ℹ️ Tu guardia del turno {ultimaCerradaSola.turno} se cerró automáticamente a las {formatearHora(ultimaCerradaSola.fechaFin)} porque terminó el turno.
           </div>
         )}
@@ -162,8 +184,11 @@ export default function Guardias() {
 
             {esCoordinador && (
               <div style={S.centralLocation}>
-                <span style={S.centralIcon}>🏢</span>
-                <span><strong>Central de operaciones</strong><small>Guardia administrativa, sin móvil asignado</small></span>
+                <span style={S.centralIcon} aria-hidden="true">🏢</span>
+                <span style={S.centralTexto}>
+                  <strong>Central de operaciones</strong>
+                  <small style={S.centralDetalle}>Guardia administrativa, sin móvil asignado</small>
+                </span>
               </div>
             )}
 
@@ -204,7 +229,7 @@ export default function Guardias() {
         <section style={S.card}>
           <h2 style={S.sectionTitle}>Guardias recientes</h2>
           <div style={{ overflowX: 'auto' }}>
-            <table style={S.table}>
+            <table style={S.table} className="tabla-apilable">
               <thead>
                 <tr>
                   {['#','Destino de guardia','Móvil','Turno','Inicio','Fin programado','Fin','Estado','Acción'].map(h => (
@@ -288,6 +313,8 @@ const S = {
   gridCentral: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 16rem), 1fr))', gap: '16px', marginBottom: '16px', alignItems: 'stretch' },
   centralLocation: { display: 'flex', alignItems: 'center', gap: '12px', minHeight: '48px', padding: '12px', background: 'var(--color-primary-soft)', border: '1px solid var(--color-border)', borderRadius: '10px', color: 'var(--color-text-primary)' },
   centralIcon: { fontSize: '1.4rem' },
+  centralTexto: { display: 'grid', gap: '2px', minWidth: 0 },
+  centralDetalle: { color: 'var(--color-text-secondary)', fontSize: 'var(--font-size-sm)' },
   field:       { display: 'flex', flexDirection: 'column', gap: '6px' },
   label:       { fontSize: '13px', fontWeight: '600', color: 'var(--color-primary-strong)' },
   hint:        { fontSize: '12px', color: 'var(--color-danger)', margin: '4px 0 0' },

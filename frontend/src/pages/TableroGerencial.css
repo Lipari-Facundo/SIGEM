@@ -74,3 +74,4 @@
 .tablero-ia__cargando span:nth-child(3) { width: 60%; }
 @keyframes tableroIaPulso { from { opacity: 1; } to { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .tablero-ia__cargando span { animation: none; } }
+.tablero-header .encabezado-seccion { margin-bottom: 0; }

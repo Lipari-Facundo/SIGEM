@@ -482,7 +482,7 @@
 
 @media (max-width: 860px) {
   :is(.controlPage, .controlPortal) .controlMain {
-    padding: 68px 12px 14px;
+    padding: 16px 12px 14px;
   }
 
   :is(.controlPage, .controlPortal) .controlWorkspace {
@@ -1025,3 +1025,8 @@
     box-shadow: none;
   }
 }
+
+/* Datos de la asignación dentro del encabezado verde */
+.encabezado-seccion .control-assignment { color: color-mix(in srgb, var(--color-on-hero) 88%, transparent); }
+.encabezado-seccion .control-assignment strong { color: var(--color-on-hero); }
+.encabezado-seccion .control-progress { color: var(--color-text-primary); }

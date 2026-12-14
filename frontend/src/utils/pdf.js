@@ -173,7 +173,7 @@ export function graficoBarras(doc, y, titulo, datos, { porEstado = false, vacio 
     doc.text(recortar(doc, d.etiqueta, anchoEtiqueta), 14, yFila + 4);
     doc.setFillColor(...hexARgb(CHART.grilla));
     doc.rect(inicioBarra, yFila + 0.8, anchoBarras, 4.2, 'F');
-    doc.setFillColor(...hexARgb(porEstado ? colorDe(d.clave, i) : CHART.primario));
+    doc.setFillColor(...hexARgb(colorDe(porEstado ? d.clave : undefined, i))); // un color por categoría, igual que en pantalla
     doc.rect(inicioBarra, yFila + 0.8, Math.max(0.8, (Number(d.valor) / maximo) * anchoBarras), 4.2, 'F');
     doc.setTextColor(...hexARgb(CHART.texto));
     doc.text(String(d.valor), ancho - 14, yFila + 4, { align: 'right' });

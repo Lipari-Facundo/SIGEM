@@ -13,6 +13,7 @@ import { etiquetaEstado } from '../utils/estados';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { ESTILOS_TABLA, encabezadoInforme, nombreArchivo, pieInforme, tituloSeccion } from '../utils/pdf';
+import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 
 const PRIORIDADES = [
   { value: 'URGENTE', label: 'Urgente' },
@@ -371,9 +372,11 @@ export default function RegistrarReposicionEnfermeria() {
           data,
           ...current.filter((entry) => entry.id !== request.id),
         ].sort((a, b) => (getRequestTimestamp(b) || 0) - (getRequestTimestamp(a) || 0)));
+        setMensajeExito('Solicitud archivada. La encontrás en "Ver archivadas".');
       } else {
         setSolicitudesArchivadas((current) => current.filter((entry) => entry.id !== request.id));
         await cargarHistorial();
+        setMensajeExito('Solicitud desarchivada. Volvió al historial.');
       }
     } catch (exception) {
       console.error('Error al alternar el archivo de la solicitud:', exception);
@@ -401,15 +404,13 @@ export default function RegistrarReposicionEnfermeria() {
     <div className="internal-requisition-page">
       <Sidebar />
       <main className="internal-requisition-main">
-        <header className="internal-requisition-header sigem-sticky-top">
-          <div>
-            <p className="internal-requisition-eyebrow">Depósito central · Enfermería</p>
-            <h1>{esAdmin ? 'Solicitudes internas' : 'Solicitud interna de reposición'}</h1>
-            <p>{esAdmin
-              ? 'Registro de auditoría de todas las solicitudes internas, incluidas las archivadas.'
-              : 'Seleccioná los insumos autorizados para solicitar reposición del área.'}</p>
-          </div>
-        </header>
+        <EncabezadoSeccion
+          antetitulo="Depósito central · Enfermería"
+          titulo={esAdmin ? 'Solicitudes internas' : 'Solicitud interna de reposición'}
+          descripcion={esAdmin
+            ? 'Registro de auditoría de todas las solicitudes internas, incluidas las archivadas.'
+            : 'Seleccioná los insumos autorizados para solicitar reposición del área.'}
+        />
 
         {error && <div className="internal-requisition-alert is-error" role="alert">{error}</div>}
         {mensajeExito && <div className="internal-requisition-alert is-success" role="status">{mensajeExito}</div>}
@@ -636,16 +637,16 @@ export default function RegistrarReposicionEnfermeria() {
                         }).format(new Date(getRequestTimestamp(request)))
                         : '—'}</td>
                       <td>
-                        <span className={`internal-requisition-badge ${
-                          ESTADO_BADGE_CLASSES[request.estado] || 'is-neutral'
-                        }`}>
-                          {etiquetaEnum(request.estado)}
-                        </span>
-                        {esAdmin && request.archivado && (
-                          <span className="internal-requisition-badge is-neutral internal-requisition-archived-tag">
-                            Archivado
+                        <span className="internal-requisition-badges">
+                          <span className={`internal-requisition-badge ${
+                            ESTADO_BADGE_CLASSES[request.estado] || 'is-neutral'
+                          }`}>
+                            {etiquetaEnum(request.estado)}
                           </span>
-                        )}
+                          {esAdmin && request.archivado && (
+                            <span className="internal-requisition-badge is-neutral">Archivado</span>
+                          )}
+                        </span>
                       </td>
                       <td>
                         <span className={`internal-requisition-badge ${
@@ -829,6 +830,7 @@ export default function RegistrarReposicionEnfermeria() {
                 </button>
               </header>
 
+              {mensajeExito && <div className="internal-requisition-alert is-success" role="status">{mensajeExito}</div>}
               {errorArchivadas && (
                 <div className="internal-requisition-alert is-error" role="alert">
                   {errorArchivadas}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
@@ -13,6 +13,7 @@ import { fechaServidor } from '../utils/fechas';
 import Modal from '../components/ui/Modal';
 import useConfirm from '../hooks/useConfirm';
 import { etiquetaEstado } from '../utils/estados';
+import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 
 const CATEGORIAS = [
   { key: 'MEDICACION', label: 'Medicación', icon: '💊' },
@@ -37,6 +38,7 @@ const COLLATOR_NATURAL = new Intl.Collator('es', { numeric: true, sensitivity: '
 export default function ControlMovil() {
   const confirmar = useConfirm();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const {
     estado: estadoControlGuardia,
@@ -44,6 +46,12 @@ export default function ControlMovil() {
     error: errorEstadoControl,
     refrescar: refrescarEstadoControl,
   } = useControlMovilEstado();
+  // Aviso al llegar desde Incidentes después de finalizar una atención: se muestra una vez
+  // (se borra del historial, así no vuelve al recargar) y desaparece cuando el control queda hecho
+  const [avisoControl] = useState(() => location.state?.avisoControl || '');
+  useEffect(() => {
+    if (location.state?.avisoControl) navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, location.state, navigate]);
   const [tab, setTab] = useState('nuevo');
   const [plantilla, setPlantilla] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -415,7 +423,7 @@ export default function ControlMovil() {
           <strong style={S.itemName}>{item.nombre}</strong>
           <span style={S.itemMeta}>
             {item.tipo === 'CONSUMIBLE'
-              ? `Requerido: ${recomendada} · Registrado: ${cantidad === '' ? '—' : cantidad} ${item.unidadMedida || ''}`
+              ? `Requerido: ${recomendada} · En inventario: ${item.cantidadActual ?? '—'} · Registrado: ${cantidad === '' ? '—' : cantidad} ${item.unidadMedida || ''}`
               : `Stock estándar: ${recomendada} ${item.unidadMedida || ''}`}
           </span>
           <span className={`control-item-status ${
@@ -464,7 +472,7 @@ export default function ControlMovil() {
                 setMasAbiertoPorInsumo((previo) => ({ ...previo, [id]: !previo[id] }));
                 if (cantidad === '') actualizarCantidad(id, recomendada);
               }}
-            >+ más</button>
+            >Más cantidad</button>
             {masAbiertoPorInsumo[id] && (
               <div style={S.stepper} aria-label={`Ajuste por encima del recomendado para ${item.nombre}`}>
                 <button type="button" className="control-step-button" style={S.stepButton} onClick={() => actualizarCantidad(id, Math.max(0, Number(cantidad || 0) - 1))} aria-label="Restar una unidad">−</button>
@@ -597,7 +605,7 @@ export default function ControlMovil() {
                   onClick={() => setMotivoPorInsumo((previo) => ({ ...previo, [id]: previo[id] === motivo ? '' : motivo }))}
                 >{motivo}</button>
               ))}
-              <button type="button" className="control-note-toggle" style={S.noteToggle} onClick={() => setNotaAbiertaPorInsumo((previo) => ({ ...previo, [id]: !previo[id] }))}>+ nota</button>
+              <button type="button" className="control-note-toggle" style={S.noteToggle} onClick={() => setNotaAbiertaPorInsumo((previo) => ({ ...previo, [id]: !previo[id] }))}>Agregar nota</button>
             </div>
             {notaAbiertaPorInsumo[id] && (
               <input
@@ -648,14 +656,14 @@ export default function ControlMovil() {
       const pendientes = currentCategory.insumos.filter((item) => !itemCompleto(item));
       const consumiblesPendientes = pendientes.filter((item) => item.tipo === 'CONSUMIBLE');
       const equiposPendientes = pendientes.filter((item) => item.tipo === 'REUTILIZABLE');
-      const cantidadesFinales = consumiblesPendientes.map((item) => ({
-        insumoId: item.insumoId,
-        cantidad: item.cantidadRecomendada === null
-          || item.cantidadRecomendada === undefined
-          || item.cantidadRecomendada === ''
-          ? Number.NaN
-          : Number(item.cantidadRecomendada),
-      }));
+      // Se toma el stock actual del móvil (Inventario del móvil); si no viniera, la cantidad recomendada
+      const cantidadesFinales = consumiblesPendientes.map((item) => {
+        const base = item.cantidadActual ?? item.cantidadRecomendada;
+        return {
+          insumoId: item.insumoId,
+          cantidad: base === null || base === undefined || base === '' ? Number.NaN : Number(base),
+        };
+      });
       const cantidadInvalida = cantidadesFinales.find(({ cantidad }) => (
         !Number.isInteger(cantidad) || cantidad < 0
       ));
@@ -669,7 +677,7 @@ export default function ControlMovil() {
           insumo,
           cantidad: cantidadInvalida.cantidad,
         });
-        setError(`No se puede completar la sección: la cantidad recomendada de ${insumo?.nombre || 'un insumo'} no es válida.`);
+        setError(`No se puede completar la sección: la cantidad en inventario de ${insumo?.nombre || 'un insumo'} no es válida.`);
         return;
       }
 
@@ -695,8 +703,8 @@ export default function ControlMovil() {
 
       if (pendientes.length > 0) {
         const confirmacion = equiposPendientes.length > 0
-          ? `¿Completar “${currentCategory.label}” con las cantidades recomendadas y confirmar que los equipos reutilizables sin estado definido están operativos y aprobaron sus pruebas?`
-          : `¿Asignar la cantidad recomendada a los consumibles pendientes de “${currentCategory.label}”?`;
+          ? `¿Completar “${currentCategory.label}” con las cantidades que figuran en Inventario del móvil y confirmar que los equipos reutilizables sin estado definido están operativos y aprobaron sus pruebas?`
+          : `¿Cargar en los consumibles pendientes de “${currentCategory.label}” las cantidades que figuran en Inventario del móvil?`;
         if (!(await confirmar({ titulo: 'Completar sección', mensaje: confirmacion, textoConfirmar: 'Completar' }))) return;
       }
 
@@ -847,10 +855,18 @@ export default function ControlMovil() {
     <div className="controlPage" style={S.page}>
       <Sidebar />
       <main className="controlMain" style={S.main}>
-        <header className="sigem-sticky-top" style={S.header}>
-          <div className="control-heading">
-            <p style={S.overline}>Control de móvil</p>
-            <h1 style={S.h1}>Control del móvil asignado</h1>
+        <EncabezadoSeccion
+          antetitulo="Control de móvil"
+          titulo="Control del móvil asignado"
+          acciones={
+            <div className="control-progress" style={S.progressPill}>
+              <span>{completados} de {plantilla.length} ítems completados</span>
+              <div className="control-progress-track" role="progressbar" aria-valuenow={completados} aria-valuemin={0} aria-valuemax={plantilla.length}>
+                <span style={{ width: `${plantilla.length ? (completados / plantilla.length) * 100 : 0}%` }} />
+              </div>
+            </div>
+          }
+        >
             <div className="control-assignment">
               {guardiaActual?.movil && (
                 <span><strong>Móvil</strong> {guardiaActual.movil.numeroInterno || guardiaActual.movil.patente}</span>
@@ -860,15 +876,14 @@ export default function ControlMovil() {
                 <span><strong>Guardia desde</strong> {fechaServidor(guardiaActual.fechaInicio).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</span>
               )}
             </div>
-          </div>
-          <div className="control-progress" style={S.progressPill}>
-            <span>{completados} de {plantilla.length} ítems completados</span>
-            <div className="control-progress-track" role="progressbar" aria-valuenow={completados} aria-valuemin={0} aria-valuemax={plantilla.length}>
-              <span style={{ width: `${plantilla.length ? (completados / plantilla.length) * 100 : 0}%` }} />
-            </div>
-          </div>
-        </header>
+        </EncabezadoSeccion>
 
+        {avisoControl && !estadoControlGuardia?.controlCompletado && !resultado && (
+          <div className="aviso-control-incidente" role="alert">
+            <strong>Control del móvil obligatorio</strong>
+            <span>{avisoControl}</span>
+          </div>
+        )}
         {mensaje && <div role="status" style={S.success}>{mensaje}</div>}
         {error && <div role="alert" style={S.error}>{error}</div>}
         {errorEstadoControl && (
@@ -1009,7 +1024,7 @@ export default function ControlMovil() {
                             <strong>{fechaServidor(control.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</strong>
                             <div style={S.meta}>Móvil {control.movilNumeroInterno} · {control.movilPatente}</div>
                           </div>
-                          <span style={resultBadge(control.resultado)}>{control.resultado}</span>
+                          <span style={resultBadge(control.resultado)}>{etiquetaEstado(control.resultado)}</span>
                         </div>
                         <div style={S.controlStats}>
                           <span><strong>{control.totalFaltantes}</strong> faltantes</span>
@@ -1088,7 +1103,7 @@ export default function ControlMovil() {
                           <span className="controlHistoryChevron" aria-hidden="true" />
                         </summary>
                         <div className="controlHistoryTableWrap">
-                          <table className="controlHistoryTable">
+                          <table className="controlHistoryTable tabla-apilable">
                             <thead>
                               <tr>
                                 <th>Elemento</th>

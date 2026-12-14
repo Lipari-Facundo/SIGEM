@@ -333,3 +333,44 @@ textarea.ui-input { min-height: 5.5rem; resize: vertical; }
   /* Las acciones de la fila se alinean a la izquierda y pueden bajar de renglón */
   table.tabla-apilable > tbody > tr > td > div { justify-content: flex-start !important; flex-wrap: wrap; }
 }
+
+/* ─── Encabezado de sección (banda verde redondeada, igual en todas las pantallas) ─── */
+.encabezado-seccion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--spacing-4);
+  margin-bottom: var(--spacing-5);
+  padding: var(--spacing-5) var(--spacing-6);
+  border-radius: var(--radius-lg);
+  background: var(--color-hero);
+  color: var(--color-on-hero);
+  box-shadow: var(--shadow-md);
+}
+.encabezado-seccion__textos { min-width: 0; flex: 1 1 320px; }
+.encabezado-seccion .encabezado-seccion__textos > h1 { margin: 0; color: var(--color-on-hero); font-size: var(--font-size-2xl); line-height: var(--line-height-heading); overflow-wrap: anywhere; }
+.encabezado-seccion__antetitulo {
+  margin: 0 0 var(--spacing-1);
+  color: color-mix(in srgb, var(--color-on-hero) 82%, transparent);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.encabezado-seccion__descripcion { margin: var(--spacing-1) 0 0; color: color-mix(in srgb, var(--color-on-hero) 88%, transparent); font-size: var(--font-size-sm); }
+.encabezado-seccion__acciones { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--spacing-2); }
+.encabezado-seccion__acciones small { color: color-mix(in srgb, var(--color-on-hero) 85%, transparent); }
+/* Botones sobre el verde: el principal claro, el secundario con borde */
+.encabezado-seccion .ui-btn--primary { background: var(--color-surface); color: var(--color-primary-strong); }
+.encabezado-seccion .ui-btn--secondary { background: transparent; color: var(--color-on-hero); border-color: color-mix(in srgb, var(--color-on-hero) 55%, transparent); }
+@media (hover: hover) {
+  .encabezado-seccion .ui-btn--primary:hover:not(:disabled) { background: var(--color-surface-hover); }
+  .encabezado-seccion .ui-btn--secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--color-on-hero) 14%, transparent); border-color: var(--color-on-hero); }
+}
+.encabezado-seccion .ui-btn:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-on-hero) 60%, transparent); }
+@media (max-width: 640px) {
+  .encabezado-seccion { padding: var(--spacing-4); }
+  .encabezado-seccion .encabezado-seccion__textos > h1 { font-size: var(--font-size-xl); }
+  .encabezado-seccion__acciones { width: 100%; justify-content: flex-start; }
+}
