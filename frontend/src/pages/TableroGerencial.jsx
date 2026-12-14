@@ -33,13 +33,13 @@ const PESTANAS = [
 
 const ETIQUETA = {
   OPERATIVO: 'Operativo', EN_SERVICIO: 'En servicio', EN_TRASLADO: 'En traslado', EN_MANTENIMIENTO: 'En mantenimiento', FUERA_DE_SERVICIO: 'Fuera de servicio',
-  FUNCIONANDO: 'Funcionando', AVERIADO: 'Averiado', BAJA: 'De baja', DISPONIBLE: 'Disponible', EN_USO: 'En uso',
+  FUNCIONANDO: 'Funcionando', AVERIADO: 'Averiado', BAJA: 'Baja', DISPONIBLE: 'Disponible', EN_USO: 'En uso', MANTENIMIENTO: 'Mantenimiento',
   PENDIENTE: 'Pendiente', EN_PROCESO: 'En proceso', PARCIAL: 'Parcial', COMPLETADA: 'Completada',
   RECHAZADA: 'Rechazada', CANCELADA: 'Cancelada', PENDIENTE_REASIGNACION: 'Pend. reasignación',
   FINALIZADO: 'Finalizado', RECHAZADO: 'Rechazado', CANCELADO: 'Cancelado',
 };
 const etiqueta = (clave) => ETIQUETA[clave] || etiquetaEstado(clave);
-// BAJA es "De baja" en equipos y "Baja" en prioridad: la prioridad tiene su propio texto
+// La prioridad tiene su propio texto (no comparte claves con los estados)
 const etiquetaPrioridad = (clave) => ({ ALTA: 'Alta', MEDIA: 'Media', BAJA: 'Baja' }[clave] || clave);
 
 const PRESETS = [
@@ -431,8 +431,8 @@ export default function TableroGerencial() {
             <section className="tablero-seccion">
               <div className="tablero-kpis">
                 <KpiCard icon="🩺" label="Equipos registrados" value={equipos.total ?? 0} meta="Estado actual" />
-                <KpiCard icon="✅" label="En servicio" value={(equipos.total ?? 0) - (equipos.porEstado?.EN_MANTENIMIENTO || 0) - (equipos.porEstado?.AVERIADO || 0) - (equipos.porEstado?.BAJA || 0)} meta="Excluye mantenimiento, averiados y bajas" />
-                <KpiCard icon="🔧" label="En mantenimiento" value={equipos.porEstado?.EN_MANTENIMIENTO || 0} meta="Equipos" />
+                <KpiCard icon="✅" label="En servicio" value={(equipos.porEstado?.OPERATIVO || 0) + (equipos.porEstado?.DISPONIBLE || 0)} meta="Operativos y disponibles" />
+                <KpiCard icon="🔧" label="En mantenimiento" value={equipos.porEstado?.MANTENIMIENTO || 0} meta="Equipos" />
                 <KpiCard icon="⚠️" label="Averiados" value={equipos.porEstado?.AVERIADO || 0} meta="Equipos" />
               </div>
               <div className="tablero-grilla">

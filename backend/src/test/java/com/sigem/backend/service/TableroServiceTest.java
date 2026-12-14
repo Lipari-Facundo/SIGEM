@@ -1,12 +1,15 @@
 package com.sigem.backend.service;
 
 import com.sigem.backend.model.CategoriaInsumo;
+import com.sigem.backend.model.AsignacionEquipo;
 import com.sigem.backend.model.EquipoMedico;
 import com.sigem.backend.model.EstadoEquipoMedico;
 import com.sigem.backend.model.EstadoReposicion;
 import com.sigem.backend.model.Insumo;
 import com.sigem.backend.model.SolicitudReposicion;
 import com.sigem.backend.model.StockDepositoCentral;
+import com.sigem.backend.model.TipoEquipoMedico;
+import com.sigem.backend.repository.AsignacionEquipoRepository;
 import com.sigem.backend.repository.EquipoMedicoRepository;
 import com.sigem.backend.repository.SolicitudReposicionRepository;
 import com.sigem.backend.repository.StockDepositoCentralRepository;
@@ -30,18 +33,15 @@ class TableroServiceTest {
     @Mock private StockDepositoCentralRepository stockRepository;
     @Mock private SolicitudReposicionRepository solicitudRepository;
     @Mock private EquipoMedicoRepository equipoRepository;
+    @Mock private AsignacionEquipoRepository asignacionRepository;
 
     private TableroService service;
 
     @BeforeEach
     void setUp() {
-        service = new TableroService(stockRepository, solicitudRepository, equipoRepository);
+        service = new TableroService(stockRepository, solicitudRepository, equipoRepository, asignacionRepository);
         lenient().when(stockRepository.findByActivoTrueAndInsumoActivoTrueOrderByInsumoCategoriaAscInsumoNombreAsc())
                 .thenReturn(List.of(stock("Gasas", 0, 10), stock("Guantes", 4, 10), stock("Suero", 50, 10)));
-        lenient().when(equipoRepository.findAll()).thenReturn(List.of(
-                equipo("Desfibrilador", EstadoEquipoMedico.FUNCIONANDO),
-                equipo("Monitor", EstadoEquipoMedico.EN_MANTENIMIENTO),
-                equipo("Aspirador", EstadoEquipoMedico.MANTENIMIENTO)));
     }
 
     private static StockDepositoCentral stock(String nombre, int actual, int minimo) {
@@ -55,11 +55,21 @@ class TableroServiceTest {
         return s;
     }
 
-    private static EquipoMedico equipo(String nombre, EstadoEquipoMedico estado) {
+    private static EquipoMedico equipo(long id, String tipo, String serie, EstadoEquipoMedico estado) {
         EquipoMedico e = new EquipoMedico();
-        e.setNombre(nombre);
+        e.setId(id);
+        e.setNombre(tipo == null ? "Electrocardiograma" : tipo);
+        e.setTipoEquipo(tipo == null ? null : new TipoEquipoMedico(tipo, tipo));
+        e.setNumeroSerie(serie);
         e.setEstado(estado);
         return e;
+    }
+
+    private static AsignacionEquipo asignacion(EquipoMedico equipo) {
+        AsignacionEquipo a = new AsignacionEquipo();
+        a.setEquipo(equipo);
+        a.setActivo(true);
+        return a;
     }
 
     private static SolicitudReposicion solicitud(boolean interna, EstadoReposicion estado, LocalDateTime fecha, LocalDateTime gestion) {
@@ -107,13 +117,43 @@ class TableroServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void unificaLosEstadosDeMantenimientoDeLosEquipos() {
+    void agrupaLosEquiposEnLosCincoEstadosDeLaPantallaDeEquiposMedicos() {
         lenient().when(solicitudRepository.findAll()).thenReturn(List.of());
+        EquipoMedico enMovil = equipo(1, "CARDIODESFIBRILADOR", "CDF-2023-0001", EstadoEquipoMedico.FUNCIONANDO);
+        lenient().when(equipoRepository.findAll()).thenReturn(List.of(
+                enMovil,
+                equipo(2, "CARDIODESFIBRILADOR", "CDF-2023-0002", EstadoEquipoMedico.FUNCIONANDO),
+                equipo(3, "RESPIRADOR", "RSP-2022-0001", EstadoEquipoMedico.DISPONIBLE),
+                equipo(4, "RESPIRADOR", "RSP-2022-0002", EstadoEquipoMedico.EN_MANTENIMIENTO),
+                equipo(5, "ELECTROCARDIOGRAFO", "ECG-2021-0001", EstadoEquipoMedico.MANTENIMIENTO),
+                equipo(6, "ELECTROCARDIOGRAFO", "ECG-2021-0002", EstadoEquipoMedico.FUERA_DE_SERVICIO),
+                equipo(7, "ELECTROCARDIOGRAFO", "ECG-2021-0003", EstadoEquipoMedico.AVERIADO),
+                equipo(8, "RESPIRADOR", "RSP-2022-0003", EstadoEquipoMedico.BAJA)));
+        lenient().when(asignacionRepository.findByActivoTrueOrderByFechaAsignacionDesc())
+                .thenReturn(List.of(asignacion(enMovil)));
 
         Map<String, Object> equipos = (Map<String, Object>) service.resumen(null, null).get("equipos");
+        Map<String, Long> porEstado = (Map<String, Long>) equipos.get("porEstado");
 
-        assertEquals(3, equipos.get("total"));
-        assertEquals(2L, ((Map<String, Long>) equipos.get("porEstado")).get("EN_MANTENIMIENTO"));
-        assertEquals(2, ((List<?>) equipos.get("fueraDeServicio")).size());
+        assertEquals(List.of("OPERATIVO", "DISPONIBLE", "MANTENIMIENTO", "AVERIADO", "BAJA"), List.copyOf(porEstado.keySet()));
+        assertEquals(Map.of("OPERATIVO", 1L, "DISPONIBLE", 2L, "MANTENIMIENTO", 2L, "AVERIADO", 2L, "BAJA", 1L), porEstado);
+        assertEquals(8, equipos.get("total"));
+        assertEquals(4, ((List<?>) equipos.get("fueraDeServicio")).size());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void noCuentaLosEquiposViejosSinTipoQueLaPantallaDeEquiposNoMuestra() {
+        lenient().when(solicitudRepository.findAll()).thenReturn(List.of());
+        lenient().when(equipoRepository.findAll()).thenReturn(List.of(
+                equipo(1, "ELECTROCARDIOGRAFO", "ECG-2024-0011", EstadoEquipoMedico.EN_MANTENIMIENTO),
+                equipo(2, null, "INS-313", EstadoEquipoMedico.EN_MANTENIMIENTO)));
+
+        Map<String, Object> equipos = (Map<String, Object>) service.resumen(null, null).get("equipos");
+        List<Map<String, Object>> fuera = (List<Map<String, Object>>) equipos.get("fueraDeServicio");
+
+        assertEquals(1, equipos.get("total"));
+        assertEquals(1, fuera.size());
+        assertEquals("ECG-2024-0011", fuera.get(0).get("numeroSerie"));
     }
 }

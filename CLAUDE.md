@@ -21,6 +21,8 @@ Monorepo con dos apps independientes. Todo el dominio (código, mensajes, commit
 | Correr backend contra Postgres local (Docker, base `sigem_dev`) | `backend/` | `.\scripts\run-local-docker.ps1` (1ª vez `-Seed`: crea `admin`/`admin123`) |
 | Cargar datos demo (backend local corriendo) | `backend/` | `.\scripts\seed-local-demo.ps1` (usuarios de cada rol con `Demo1234` puesta en la base, 6 móviles, equipos médicos). Los usuarios creados por la app reciben contraseña temporal por mail |
 | Limpiar inconsistencias y cargar 90 días de actividad para los reportes (solo Docker local, repetible) | `backend/` | `.\scripts\cargar-datos-reportes-local.ps1` |
+| Backup completo de PRODUCCIÓN en SQL de texto (solo lee; pide la contraseña; queda en `%USERPROFILE%\SIGEM-backups`) | `backend/` | `.\scripts\backup-supabase.ps1` |
+| Limpiar PRODUCCIÓN y cargar demo (borra usuarios y actividad; exige backup del día y confirmación escrita; una transacción) | `backend/` | `.\scripts\aplicar-limpieza-produccion.ps1` |
 | Instalar frontend | `frontend/` | `npm ci` |
 | Dev server (proxy `/api` → `:8081`) | `frontend/` | `npm run dev` |
 | Lint frontend | `frontend/` | `npm run lint` |
@@ -61,7 +63,7 @@ Línea base (2026-12-07): 71 tests backend, 66 pasan y 5 se saltean (`FlywayPost
 
 - Editar una migración ya existente en `db/migration` (rompe el checksum en Supabase) ni tocar `flyway_schema_history` a mano.
 - Habilitar `ddl-auto=update`, `baseline-on-migrate`, `flyway clean`/`repair` ni ejecutar `schema.sql` (es heredado, no es fuente de verdad).
-- Apuntar tests, el perfil `bootstrap` o los scripts de seed a Supabase (es la base de PRODUCCIÓN) o a una base compartida. Para probar, usar el Postgres local en Docker.
+- Apuntar tests, el perfil `bootstrap` o los scripts de seed a Supabase (es la base de PRODUCCIÓN) o a una base compartida. Para probar, usar el Postgres local en Docker. Única excepción: `aplicar-limpieza-produccion.ps1`, solo a pedido explícito del equipo, con backup del día y ensayo previo sobre una copia local.
 - Commitear secretos. `backend/src/main/resources/application-local.properties` **está trackeado y tiene credenciales locales**: no leerlo, no copiar su contenido, no agregar más.
 - Hacer push, deploy o cambios en Render/Netlify/Supabase sin pedido explícito.
 - Tocar `local_test.java` / `remoto_test.java` (raíz, UTF-16, no forman parte del build).

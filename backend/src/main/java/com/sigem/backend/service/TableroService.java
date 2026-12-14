@@ -1,11 +1,13 @@
 package com.sigem.backend.service;
 
 import com.sigem.backend.config.RelojConfig;
+import com.sigem.backend.model.AsignacionEquipo;
 import com.sigem.backend.model.EquipoMedico;
 import com.sigem.backend.model.EstadoEquipoMedico;
 import com.sigem.backend.model.EstadoReposicion;
 import com.sigem.backend.model.SolicitudReposicion;
 import com.sigem.backend.model.StockDepositoCentral;
+import com.sigem.backend.repository.AsignacionEquipoRepository;
 import com.sigem.backend.repository.EquipoMedicoRepository;
 import com.sigem.backend.repository.SolicitudReposicionRepository;
 import com.sigem.backend.repository.StockDepositoCentralRepository;
@@ -21,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -34,13 +37,16 @@ public class TableroService {
     private final StockDepositoCentralRepository stockRepository;
     private final SolicitudReposicionRepository solicitudRepository;
     private final EquipoMedicoRepository equipoRepository;
+    private final AsignacionEquipoRepository asignacionRepository;
 
     public TableroService(StockDepositoCentralRepository stockRepository,
                           SolicitudReposicionRepository solicitudRepository,
-                          EquipoMedicoRepository equipoRepository) {
+                          EquipoMedicoRepository equipoRepository,
+                          AsignacionEquipoRepository asignacionRepository) {
         this.stockRepository = stockRepository;
         this.solicitudRepository = solicitudRepository;
         this.equipoRepository = equipoRepository;
+        this.asignacionRepository = asignacionRepository;
     }
 
     /** {@code desde}/{@code hasta} son días en hora de Argentina; null = sin límite. */
@@ -124,24 +130,36 @@ public class TableroService {
 
     // ─── Equipos médicos (estado actual) ─────────────────────────────────
 
+    /** Tipos que maneja el módulo de Equipos médicos: los demás registros son anteriores y no se muestran. */
+    private static final Set<String> TIPOS_EQUIPO = Set.of("ELECTROCARDIOGRAFO", "CARDIODESFIBRILADOR", "RESPIRADOR");
+    /** Los mismos 5 estados (y en el mismo orden) que el filtro de la pantalla de Equipos médicos. */
+    private static final List<String> ESTADOS_EQUIPO = List.of("OPERATIVO", "DISPONIBLE", "MANTENIMIENTO", "AVERIADO", "BAJA");
+
     private Map<String, Object> resumenEquipos() {
-        List<EquipoMedico> equipos = equipoRepository.findAll();
-        Map<String, Long> porEstado = equipos.stream()
-                .map(e -> estadoNormalizado(e.getEstado()))
+        List<EquipoMedico> equipos = equipoRepository.findAll().stream()
+                .filter(e -> e.getTipoEquipo() != null && TIPOS_EQUIPO.contains(e.getTipoEquipo().getCodigo()))
+                .toList();
+        Set<Long> asignadosAMovil = asignacionRepository.findByActivoTrueOrderByFechaAsignacionDesc().stream()
+                .map(AsignacionEquipo::getEquipo)
                 .filter(Objects::nonNull)
-                .collect(Collectors.groupingBy(e -> e, LinkedHashMap::new, Collectors.counting()));
+                .map(EquipoMedico::getId)
+                .collect(Collectors.toSet());
+
+        Map<String, Long> porEstado = new LinkedHashMap<>();
+        ESTADOS_EQUIPO.forEach(estado -> porEstado.put(estado, 0L));
+        equipos.forEach(e -> porEstado.merge(estadoUnificado(e, asignadosAMovil), 1L, Long::sum));
 
         List<Map<String, Object>> fueraDeServicio = equipos.stream()
                 .filter(e -> {
-                    String estado = estadoNormalizado(e.getEstado());
-                    return "EN_MANTENIMIENTO".equals(estado) || "AVERIADO".equals(estado);
+                    String estado = estadoUnificado(e, asignadosAMovil);
+                    return "MANTENIMIENTO".equals(estado) || "AVERIADO".equals(estado);
                 })
                 .sorted(Comparator.comparing(EquipoMedico::getNombre, Comparator.nullsLast(String::compareToIgnoreCase)))
                 .map(e -> {
                     Map<String, Object> fila = new LinkedHashMap<>();
                     fila.put("nombre", e.getNombre());
                     fila.put("numeroSerie", e.getNumeroSerie());
-                    fila.put("estado", estadoNormalizado(e.getEstado()));
+                    fila.put("estado", estadoUnificado(e, asignadosAMovil));
                     return fila;
                 })
                 .toList();
@@ -153,10 +171,17 @@ public class TableroService {
         return resumen;
     }
 
-    /** El estado histórico MANTENIMIENTO se informa junto con EN_MANTENIMIENTO. */
-    private static String estadoNormalizado(EstadoEquipoMedico estado) {
-        if (estado == null) return null;
-        return "MANTENIMIENTO".equals(estado.name()) ? "EN_MANTENIMIENTO" : estado.name();
+    /**
+     * Misma regla que la pantalla de Equipos médicos: varios valores guardados significan lo mismo.
+     * Operativo = asignado a un móvil · Disponible = funcionando en el depósito · Mantenimiento ·
+     * Averiado (incluye "fuera de servicio") · Baja.
+     */
+    private static String estadoUnificado(EquipoMedico equipo, Set<Long> asignadosAMovil) {
+        EstadoEquipoMedico estado = equipo.getEstado();
+        if (estado == EstadoEquipoMedico.BAJA) return "BAJA";
+        if (estado == EstadoEquipoMedico.EN_MANTENIMIENTO || estado == EstadoEquipoMedico.MANTENIMIENTO) return "MANTENIMIENTO";
+        if (estado == EstadoEquipoMedico.AVERIADO || estado == EstadoEquipoMedico.FUERA_DE_SERVICIO) return "AVERIADO";
+        return asignadosAMovil.contains(equipo.getId()) ? "OPERATIVO" : "DISPONIBLE";
     }
 
     // ─── Utilidades ──────────────────────────────────────────────────────
