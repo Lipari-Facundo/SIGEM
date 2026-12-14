@@ -8,6 +8,7 @@
 --  3. Corrige los catalogos: planillas de prueba archivadas, planillas reales de traslado y apoyo, stock completo.
 --  4. Crea usuarios de demostracion @sigem.com de todos los roles (contrasena Demo1234).
 --  5. Carga 180 dias de actividad coherente para los reportes (marca [demo]).
+--    Limite conocido: no descuenta stock del deposito ni de los moviles (las cantidades quedan en la planilla).
 
 \set ON_ERROR_STOP on
 BEGIN;
@@ -25,6 +26,9 @@ BEGIN
   IF (SELECT count(*) FROM conservar) <> 4 THEN
     RAISE EXCEPTION 'Se esperaban 4 cuentas a conservar (admin + 3 mails) y se encontraron %. No se cambia nada.',
       (SELECT count(*) FROM conservar);
+  END IF;
+  IF (SELECT rol FROM usuarios WHERE lower(email) = 'lara@gmail.com') <> 'JEF' THEN
+    RAISE EXCEPTION 'lara@gmail.com debe ser coordinadora (JEF): se usa como responsable del historial de equipos.';
   END IF;
 END $$;
 SELECT 'Se conserva: ' || username || ' (' || rol || ')' AS cuentas FROM conservar ORDER BY rol;
@@ -59,6 +63,14 @@ UPDATE usuarios u SET username = 'borrar_' || u.id, email = 'borrar_' || u.id ||
    AND (u.username IN (SELECT username FROM demo_usuarios)
         OR lower(u.email) IN (SELECT username || '@sigem.com' FROM demo_usuarios)
         OR u.dni IN (SELECT dni FROM demo_usuarios));
+
+DO $$
+BEGIN
+  -- Nunca pisar una cuenta real con un usuario demo
+  IF EXISTS (SELECT 1 FROM conservar c JOIN demo_usuarios d ON d.username = c.username) THEN
+    RAISE EXCEPTION 'Una cuenta que se conserva tiene el mismo usuario que un usuario demo. No se cambia nada.';
+  END IF;
+END $$;
 
 INSERT INTO usuarios (username, password, nombre, apellido, dni, email, telefono, fecha_nacimiento, domicilio,
                       rol, disponible, activo, intentos_fallidos, debe_cambiar_password)
@@ -207,6 +219,11 @@ BEGIN
                string_agg(i.nombre || ': ' || it.cantidad_entregada, ', '), NULL, inicio + interval '6 hours'
           FROM solicitud_reposicion_item it JOIN insumos i ON i.id = it.insumo_id WHERE it.solicitud_id = sol_id;
       END IF;
+      IF estado_sol = 'RECHAZADA' THEN
+        INSERT INTO solicitud_reposicion_gestion (solicitud_id, coordinador_id, accion, detalle, observaciones, fecha)
+        VALUES (sol_id, coordinadores[1 + ((dia + 1) % array_length(coordinadores, 1))], 'RECHAZO', 'Solicitud rechazada',
+                'Sin stock en el depósito central', inicio + interval '6 hours');
+      END IF;
     END IF;
 
     FOR slot IN 0..2 LOOP
@@ -251,7 +268,8 @@ BEGIN
         numero := numero + 1;
         r := random();
         prioridad := CASE WHEN r < 0.30 THEN 'ALTA' WHEN r < 0.70 THEN 'MEDIA' ELSE 'BAJA' END;
-        asig := inicio + make_interval(mins => 30 + floor(random() * 600)::int);
+        -- Asignacion, llegada y cierre siempre dentro de la guardia (12 h)
+        asig := inicio + make_interval(mins => 30 + floor(random() * 540)::int);
         llegada := asig + make_interval(mins => CASE prioridad WHEN 'ALTA' THEN 6 WHEN 'MEDIA' THEN 12 ELSE 20 END
                                                  + floor(random() * 12)::int);
         cierre := llegada + make_interval(mins => 25 + floor(random() * 80)::int);
@@ -323,6 +341,10 @@ BEGIN
                  fin + interval '3 hours'
             FROM solicitud_reposicion_item it JOIN insumos i ON i.id = it.insumo_id WHERE it.solicitud_id = sol_id;
         END IF;
+        IF estado_sol = 'RECHAZADA' THEN
+          INSERT INTO solicitud_reposicion_gestion (solicitud_id, coordinador_id, accion, detalle, observaciones, fecha)
+          VALUES (sol_id, jef, 'RECHAZO', 'Solicitud rechazada', 'Sin stock en el depósito central', fin + interval '3 hours');
+        END IF;
         IF dia <= 14 THEN
           INSERT INTO notificaciones (usuario_id, solicitud_id, mensaje, leida, fecha_creacion, tipo, compartida)
           VALUES (jef, sol_id, 'Nueva solicitud de reposición del móvil', dia > 2, fin - interval '2 hours',
@@ -337,7 +359,8 @@ BEGIN
   INSERT INTO mantenimientos_equipos (equipo_id, tipo, fecha_realizacion, responsable_id, actor_id, observaciones,
                                       actor_nombre_snapshot, responsable_nombre_snapshot, tipo_equipo_snapshot,
                                       numero_serie_snapshot, marca_snapshot, modelo_snapshot)
-  SELECT e.id, CASE WHEN random() < 0.8 THEN 'PREVENTIVO' ELSE 'CORRECTIVO' END,
+  -- Solo preventivos: un correctivo real lleva su movimiento de envio y recepcion
+  SELECT e.id, 'PREVENTIVO',
          (current_date - (5 + floor(random() * 170)::int)),
          enf_u.id, jef_u.id, '[demo] Revisión periódica',
          jef_u.nombre || ' ' || jef_u.apellido, enf_u.nombre || ' ' || enf_u.apellido,

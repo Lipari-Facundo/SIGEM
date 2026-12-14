@@ -63,7 +63,7 @@ Línea base (2026-12-07): 71 tests backend, 66 pasan y 5 se saltean (`FlywayPost
 
 - Editar una migración ya existente en `db/migration` (rompe el checksum en Supabase) ni tocar `flyway_schema_history` a mano.
 - Habilitar `ddl-auto=update`, `baseline-on-migrate`, `flyway clean`/`repair` ni ejecutar `schema.sql` (es heredado, no es fuente de verdad).
-- Apuntar tests, el perfil `bootstrap` o los scripts de seed a Supabase (es la base de PRODUCCIÓN) o a una base compartida. Para probar, usar el Postgres local en Docker.
+- Apuntar tests, el perfil `bootstrap` o los scripts de seed a Supabase (es la base de PRODUCCIÓN) o a una base compartida. Para probar, usar el Postgres local en Docker. Única excepción: `aplicar-limpieza-produccion.ps1`, solo a pedido explícito del equipo, con backup del día y ensayo previo sobre una copia local.
 - Commitear secretos. `backend/src/main/resources/application-local.properties` **está trackeado y tiene credenciales locales**: no leerlo, no copiar su contenido, no agregar más.
 - Hacer push, deploy o cambios en Render/Netlify/Supabase sin pedido explícito.
 - Tocar `local_test.java` / `remoto_test.java` (raíz, UTF-16, no forman parte del build).
