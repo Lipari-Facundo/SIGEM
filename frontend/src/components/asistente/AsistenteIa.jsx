@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Button from '../ui/Button';
 import Icono from '../ui/Icono';
+import useConfirm from '../../hooks/useConfirm';
 import { tableroService } from '../../services/api';
 import { MAX_LARGO, nuevoId, pedidoDesdeConversacion } from './conversacion';
 import './AsistenteIa.css';
@@ -31,7 +32,25 @@ export default function AsistenteIa({ desde, hasta, iaHabilitada, onCerrar }) {
     if (!deshabilitado) campoRef.current?.focus();
   }, [deshabilitado]);
 
-  const cerrar = () => onCerrar();
+  const confirmar = useConfirm();
+  const confirmando = useRef(false);
+
+  // Cerrar borra la conversación: si hay mensajes, se avisa antes (los informes se descargan antes de cerrar).
+  const cerrar = async () => {
+    if (confirmando.current) return;
+    if (mensajes.length > 0) {
+      confirmando.current = true;
+      const seguir = await confirmar({
+        titulo: 'Cerrar el asistente',
+        mensaje: 'Se va a borrar la conversación y los informes que no descargaste. Al volver a abrirlo empieza una consulta nueva.',
+        textoConfirmar: 'Cerrar y borrar',
+        tono: 'danger',
+      });
+      confirmando.current = false;
+      if (!seguir) return;
+    }
+    onCerrar();
+  };
 
   useEffect(() => {
     const alPresionar = (e) => {
