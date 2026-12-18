@@ -3,6 +3,7 @@ package com.sigem.backend.controller;
 import com.sigem.backend.dto.UsuarioDTO;
 import com.sigem.backend.model.Rol;
 import com.sigem.backend.model.Usuario;
+import com.sigem.backend.service.ExportacionUsuariosExcel;
 import com.sigem.backend.service.MailService;
 import com.sigem.backend.service.UsuarioService;
 import jakarta.validation.ConstraintViolation;
@@ -30,11 +31,14 @@ public class UsuarioController {
     private final UsuarioService usuarioService;
     private final MailService mailService;
     private final Validator validator;
+    private final ExportacionUsuariosExcel exportacionUsuariosExcel;
 
-    public UsuarioController(UsuarioService usuarioService, MailService mailService, Validator validator) {
+    public UsuarioController(UsuarioService usuarioService, MailService mailService, Validator validator,
+                             ExportacionUsuariosExcel exportacionUsuariosExcel) {
         this.usuarioService = usuarioService;
         this.mailService = mailService;
         this.validator = validator;
+        this.exportacionUsuariosExcel = exportacionUsuariosExcel;
     }
 
     // ─── Perfil propio (cualquier usuario autenticado) ───────
@@ -141,15 +145,16 @@ public class UsuarioController {
                         .thenComparing(u -> u.getApellido() == null ? "" : u.getApellido(), String.CASE_INSENSITIVE_ORDER))
                 .toList();
 
-        if ("csv".equalsIgnoreCase(formato)) {
-            String csv = generarCsv(usuariosExportables);
+        if ("xlsx".equalsIgnoreCase(formato)) {
+            byte[] excel = exportacionUsuariosExcel.generar(usuariosExportables);
             String fecha = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
-            String nombreArchivo = "SIGEM_Usuarios_" + fecha + ".csv";
+            String nombreArchivo = "SIGEM_Usuarios_" + fecha + ".xlsx";
             return ResponseEntity.ok()
                     .header("Content-Disposition", "attachment; filename=\"" + nombreArchivo + "\"")
                     .header("Cache-Control", "no-store")
-                    .contentType(MediaType.parseMediaType("text/csv;charset=UTF-8"))
-                    .body(csv.getBytes(StandardCharsets.UTF_8));
+                    .contentType(MediaType.parseMediaType(
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                    .body(excel);
         }
 
         return ResponseEntity.badRequest()
@@ -167,40 +172,4 @@ public class UsuarioController {
         };
     }
 
-    private String generarCsv(List<Usuario> usuarios) {
-        StringBuilder builder = new StringBuilder();
-        builder.append("Apellido,Nombre,DNI,Correo electrónico,Rol,Estado\n");
-        for (Usuario usuario : usuarios) {
-            builder.append(escapeCsv(usuario.getApellido()))
-                    .append(',')
-                    .append(escapeCsv(usuario.getNombre()))
-                    .append(',')
-                    .append(escapeCsv(usuario.getDni()))
-                    .append(',')
-                    .append(escapeCsv(usuario.getEmail()))
-                    .append(',')
-                    .append(escapeCsv(obtenerEtiquetaRol(usuario.getRol())))
-                    .append(',')
-                    .append(escapeCsv(usuario.isActivo() ? "Activo" : "Inactivo"))
-                    .append('\n');
-        }
-        return builder.toString();
-    }
-
-    private String obtenerEtiquetaRol(Rol rol) {
-        if (rol == null) return "Sin rol";
-        return switch (rol) {
-            case JEF -> "Coordinador de Enfermería";
-            case DES -> "Despachador";
-            case ENF -> "Enfermero";
-            case DIR -> "Directivo";
-            case ADM -> "Administrador";
-        };
-    }
-
-    private String escapeCsv(String value) {
-        if (value == null) return "";
-        String escaped = value.replace("\"", "\"\"");
-        return "\"" + escaped + "\"";
-    }
 }

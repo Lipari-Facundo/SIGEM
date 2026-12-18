@@ -393,22 +393,22 @@ export default function Usuarios() {
     mostrarMsg(`PDF generado: ${archivo}`);
   };
 
-  const exportarCSV = async () => {
-    const usuariosParaCSV = obtenerUsuariosParaExportar();
+  const exportarExcel = async () => {
+    const usuariosParaExcel = obtenerUsuariosParaExportar();
 
-    if (usuariosParaCSV.length === 0) {
+    if (usuariosParaExcel.length === 0) {
       mostrarError('No hay usuarios para exportar con el filtro actual.');
       return;
     }
 
     try {
       const res = await usuarioService.exportar({
-        formato: 'csv',
+        formato: 'xlsx',
         rol: tabActivo === 'TODOS' ? '' : tabActivo,
         buscar: busqueda.trim() || undefined,
       });
 
-      const blob = new Blob([res.data], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob([res.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -416,20 +416,20 @@ export default function Usuarios() {
       const sufijo = tabActivo === 'TODOS'
         ? 'Todo_el_Personal'
         : ROL_LABELS[tabActivo].replace(/\s+/g, '_');
-      link.download = `SIGEM_${sufijo}_${fecha}.csv`;
+      link.download = `SIGEM_${sufijo}_${fecha}.xlsx`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-      mostrarMsg(`CSV generado: ${link.download}`);
+      mostrarMsg(`Excel generado: ${link.download}`);
     } catch {
-      mostrarError('No se pudo generar el archivo CSV.');
+      mostrarError('No se pudo generar el archivo Excel.');
     }
   };
 
   const exportarSeleccionado = async () => {
-    if (formatoExportacion === 'CSV') {
-      await exportarCSV();
+    if (formatoExportacion === 'EXCEL') {
+      await exportarExcel();
     } else {
       exportarPDF();
     }
@@ -437,12 +437,12 @@ export default function Usuarios() {
 
   // ─── Etiqueta dinámica del botón de exportación ─────────────
   const LABEL_EXPORT_POR_ROL = {
-    TODOS: { PDF: 'Exportar PDF', CSV: 'Exportar CSV' },
-    JEF:   { PDF: 'Exportar PDF — Coordinadores de Enfermería', CSV: 'Exportar CSV — Coordinadores de Enfermería' },
-    DES:   { PDF: 'Exportar PDF — Despachadores', CSV: 'Exportar CSV — Despachadores' },
-    ENF:   { PDF: 'Exportar PDF — Enfermeros', CSV: 'Exportar CSV — Enfermeros' },
-    DIR:   { PDF: 'Exportar PDF — Directivos', CSV: 'Exportar CSV — Directivos' },
-    ADM:   { PDF: 'Exportar PDF — Administradores', CSV: 'Exportar CSV — Administradores' },
+    TODOS: { PDF: 'Exportar PDF', EXCEL: 'Exportar Excel' },
+    JEF:   { PDF: 'Exportar PDF — Coordinadores de Enfermería', EXCEL: 'Exportar Excel — Coordinadores de Enfermería' },
+    DES:   { PDF: 'Exportar PDF — Despachadores', EXCEL: 'Exportar Excel — Despachadores' },
+    ENF:   { PDF: 'Exportar PDF — Enfermeros', EXCEL: 'Exportar Excel — Enfermeros' },
+    DIR:   { PDF: 'Exportar PDF — Directivos', EXCEL: 'Exportar Excel — Directivos' },
+    ADM:   { PDF: 'Exportar PDF — Administradores', EXCEL: 'Exportar Excel — Administradores' },
   };
   const labelExport = LABEL_EXPORT_POR_ROL[tabActivo]?.[formatoExportacion] ?? `Exportar ${formatoExportacion}`;
   const hayUsuariosExportables = obtenerUsuariosParaExportar().length > 0;
@@ -462,7 +462,7 @@ export default function Usuarios() {
           descripcion="Altas, roles y estado de las cuentas del sistema."
           acciones={<>
             <div style={S.exportSelector}>
-              {['PDF', 'CSV'].map(tipo => (
+              {['PDF', 'EXCEL'].map(tipo => (
                 <button
                   key={tipo}
                   onClick={() => setFormatoExportacion(tipo)}
@@ -471,7 +471,7 @@ export default function Usuarios() {
                     ...(formatoExportacion === tipo ? S.exportOptionActive : {}),
                   }}
                 >
-                  {tipo === 'PDF' ? 'PDF' : 'CSV'}
+                  {tipo === 'PDF' ? 'PDF' : 'Excel'}
                 </button>
               ))}
             </div>
@@ -483,7 +483,7 @@ export default function Usuarios() {
                 ...(!hayUsuariosExportables ? S.btnPDFDisabled : {}),
               }}
             >
-              {formatoExportacion === 'CSV' ? '📊' : '📄'} {labelExport}
+              {formatoExportacion === 'EXCEL' ? '📊' : '📄'} {labelExport}
             </button>
             <Button onClick={abrirCrear}>Nuevo usuario</Button>
           </>}
