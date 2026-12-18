@@ -131,19 +131,40 @@ public class TableroService {
     // ─── Equipos médicos (estado actual) ─────────────────────────────────
 
     /** Tipos que maneja el módulo de Equipos médicos: los demás registros son anteriores y no se muestran. */
-    private static final Set<String> TIPOS_EQUIPO = Set.of("ELECTROCARDIOGRAFO", "CARDIODESFIBRILADOR", "RESPIRADOR");
+    public static final Set<String> TIPOS_EQUIPO = Set.of("ELECTROCARDIOGRAFO", "CARDIODESFIBRILADOR", "RESPIRADOR");
     /** Los mismos 5 estados (y en el mismo orden) que el filtro de la pantalla de Equipos médicos. */
-    private static final List<String> ESTADOS_EQUIPO = List.of("OPERATIVO", "DISPONIBLE", "MANTENIMIENTO", "AVERIADO", "BAJA");
+    public static final List<String> ESTADOS_EQUIPO = List.of("OPERATIVO", "DISPONIBLE", "MANTENIMIENTO", "AVERIADO", "BAJA");
 
-    private Map<String, Object> resumenEquipos() {
-        List<EquipoMedico> equipos = equipoRepository.findAll().stream()
+    /** Tipo y estado unificado de un equipo médico, sin nombre ni número de serie (para el Asistente IA). */
+    public record EquipoParaMetricas(String tipo, String estado) {}
+
+    /** Un registro por equipo del módulo, con el mismo estado unificado que muestra el Tablero. */
+    @Transactional(readOnly = true)
+    public List<EquipoParaMetricas> listarEquiposParaMetricas() {
+        List<EquipoMedico> equipos = equiposDelModulo();
+        Set<Long> asignadosAMovil = idsAsignadosAMovil();
+        return equipos.stream()
+                .map(e -> new EquipoParaMetricas(e.getTipoEquipo().getCodigo(), estadoUnificado(e, asignadosAMovil)))
+                .toList();
+    }
+
+    private List<EquipoMedico> equiposDelModulo() {
+        return equipoRepository.findAll().stream()
                 .filter(e -> e.getTipoEquipo() != null && TIPOS_EQUIPO.contains(e.getTipoEquipo().getCodigo()))
                 .toList();
-        Set<Long> asignadosAMovil = asignacionRepository.findByActivoTrueOrderByFechaAsignacionDesc().stream()
+    }
+
+    private Set<Long> idsAsignadosAMovil() {
+        return asignacionRepository.findByActivoTrueOrderByFechaAsignacionDesc().stream()
                 .map(AsignacionEquipo::getEquipo)
                 .filter(Objects::nonNull)
                 .map(EquipoMedico::getId)
                 .collect(Collectors.toSet());
+    }
+
+    private Map<String, Object> resumenEquipos() {
+        List<EquipoMedico> equipos = equiposDelModulo();
+        Set<Long> asignadosAMovil = idsAsignadosAMovil();
 
         Map<String, Long> porEstado = new LinkedHashMap<>();
         ESTADOS_EQUIPO.forEach(estado -> porEstado.put(estado, 0L));

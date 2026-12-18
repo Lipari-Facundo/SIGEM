@@ -1,0 +1,406 @@
+package com.sigem.backend.service;
+
+import com.sigem.backend.config.RelojConfig;
+import com.sigem.backend.dto.ConsultaMetricaDTO;
+import com.sigem.backend.dto.SeccionInformeDTO;
+import org.springframework.stereotype.Component;
+
+import java.text.Normalizer;
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
+import java.util.function.BiFunction;
+
+/**
+ * Catálogo cerrado de métricas que puede pedir el Asistente IA (HT-01). La IA no consulta la base: elige
+ * una métrica, cómo agruparla y qué filtrar, y este catálogo valida el pedido y calcula los números
+ * reutilizando los servicios del Tablero. Solo devuelve agregados (nunca texto libre, nombres ni ids de
+ * personas) y muestra los grupos de 1 o 2 casos como "menos de 3".
+ */
+@Component
+public class CatalogoMetricasIa {
+
+    public static final String MENOS_DE_3 = "menos de 3";
+    static final int MAX_DIAS_PERIODO = 366;
+    static final int DIAS_POR_DEFECTO = 30;
+
+    private static final DateTimeFormatter DD_MM_YYYY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter MM_YYYY = DateTimeFormatter.ofPattern("MM/yyyy");
+
+    // ─── Dimensiones ─────────────────────────────────────────────────────
+
+    /** Un valor de una dimensión: {@code orden} para ordenar, {@code codigo} para filtrar, {@code etiqueta} para mostrar. */
+    record Valor(String orden, String codigo, String etiqueta) {}
+
+    /** Un hecho a contar: sus valores por dimensión y cuántos casos representa. */
+    record Hecho(Map<String, Valor> valores, long cantidad) {}
+
+    /** Período ya resuelto (días en hora de Argentina, ambos inclusive); null en las métricas de estado actual. */
+    record Periodo(LocalDate desde, LocalDate hasta) {}
+
+    private static final Map<String, String> NOMBRE_DIMENSION = Map.of(
+            "dia", "Día",
+            "semana", "Semana",
+            "mes", "Mes",
+            "prioridad", "Prioridad",
+            "estado", "Estado",
+            "tipo_equipo", "Tipo de equipo");
+
+    static final Map<String, String> ETIQUETA_PRIORIDAD = mapa(
+            "ALTA", "Alta", "MEDIA", "Media", "BAJA", "Baja");
+    static final Map<String, String> ETIQUETA_ESTADO_INCIDENTE = mapa(
+            "PENDIENTE", "Pendiente", "PENDIENTE_REASIGNACION", "Pendiente de reasignación", "EN_PROCESO", "En proceso",
+            "RECHAZADO", "Rechazado", "FINALIZADO", "Finalizado", "CANCELADO", "Cancelado");
+    static final Map<String, String> ETIQUETA_ESTADO_MOVIL = mapa(
+            "OPERATIVO", "Operativo", "EN_SERVICIO", "En servicio", "EN_TRASLADO", "En traslado",
+            "EN_MANTENIMIENTO", "En mantenimiento", "FUERA_DE_SERVICIO", "Fuera de servicio");
+    static final Map<String, String> ETIQUETA_ESTADO_EQUIPO = mapa(
+            "OPERATIVO", "Operativo (en un móvil)", "DISPONIBLE", "Disponible", "MANTENIMIENTO", "Mantenimiento",
+            "AVERIADO", "Averiado", "BAJA", "Baja");
+    static final Map<String, String> ETIQUETA_TIPO_EQUIPO = mapa(
+            "ELECTROCARDIOGRAFO", "Electrocardiógrafo", "CARDIODESFIBRILADOR", "Cardiodesfibrilador",
+            "RESPIRADOR", "Respirador");
+
+    // ─── Métricas ────────────────────────────────────────────────────────
+
+    /**
+     * Una métrica del catálogo. {@code principales}: dimensiones posibles para las filas (la primera es la
+     * de por defecto); {@code desgloses}: dimensiones posibles para las columnas; {@code filtros}: valores
+     * admitidos (códigos, en orden) por cada dimensión filtrable. Sin período = estado actual.
+     */
+    public record DefinicionMetrica(String id, String nombre, String descripcion, List<String> principales,
+                                    List<String> desgloses, Map<String, Map<String, String>> filtros,
+                                    boolean usaPeriodo, BiFunction<CatalogoMetricasIa, Periodo, List<Hecho>> hechos) {
+    }
+
+    private static final List<DefinicionMetrica> METRICAS = List.of(
+            new DefinicionMetrica("incidentes_por_periodo", "Incidentes por período",
+                    "Cantidad de incidentes registrados (por fecha de asignación) agrupados por día, semana o mes. "
+                            + "Se puede desglosar por prioridad o estado y filtrar por prioridad o estado.",
+                    List.of("dia", "semana", "mes"), List.of("prioridad", "estado"),
+                    filtros("prioridad", ETIQUETA_PRIORIDAD, "estado", ETIQUETA_ESTADO_INCIDENTE),
+                    true, CatalogoMetricasIa::hechosIncidentes),
+            new DefinicionMetrica("incidentes_por_prioridad", "Incidentes por prioridad",
+                    "Cantidad de incidentes del período por prioridad (alta, media, baja). "
+                            + "Se puede desglosar por estado o mes y filtrar por estado.",
+                    List.of("prioridad"), List.of("estado", "mes"),
+                    filtros("estado", ETIQUETA_ESTADO_INCIDENTE, null, null),
+                    true, CatalogoMetricasIa::hechosIncidentes),
+            new DefinicionMetrica("incidentes_por_estado", "Incidentes por estado",
+                    "Cantidad de incidentes del período por estado (pendiente, en proceso, finalizado, cancelado, etc.). "
+                            + "Se puede desglosar por prioridad o mes y filtrar por prioridad.",
+                    List.of("estado"), List.of("prioridad", "mes"),
+                    filtros("prioridad", ETIQUETA_PRIORIDAD, null, null),
+                    true, CatalogoMetricasIa::hechosIncidentes),
+            new DefinicionMetrica("flota_por_estado", "Flota por estado",
+                    "Cantidad de móviles (ambulancias) por estado en este momento. No depende del período.",
+                    List.of("estado"), List.of(), Map.of(),
+                    false, (catalogo, periodo) -> catalogo.hechosFlota()),
+            new DefinicionMetrica("equipos_medicos_por_estado", "Equipos médicos por estado",
+                    "Cantidad de equipos médicos (electrocardiógrafos, cardiodesfibriladores, respiradores) por estado "
+                            + "en este momento: operativo en un móvil, disponible, mantenimiento, averiado o baja. "
+                            + "Se puede agrupar o desglosar por tipo de equipo y filtrar por tipo o estado. No depende del período.",
+                    List.of("estado", "tipo_equipo"), List.of("tipo_equipo", "estado"),
+                    filtros("tipo_equipo", ETIQUETA_TIPO_EQUIPO, "estado", ETIQUETA_ESTADO_EQUIPO),
+                    false, (catalogo, periodo) -> catalogo.hechosEquipos())
+    );
+
+    private final IncidenteService incidenteService;
+    private final MovilService movilService;
+    private final TableroService tableroService;
+    private final Clock clock;
+
+    public CatalogoMetricasIa(IncidenteService incidenteService, MovilService movilService,
+                              TableroService tableroService, Clock clock) {
+        this.incidenteService = incidenteService;
+        this.movilService = movilService;
+        this.tableroService = tableroService;
+        this.clock = clock;
+    }
+
+    public List<DefinicionMetrica> metricas() {
+        return METRICAS;
+    }
+
+    /** Nombre en español de una dimensión (para describir el catálogo). */
+    public static String nombreDimension(String dimension) {
+        return NOMBRE_DIMENSION.getOrDefault(dimension, dimension);
+    }
+
+    // ─── Consulta ────────────────────────────────────────────────────────
+
+    /** Resultado de una consulta: la consulta normalizada (con nombre y período usados) y la tabla. */
+    public static class ResultadoMetrica {
+        private final ConsultaMetricaDTO consulta;
+        private final SeccionInformeDTO tabla;
+        private final long totalCasos;
+
+        ResultadoMetrica(ConsultaMetricaDTO consulta, SeccionInformeDTO tabla, long totalCasos) {
+            this.consulta = consulta;
+            this.tabla = tabla;
+            this.totalCasos = totalCasos;
+        }
+
+        public ConsultaMetricaDTO getConsulta() { return consulta; }
+        public SeccionInformeDTO getTabla() { return tabla; }
+        public boolean sinDatos() { return totalCasos == 0; }
+    }
+
+    /**
+     * Valida la consulta contra el catálogo y la calcula. Sin período se usa el filtro del Tablero
+     * ({@code desdePorDefecto}/{@code hastaPorDefecto}) y, si tampoco hay, los últimos 30 días.
+     *
+     * @throws IllegalArgumentException si la métrica, las dimensiones, los filtros o el período no son válidos
+     */
+    public ResultadoMetrica consultar(ConsultaMetricaDTO consulta, LocalDate desdePorDefecto, LocalDate hastaPorDefecto) {
+        if (consulta == null || consulta.getMetrica() == null) {
+            throw new IllegalArgumentException("Falta indicar la métrica");
+        }
+        DefinicionMetrica metrica = METRICAS.stream()
+                .filter(m -> m.id().equals(consulta.getMetrica().trim()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("La métrica '" + consulta.getMetrica()
+                        + "' no está en el catálogo. Métricas disponibles: " + idsDisponibles()));
+
+        List<String> agrupacion = validarAgrupacion(metrica, consulta.getAgruparPor());
+        Map<String, String> filtros = validarFiltros(metrica, consulta.getFiltros());
+        Periodo periodo = metrica.usaPeriodo()
+                ? resolverPeriodo(consulta.getDesde(), consulta.getHasta(), desdePorDefecto, hastaPorDefecto)
+                : null;
+
+        List<Hecho> hechos = metrica.hechos().apply(this, periodo).stream()
+                .filter(h -> filtros.entrySet().stream()
+                        .allMatch(f -> f.getValue().equals(h.valores().get(f.getKey()).codigo())))
+                .toList();
+
+        ConsultaMetricaDTO normalizada = new ConsultaMetricaDTO();
+        normalizada.setMetrica(metrica.id());
+        normalizada.setNombre(metrica.nombre());
+        normalizada.setAgruparPor(agrupacion);
+        normalizada.setFiltros(filtros);
+        normalizada.setDesde(periodo == null ? null : periodo.desde());
+        normalizada.setHasta(periodo == null ? null : periodo.hasta());
+
+        long total = hechos.stream().mapToLong(Hecho::cantidad).sum();
+        SeccionInformeDTO tabla = agrupacion.size() == 1
+                ? tablaSimple(metrica, agrupacion.get(0), hechos, total)
+                : tablaCruzada(metrica, agrupacion.get(0), agrupacion.get(1), hechos, total);
+        return new ResultadoMetrica(normalizada, tabla, total);
+    }
+
+    private static String idsDisponibles() {
+        return String.join(", ", METRICAS.stream().map(DefinicionMetrica::id).toList());
+    }
+
+    private static List<String> validarAgrupacion(DefinicionMetrica metrica, List<String> pedida) {
+        if (pedida == null || pedida.isEmpty()) {
+            return List.of(metrica.principales().get(0));
+        }
+        if (pedida.size() > 2) {
+            throw new IllegalArgumentException("Se puede agrupar por hasta 2 dimensiones");
+        }
+        String principal = normalizarId(pedida.get(0));
+        if (!metrica.principales().contains(principal)) {
+            throw new IllegalArgumentException("No se puede agrupar '" + metrica.nombre() + "' por '" + pedida.get(0)
+                    + "'. Opciones: " + String.join(", ", metrica.principales()));
+        }
+        if (pedida.size() == 1) {
+            return List.of(principal);
+        }
+        String desglose = normalizarId(pedida.get(1));
+        if (!metrica.desgloses().contains(desglose) || desglose.equals(principal)) {
+            throw new IllegalArgumentException("No se puede desglosar '" + metrica.nombre() + "' por '" + pedida.get(1)
+                    + "'. Opciones: " + (metrica.desgloses().isEmpty() ? "ninguna"
+                    : String.join(", ", metrica.desgloses().stream().filter(d -> !d.equals(principal)).toList())));
+        }
+        return List.of(principal, desglose);
+    }
+
+    private static Map<String, String> validarFiltros(DefinicionMetrica metrica, Map<String, String> pedidos) {
+        Map<String, String> filtros = new LinkedHashMap<>();
+        if (pedidos == null) return filtros;
+        for (Map.Entry<String, String> filtro : pedidos.entrySet()) {
+            String dimension = normalizarId(filtro.getKey());
+            Map<String, String> admitidos = metrica.filtros().get(dimension);
+            if (admitidos == null) {
+                throw new IllegalArgumentException("No se puede filtrar '" + metrica.nombre() + "' por '" + filtro.getKey()
+                        + "'. Filtros: " + (metrica.filtros().isEmpty() ? "ninguno" : String.join(", ", metrica.filtros().keySet())));
+            }
+            String pedido = sinTildes(filtro.getValue());
+            String codigo = admitidos.entrySet().stream()
+                    .filter(v -> sinTildes(v.getKey()).equals(pedido) || sinTildes(v.getValue()).equals(pedido))
+                    .map(Map.Entry::getKey)
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Valor de filtro inválido para '" + dimension
+                            + "': '" + filtro.getValue() + "'. Valores: " + String.join(", ", admitidos.keySet())));
+            filtros.put(dimension, codigo);
+        }
+        return filtros;
+    }
+
+    private Periodo resolverPeriodo(LocalDate desde, LocalDate hasta, LocalDate desdePorDefecto, LocalDate hastaPorDefecto) {
+        LocalDate hoy = LocalDate.now(clock.withZone(RelojConfig.ZONA_NEGOCIO));
+        if (desde == null && hasta == null) {
+            desde = desdePorDefecto;
+            hasta = hastaPorDefecto;
+        }
+        if (hasta == null) hasta = desde == null || desde.plusDays(DIAS_POR_DEFECTO - 1).isAfter(hoy) ? hoy : desde.plusDays(DIAS_POR_DEFECTO - 1);
+        if (desde == null) desde = hasta.minusDays(DIAS_POR_DEFECTO - 1);
+        if (desde.isAfter(hasta)) {
+            throw new IllegalArgumentException("La fecha desde no puede ser posterior a la fecha hasta");
+        }
+        if (ChronoUnit.DAYS.between(desde, hasta) + 1 > MAX_DIAS_PERIODO) {
+            throw new IllegalArgumentException("El período puede abarcar hasta " + MAX_DIAS_PERIODO + " días");
+        }
+        return new Periodo(desde, hasta);
+    }
+
+    // ─── Tablas ──────────────────────────────────────────────────────────
+
+    private static SeccionInformeDTO tablaSimple(DefinicionMetrica metrica, String dimension, List<Hecho> hechos, long total) {
+        Map<Valor, Long> conteo = contar(hechos, dimension);
+        List<List<Object>> filas = new ArrayList<>();
+        conteo.forEach((valor, cantidad) -> filas.add(List.of(valor.etiqueta(), protegido(cantidad))));
+
+        SeccionInformeDTO tabla = new SeccionInformeDTO();
+        tabla.setTitulo(metrica.nombre());
+        tabla.setColumnas(List.of(nombreDimension(dimension), "Cantidad"));
+        tabla.setFilas(filas);
+        tabla.setTotales(List.of("Total", protegido(total)));
+        return tabla;
+    }
+
+    private static SeccionInformeDTO tablaCruzada(DefinicionMetrica metrica, String filasDim, String columnasDim,
+                                                  List<Hecho> hechos, long total) {
+        List<Valor> columnas = new ArrayList<>(contar(hechos, columnasDim).keySet());
+        Map<Valor, List<Hecho>> porFila = new TreeMap<>(Comparator.comparing(Valor::orden));
+        hechos.forEach(h -> porFila.computeIfAbsent(h.valores().get(filasDim), k -> new ArrayList<>()).add(h));
+
+        List<List<Object>> filas = new ArrayList<>();
+        porFila.forEach((valorFila, hechosFila) -> {
+            Map<Valor, Long> conteo = contar(hechosFila, columnasDim);
+            List<Object> fila = new ArrayList<>();
+            fila.add(valorFila.etiqueta());
+            columnas.forEach(c -> fila.add(protegido(conteo.getOrDefault(c, 0L))));
+            fila.add(protegido(hechosFila.stream().mapToLong(Hecho::cantidad).sum()));
+            filas.add(fila);
+        });
+
+        Map<Valor, Long> totalesColumna = contar(hechos, columnasDim);
+        List<Object> totales = new ArrayList<>();
+        totales.add("Total");
+        columnas.forEach(c -> totales.add(protegido(totalesColumna.get(c))));
+        totales.add(protegido(total));
+
+        List<String> encabezados = new ArrayList<>();
+        encabezados.add(nombreDimension(filasDim));
+        columnas.forEach(c -> encabezados.add(c.etiqueta()));
+        encabezados.add("Total");
+
+        SeccionInformeDTO tabla = new SeccionInformeDTO();
+        tabla.setTitulo(metrica.nombre() + ", por " + nombreDimension(filasDim).toLowerCase(Locale.ROOT)
+                + " y " + nombreDimension(columnasDim).toLowerCase(Locale.ROOT));
+        tabla.setColumnas(encabezados);
+        tabla.setFilas(filas);
+        tabla.setTotales(totales);
+        return tabla;
+    }
+
+    private static Map<Valor, Long> contar(List<Hecho> hechos, String dimension) {
+        Map<Valor, Long> conteo = new TreeMap<>(Comparator.comparing(Valor::orden));
+        hechos.forEach(h -> conteo.merge(h.valores().get(dimension), h.cantidad(), Long::sum));
+        return conteo;
+    }
+
+    /** Los grupos de 1 o 2 casos se muestran como "menos de 3", para que nadie sea identificable. */
+    static Object protegido(long cantidad) {
+        return cantidad > 0 && cantidad < 3 ? MENOS_DE_3 : cantidad;
+    }
+
+    // ─── Fuentes de datos (solo agregados) ───────────────────────────────
+
+    private List<Hecho> hechosIncidentes(Periodo periodo) {
+        LocalDateTime desdeUtc = TableroService.inicioUtc(periodo.desde());
+        LocalDateTime hastaUtc = TableroService.inicioUtc(periodo.hasta().plusDays(1));
+        return incidenteService.listarParaMetricas(desdeUtc, hastaUtc).stream()
+                .filter(i -> i.fecha() != null)
+                .map(i -> {
+                    LocalDate dia = i.fecha().atOffset(ZoneOffset.UTC)
+                            .atZoneSameInstant(RelojConfig.ZONA_NEGOCIO).toLocalDate();
+                    LocalDate lunes = dia.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+                    Map<String, Valor> valores = new LinkedHashMap<>();
+                    valores.put("dia", new Valor(dia.toString(), dia.toString(), dia.format(DD_MM_YYYY)));
+                    valores.put("semana", new Valor(lunes.toString(), lunes.toString(), "Semana del " + lunes.format(DD_MM_YYYY)));
+                    valores.put("mes", new Valor(dia.withDayOfMonth(1).toString(), dia.withDayOfMonth(1).toString(),
+                            dia.format(MM_YYYY)));
+                    valores.put("prioridad", valorDe(i.prioridad() == null ? null : i.prioridad().name(), ETIQUETA_PRIORIDAD));
+                    valores.put("estado", valorDe(i.estado() == null ? null : i.estado().name(), ETIQUETA_ESTADO_INCIDENTE));
+                    return new Hecho(valores, 1);
+                })
+                .toList();
+    }
+
+    private List<Hecho> hechosFlota() {
+        List<Hecho> hechos = new ArrayList<>();
+        movilService.contarPorEstado().forEach((estado, cantidad) ->
+                hechos.add(new Hecho(Map.of("estado", valorDe(estado, ETIQUETA_ESTADO_MOVIL)), cantidad == null ? 0 : cantidad)));
+        return hechos;
+    }
+
+    private List<Hecho> hechosEquipos() {
+        return tableroService.listarEquiposParaMetricas().stream()
+                .map(e -> new Hecho(Map.of(
+                        "estado", valorDe(e.estado(), ETIQUETA_ESTADO_EQUIPO),
+                        "tipo_equipo", valorDe(e.tipo(), ETIQUETA_TIPO_EQUIPO)), 1))
+                .toList();
+    }
+
+    /** Valor de una dimensión con código conocido: se ordena según el orden de las etiquetas. */
+    private static Valor valorDe(String codigo, Map<String, String> etiquetas) {
+        if (codigo == null || !etiquetas.containsKey(codigo)) {
+            return new Valor("~", Objects.toString(codigo, "SIN_DATO"), "Sin dato");
+        }
+        int posicion = new ArrayList<>(etiquetas.keySet()).indexOf(codigo);
+        return new Valor(String.format("%03d", posicion), codigo, etiquetas.get(codigo));
+    }
+
+    // ─── Utilidades ──────────────────────────────────────────────────────
+
+    private static Map<String, String> mapa(String... claveValor) {
+        Map<String, String> mapa = new LinkedHashMap<>();
+        for (int i = 0; i < claveValor.length; i += 2) mapa.put(claveValor[i], claveValor[i + 1]);
+        return mapa;
+    }
+
+    private static Map<String, Map<String, String>> filtros(String dim1, Map<String, String> valores1,
+                                                            String dim2, Map<String, String> valores2) {
+        Map<String, Map<String, String>> filtros = new LinkedHashMap<>();
+        filtros.put(dim1, valores1);
+        if (dim2 != null) filtros.put(dim2, valores2);
+        return filtros;
+    }
+
+    private static String normalizarId(String texto) {
+        return texto == null ? "" : sinTildes(texto).replace(' ', '_');
+    }
+
+    private static String sinTildes(String texto) {
+        if (texto == null) return "";
+        return Normalizer.normalize(texto.trim(), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT);
+    }
+}

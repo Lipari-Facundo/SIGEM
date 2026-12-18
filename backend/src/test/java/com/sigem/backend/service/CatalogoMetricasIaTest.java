@@ -1,0 +1,276 @@
+package com.sigem.backend.service;
+
+import com.sigem.backend.dto.ConsultaMetricaDTO;
+import com.sigem.backend.dto.SeccionInformeDTO;
+import com.sigem.backend.model.EstadoIncidente;
+import com.sigem.backend.model.PrioridadIncidente;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class CatalogoMetricasIaTest {
+
+    @Mock private IncidenteService incidenteService;
+    @Mock private MovilService movilService;
+    @Mock private TableroService tableroService;
+
+    private CatalogoMetricasIa catalogo;
+
+    /** 17/12/2026 12:00 en Argentina. */
+    private final Clock reloj = Clock.fixed(Instant.parse("2026-12-17T15:00:00Z"), ZoneOffset.UTC);
+
+    @BeforeEach
+    void setUp() {
+        catalogo = new CatalogoMetricasIa(incidenteService, movilService, tableroService, reloj);
+    }
+
+    private static ConsultaMetricaDTO consulta(String metrica, List<String> agruparPor, Map<String, String> filtros,
+                                               LocalDate desde, LocalDate hasta) {
+        ConsultaMetricaDTO dto = new ConsultaMetricaDTO();
+        dto.setMetrica(metrica);
+        dto.setAgruparPor(agruparPor);
+        dto.setFiltros(filtros);
+        dto.setDesde(desde);
+        dto.setHasta(hasta);
+        return dto;
+    }
+
+    private static IncidenteService.IncidenteParaMetricas incidente(String fechaUtc, PrioridadIncidente prioridad,
+                                                                    EstadoIncidente estado) {
+        return new IncidenteService.IncidenteParaMetricas(LocalDateTime.parse(fechaUtc), prioridad, estado);
+    }
+
+    private static List<IncidenteService.IncidenteParaMetricas> repetir(int veces, IncidenteService.IncidenteParaMetricas i) {
+        List<IncidenteService.IncidenteParaMetricas> lista = new ArrayList<>();
+        for (int n = 0; n < veces; n++) lista.add(i);
+        return lista;
+    }
+
+    private SeccionInformeDTO tabla(ConsultaMetricaDTO consulta) {
+        return catalogo.consultar(consulta, null, null).getTabla();
+    }
+
+    // ─── Catálogo ────────────────────────────────────────────────────────
+
+    @Test
+    void elCatalogoTieneMetricasConNombreYDescripcionEnEspanol() {
+        assertTrue(catalogo.metricas().size() >= 5);
+        catalogo.metricas().forEach(m -> {
+            assertTrue(m.nombre() != null && !m.nombre().isBlank(), m.id());
+            assertTrue(m.descripcion() != null && !m.descripcion().isBlank(), m.id());
+            assertTrue(!m.principales().isEmpty(), m.id());
+        });
+    }
+
+    @Test
+    void lasEtiquetasCubrenTodosLosValoresDeLosEstadosYPrioridades() {
+        for (PrioridadIncidente p : PrioridadIncidente.values()) assertTrue(CatalogoMetricasIa.ETIQUETA_PRIORIDAD.containsKey(p.name()));
+        for (EstadoIncidente e : EstadoIncidente.values()) assertTrue(CatalogoMetricasIa.ETIQUETA_ESTADO_INCIDENTE.containsKey(e.name()));
+        for (com.sigem.backend.model.EstadoMovil e : com.sigem.backend.model.EstadoMovil.values()) {
+            assertTrue(CatalogoMetricasIa.ETIQUETA_ESTADO_MOVIL.containsKey(e.name()));
+        }
+        assertEquals(java.util.Set.copyOf(TableroService.ESTADOS_EQUIPO), CatalogoMetricasIa.ETIQUETA_ESTADO_EQUIPO.keySet());
+        assertEquals(TableroService.TIPOS_EQUIPO, CatalogoMetricasIa.ETIQUETA_TIPO_EQUIPO.keySet());
+    }
+
+    // ─── incidentes_por_periodo ──────────────────────────────────────────
+
+    @Test
+    void incidentesPorPeriodoCuentaPorDiaEnHoraArgentinaYOcultaLosGruposChicos() {
+        List<IncidenteService.IncidenteParaMetricas> lista = new ArrayList<>();
+        // 02/12 01:00 UTC es todavía 01/12 en Argentina.
+        lista.addAll(repetir(3, incidente("2026-12-02T01:00:00", PrioridadIncidente.ALTA, EstadoIncidente.FINALIZADO)));
+        lista.addAll(repetir(4, incidente("2026-12-02T15:00:00", PrioridadIncidente.BAJA, EstadoIncidente.FINALIZADO)));
+        lista.add(incidente("2026-12-03T15:00:00", PrioridadIncidente.MEDIA, EstadoIncidente.PENDIENTE));
+        when(incidenteService.listarParaMetricas(any(), any())).thenReturn(lista);
+
+        SeccionInformeDTO tabla = tabla(consulta("incidentes_por_periodo", List.of("dia"), null,
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 3)));
+
+        assertEquals(List.of("Día", "Cantidad"), tabla.getColumnas());
+        assertEquals(List.of(
+                List.of("01/12/2026", 3L),
+                List.of("02/12/2026", 4L),
+                List.of("03/12/2026", CatalogoMetricasIa.MENOS_DE_3)), tabla.getFilas());
+        assertEquals(List.of("Total", 8L), tabla.getTotales());
+        verify(incidenteService).listarParaMetricas(
+                LocalDateTime.of(2026, 12, 1, 3, 0), LocalDateTime.of(2026, 12, 4, 3, 0));
+    }
+
+    @Test
+    void incidentesPorPeriodoConDesgloseArmaUnaTablaCruzadaConTotales() {
+        List<IncidenteService.IncidenteParaMetricas> lista = new ArrayList<>();
+        lista.addAll(repetir(5, incidente("2026-12-01T15:00:00", PrioridadIncidente.ALTA, EstadoIncidente.FINALIZADO)));
+        lista.addAll(repetir(3, incidente("2026-12-08T15:00:00", PrioridadIncidente.BAJA, EstadoIncidente.FINALIZADO)));
+        when(incidenteService.listarParaMetricas(any(), any())).thenReturn(lista);
+
+        SeccionInformeDTO tabla = tabla(consulta("incidentes_por_periodo", List.of("semana", "prioridad"), null,
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 10)));
+
+        assertEquals(List.of("Semana", "Alta", "Baja", "Total"), tabla.getColumnas());
+        assertEquals(List.of(
+                List.of("Semana del 30/11/2026", 5L, 0L, 5L),
+                List.of("Semana del 07/12/2026", 0L, 3L, 3L)), tabla.getFilas());
+        assertEquals(List.of("Total", 5L, 3L, 8L), tabla.getTotales());
+    }
+
+    // ─── incidentes_por_prioridad ────────────────────────────────────────
+
+    @Test
+    void incidentesPorPrioridadFiltraPorEstadoAunqueVengaEnMinusculasOConTilde() {
+        List<IncidenteService.IncidenteParaMetricas> lista = new ArrayList<>();
+        lista.addAll(repetir(4, incidente("2026-12-01T15:00:00", PrioridadIncidente.ALTA, EstadoIncidente.FINALIZADO)));
+        lista.addAll(repetir(6, incidente("2026-12-01T15:00:00", PrioridadIncidente.MEDIA, EstadoIncidente.CANCELADO)));
+        when(incidenteService.listarParaMetricas(any(), any())).thenReturn(lista);
+
+        CatalogoMetricasIa.ResultadoMetrica resultado = catalogo.consultar(consulta("incidentes_por_prioridad", null,
+                Map.of("estado", "finalizado"), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 1)), null, null);
+
+        assertEquals(List.of(List.of("Alta", 4L)), resultado.getTabla().getFilas());
+        assertEquals(Map.of("estado", "FINALIZADO"), resultado.getConsulta().getFiltros());
+        assertEquals("Incidentes por prioridad", resultado.getConsulta().getNombre());
+        assertEquals(List.of("prioridad"), resultado.getConsulta().getAgruparPor());
+    }
+
+    // ─── incidentes_por_estado ───────────────────────────────────────────
+
+    @Test
+    void incidentesPorEstadoSigueElOrdenDelCircuitoYUsaEtiquetasEnEspanol() {
+        List<IncidenteService.IncidenteParaMetricas> lista = new ArrayList<>();
+        lista.addAll(repetir(3, incidente("2026-12-01T15:00:00", PrioridadIncidente.ALTA, EstadoIncidente.CANCELADO)));
+        lista.addAll(repetir(7, incidente("2026-12-01T15:00:00", PrioridadIncidente.ALTA, EstadoIncidente.EN_PROCESO)));
+        when(incidenteService.listarParaMetricas(any(), any())).thenReturn(lista);
+
+        SeccionInformeDTO tabla = tabla(consulta("incidentes_por_estado", null, Map.of("prioridad", "Alta"),
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 1)));
+
+        assertEquals(List.of(List.of("En proceso", 7L), List.of("Cancelado", 3L)), tabla.getFilas());
+    }
+
+    // ─── flota_por_estado ────────────────────────────────────────────────
+
+    @Test
+    void flotaPorEstadoEsElEstadoActualYNoUsaPeriodo() {
+        Map<String, Long> porEstado = new LinkedHashMap<>();
+        porEstado.put("OPERATIVO", 6L);
+        porEstado.put("EN_SERVICIO", 2L);
+        porEstado.put("EN_TRASLADO", 0L);
+        porEstado.put("EN_MANTENIMIENTO", 3L);
+        porEstado.put("FUERA_DE_SERVICIO", 0L);
+        when(movilService.contarPorEstado()).thenReturn(porEstado);
+
+        CatalogoMetricasIa.ResultadoMetrica resultado = catalogo.consultar(
+                consulta("flota_por_estado", null, null, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31)), null, null);
+
+        assertEquals(List.of(
+                List.of("Operativo", 6L),
+                List.of("En servicio", CatalogoMetricasIa.MENOS_DE_3),
+                List.of("En traslado", 0L),
+                List.of("En mantenimiento", 3L),
+                List.of("Fuera de servicio", 0L)), resultado.getTabla().getFilas());
+        assertEquals(List.of("Total", 11L), resultado.getTabla().getTotales());
+        assertNull(resultado.getConsulta().getDesde());
+        assertNull(resultado.getConsulta().getHasta());
+        verifyNoInteractions(incidenteService);
+    }
+
+    // ─── equipos_medicos_por_estado ──────────────────────────────────────
+
+    @Test
+    void equiposMedicosPorEstadoYTipoSoloCuentaAgregados() {
+        List<TableroService.EquipoParaMetricas> equipos = new ArrayList<>();
+        for (int i = 0; i < 4; i++) equipos.add(new TableroService.EquipoParaMetricas("RESPIRADOR", "OPERATIVO"));
+        equipos.add(new TableroService.EquipoParaMetricas("RESPIRADOR", "AVERIADO"));
+        for (int i = 0; i < 3; i++) equipos.add(new TableroService.EquipoParaMetricas("ELECTROCARDIOGRAFO", "DISPONIBLE"));
+        when(tableroService.listarEquiposParaMetricas()).thenReturn(equipos);
+
+        SeccionInformeDTO tabla = tabla(consulta("equipos_medicos_por_estado", List.of("tipo_equipo", "estado"), null, null, null));
+
+        assertEquals(List.of("Tipo de equipo", "Operativo (en un móvil)", "Disponible", "Averiado", "Total"), tabla.getColumnas());
+        assertEquals(List.of(
+                List.of("Electrocardiógrafo", 0L, 3L, 0L, 3L),
+                List.of("Respirador", 4L, 0L, CatalogoMetricasIa.MENOS_DE_3, 5L)), tabla.getFilas());
+        assertEquals(List.of("Total", 4L, 3L, CatalogoMetricasIa.MENOS_DE_3, 8L), tabla.getTotales());
+    }
+
+    // ─── Período por defecto ─────────────────────────────────────────────
+
+    @Test
+    void sinPeriodoUsaElFiltroDelTableroYSinFiltroLosUltimos30Dias() {
+        when(incidenteService.listarParaMetricas(any(), any())).thenReturn(List.of());
+
+        ConsultaMetricaDTO delTablero = catalogo.consultar(consulta("incidentes_por_estado", null, null, null, null),
+                LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)).getConsulta();
+        assertEquals(LocalDate.of(2026, 11, 1), delTablero.getDesde());
+        assertEquals(LocalDate.of(2026, 11, 30), delTablero.getHasta());
+
+        ConsultaMetricaDTO ultimos30 = catalogo.consultar(consulta("incidentes_por_estado", null, null, null, null),
+                null, null).getConsulta();
+        assertEquals(LocalDate.of(2026, 11, 18), ultimos30.getDesde());
+        assertEquals(LocalDate.of(2026, 12, 17), ultimos30.getHasta());
+    }
+
+    @Test
+    void sinDatosEnElPeriodoDevuelveLaTablaVaciaConTotalCero() {
+        when(incidenteService.listarParaMetricas(any(), any())).thenReturn(List.of());
+
+        CatalogoMetricasIa.ResultadoMetrica resultado = catalogo.consultar(consulta("incidentes_por_periodo", null, null,
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 5)), null, null);
+
+        assertTrue(resultado.getTabla().getFilas().isEmpty());
+        assertEquals(List.of("Total", 0L), resultado.getTabla().getTotales());
+        assertTrue(resultado.sinDatos());
+    }
+
+    // ─── Validación ──────────────────────────────────────────────────────
+
+    private String error(ConsultaMetricaDTO consulta) {
+        return assertThrows(IllegalArgumentException.class, () -> catalogo.consultar(consulta, null, null)).getMessage();
+    }
+
+    @Test
+    void rechazaMetricasDimensionesYFiltrosFueraDelCatalogo() {
+        assertTrue(error(consulta("pacientes_por_nombre", null, null, null, null))
+                .startsWith("La métrica 'pacientes_por_nombre' no está en el catálogo"));
+        assertTrue(error(consulta("incidentes_por_periodo", List.of("motivo"), null, null, null))
+                .startsWith("No se puede agrupar 'Incidentes por período' por 'motivo'"));
+        assertTrue(error(consulta("incidentes_por_periodo", List.of("dia", "direccion"), null, null, null))
+                .startsWith("No se puede desglosar 'Incidentes por período' por 'direccion'"));
+        assertTrue(error(consulta("incidentes_por_periodo", null, Map.of("paciente", "Pérez"), null, null))
+                .startsWith("No se puede filtrar 'Incidentes por período' por 'paciente'"));
+        assertTrue(error(consulta("incidentes_por_periodo", null, Map.of("prioridad", "urgentísima"), null, null))
+                .startsWith("Valor de filtro inválido para 'prioridad'"));
+        verifyNoInteractions(incidenteService);
+    }
+
+    @Test
+    void rechazaRangosDeFechaInvalidos() {
+        assertEquals("La fecha desde no puede ser posterior a la fecha hasta",
+                error(consulta("incidentes_por_periodo", null, null, LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 1))));
+        assertEquals("El período puede abarcar hasta 366 días",
+                error(consulta("incidentes_por_periodo", null, null, LocalDate.of(2025, 1, 1), LocalDate.of(2026, 12, 1))));
+        verifyNoInteractions(incidenteService);
+    }
+}

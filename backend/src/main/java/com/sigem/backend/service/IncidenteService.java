@@ -460,6 +460,18 @@ public class IncidenteService {
                 usuario.getUsername(), inicioDia, finDia);
     }
 
+    /** Fecha (UTC), prioridad y estado de un incidente: lo único que usan las métricas del Asistente IA. */
+    public record IncidenteParaMetricas(LocalDateTime fecha, PrioridadIncidente prioridad, EstadoIncidente estado) {}
+
+    /** Incidentes con fecha de asignación en [desde, hasta) — fechas en UTC. */
+    @Transactional(readOnly = true)
+    public List<IncidenteParaMetricas> listarParaMetricas(LocalDateTime desde, LocalDateTime hasta) {
+        return incidenteRepository.listarParaMetricas(desde, hasta).stream()
+                .map(fila -> new IncidenteParaMetricas((LocalDateTime) fila[0], (PrioridadIncidente) fila[1],
+                        (EstadoIncidente) fila[2]))
+                .toList();
+    }
+
     public Map<String, Object> getDashboardData(java.time.LocalDateTime start, java.time.LocalDateTime end) {
         List<Map<String, Object>> overTime = new ArrayList<>();
         for (Object[] row : incidenteRepository.countByDay(start, end)) {
