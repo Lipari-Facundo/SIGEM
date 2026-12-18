@@ -270,6 +270,49 @@ class ChatIaServiceTest {
         assertTrue(clienteIa.llamadas.isEmpty());
     }
 
+    // ─── HT-05: funcionamiento controlado ────────────────────────────────
+
+    @Test
+    void sinIaConfiguradaRespondeServicioNoDisponibleSinLlamarAlProveedor() {
+        clienteIa.configurado = false;
+
+        ServicioNoDisponibleException error = assertThrows(ServicioNoDisponibleException.class,
+                () -> service.responder(pregunta("Hola")));
+        assertEquals("El asistente de IA no está configurado en este servidor", error.getMessage());
+        assertTrue(clienteIa.llamadas.isEmpty());
+    }
+
+    @Test
+    void siSeAgotaElTiempoTotalCortaConUnMensajeClaro() {
+        clienteIa.alLlamar = () -> reloj.avanzar(Duration.ofSeconds(40));
+        for (int i = 1; i <= 4; i++) clienteIa.guion(consultar("u" + i, mapa("metrica", "flota_por_estado")));
+
+        ServicioNoDisponibleException error = assertThrows(ServicioNoDisponibleException.class,
+                () -> service.responder(pregunta("Analizá todo")));
+        assertTrue(error.getMessage().startsWith("La IA tardó demasiado"));
+        assertEquals(2, clienteIa.llamadas.size());
+    }
+
+    @Test
+    void unaRespuestaCortadaPorElTopeDeTokensSeInformaComoError() {
+        clienteIa.guion(new ConversacionIa.Respuesta(List.of(new ConversacionIa.Texto("Hubo")),
+                ConversacionIa.MotivoFin.LIMITE_TOKENS, null));
+
+        ServicioNoDisponibleException error = assertThrows(ServicioNoDisponibleException.class,
+                () -> service.responder(pregunta("Hola")));
+        assertTrue(error.getMessage().startsWith("La respuesta de la IA salió incompleta"));
+    }
+
+    @Test
+    void siLaIaRechazaElPedidoLoDiceSinCortarLaCharla() {
+        clienteIa.guion(new ConversacionIa.Respuesta(List.of(), ConversacionIa.MotivoFin.RECHAZO, null));
+
+        ChatIaRespuestaDTO respuesta = service.responder(pregunta("..."));
+
+        assertEquals("texto", respuesta.getTipo());
+        assertTrue(respuesta.getMensaje().startsWith("No puedo responder ese pedido"));
+    }
+
     // ─── HT-04: protección de datos ──────────────────────────────────────
 
     private static final Set<String> CLAVES_PERMITIDAS = Set.of("id", "metrica", "nombre", "agrupar_por", "filtros",

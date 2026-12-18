@@ -2,6 +2,7 @@ package com.sigem.backend.controller;
 
 import com.sigem.backend.H2TestDataSourceGuard;
 import com.sigem.backend.dto.ChatIaRespuestaDTO;
+import com.sigem.backend.exception.ServicioNoDisponibleException;
 import com.sigem.backend.service.ChatIaService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -90,5 +91,17 @@ class ChatIaApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("El rol del mensaje debe ser usuario o asistente"));
         verify(chatIaService, never()).responder(any());
+    }
+
+    @Test
+    @WithMockUser(roles = "DIR")
+    void siLaIaFallaDevuelve503ConElMensajeEnEspanol() throws Exception {
+        when(chatIaService.responder(any())).thenThrow(new ServicioNoDisponibleException(
+                "La IA tardó demasiado en responder. Probá de nuevo o con una pregunta más concreta"));
+
+        mockMvc.perform(post("/api/tablero/ia/chat").contentType(MediaType.APPLICATION_JSON).content(PEDIDO))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value(
+                        "La IA tardó demasiado en responder. Probá de nuevo o con una pregunta más concreta"));
     }
 }
