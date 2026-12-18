@@ -91,7 +91,8 @@ public class AsignacionEquipoService {
             throw new IllegalArgumentException("El equipo ya no está disponible para asignación");
         }
 
-        Movil movil = movilRepository.findById(dto.getMovilId())
+        // Lock del móvil: evita asignar un equipo mientras se lo está dando de baja
+        Movil movil = movilRepository.findByIdForUpdate(dto.getMovilId())
                 .orElseThrow(() -> new IllegalArgumentException("Móvil no encontrado"));
         if (movil.getEstadoMovil() != EstadoMovil.OPERATIVO) {
             throw new IllegalArgumentException("El móvil destino debe estar operativo");
@@ -156,7 +157,8 @@ public class AsignacionEquipoService {
             equipoRepository.save(equipoNuevo);
         }
 
-        Movil movil = movilRepository.findById(dto.getMovilId())
+        // Lock del móvil: evita asignar un equipo mientras se lo está dando de baja
+        Movil movil = movilRepository.findByIdForUpdate(dto.getMovilId())
                 .orElseThrow(() -> new IllegalArgumentException("Móvil no encontrado"));
         if (movil.getEstadoMovil() != EstadoMovil.OPERATIVO) {
             throw new IllegalArgumentException("El móvil destino debe estar operativo");

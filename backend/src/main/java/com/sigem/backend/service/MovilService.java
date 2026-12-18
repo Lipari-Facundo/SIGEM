@@ -2,6 +2,7 @@ package com.sigem.backend.service;
 
 import com.sigem.backend.dto.MovilDTO;
 import com.sigem.backend.exception.ResourceConflictException;
+import com.sigem.backend.exception.ResourceNotFoundException;
 import com.sigem.backend.model.EstadoMovil;
 import com.sigem.backend.model.GuardiaEstado;
 import com.sigem.backend.model.Movil;
@@ -66,10 +67,12 @@ public class MovilService {
         validarCamposObligatorios(dto);
 
         if (movilRepository.existsByPatente(dto.getPatente())) {
-            throw new RuntimeException("Ya existe un móvil con la patente: " + dto.getPatente());
+            throw new RuntimeException("Ya existe un móvil con la patente: " + dto.getPatente()
+                    + aclaracionBaja(movilRepository.existsByPatenteAndFechaBajaIsNotNull(dto.getPatente())));
         }
         if (movilRepository.existsByNumeroInterno(dto.getNumeroInterno())) {
-            throw new RuntimeException("Ya existe un móvil con el número interno: " + dto.getNumeroInterno());
+            throw new RuntimeException("Ya existe un móvil con el número interno: " + dto.getNumeroInterno()
+                    + aclaracionBaja(movilRepository.existsByNumeroInternoAndFechaBajaIsNotNull(dto.getNumeroInterno())));
         }
 
         Movil m = new Movil();
@@ -122,7 +125,10 @@ public class MovilService {
         if (motivoLimpio.length() > 500) {
             throw new IllegalArgumentException("El motivo de la baja no puede superar los 500 caracteres");
         }
-        Movil m = buscarPorId(id);
+        // Lock del móvil: iniciar una guardia o asignar un equipo toman el mismo lock, así no se cuelan
+        // entre estas validaciones y la baja.
+        Movil m = movilRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Móvil no encontrado con id: " + id));
         validarNoDadoDeBaja(m);
         if (!asignacionEquipoRepository.findByMovilIdAndActivoTrue(id).isEmpty()) {
             throw new ResourceConflictException(
@@ -139,6 +145,10 @@ public class MovilService {
     }
 
     // ─── Helpers privados ─────────────────────────────────────
+
+    private static String aclaracionBaja(boolean dadoDeBaja) {
+        return dadoDeBaja ? " (es un móvil dado de baja; no se puede reutilizar)" : "";
+    }
 
     private void validarNoDadoDeBaja(Movil m) {
         if (m.isDadoDeBaja()) {

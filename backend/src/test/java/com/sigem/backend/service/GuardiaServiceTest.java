@@ -76,7 +76,7 @@ class GuardiaServiceTest {
         movil.setId(1L);
         movil.setEstadoMovil(EstadoMovil.OPERATIVO);
         lenient().when(guardiaRepository.save(any(Guardia.class))).thenAnswer(inv -> inv.getArgument(0));
-        lenient().when(movilRepository.findById(1L)).thenReturn(Optional.of(movil));
+        lenient().when(movilRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(movil));
     }
 
     private GuardiaService crearServicio(Instant ahora) {

@@ -33,6 +33,11 @@ public interface MovilRepository extends JpaRepository<Movil, Long> {
 
     long countByEstadoMovilAndFechaBajaIsNull(EstadoMovil estadoMovil);
 
+    // Para explicar el rechazo cuando la patente o el número interno son de un móvil dado de baja
+    boolean existsByPatenteAndFechaBajaIsNotNull(String patente);
+
+    boolean existsByNumeroInternoAndFechaBajaIsNotNull(String numeroInterno);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from Movil m where m.id = :id")
     java.util.Optional<Movil> findByIdForUpdate(@Param("id") Long id);

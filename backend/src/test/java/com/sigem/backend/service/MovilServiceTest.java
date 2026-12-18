@@ -53,7 +53,7 @@ class MovilServiceTest {
 
     @Test
     void darDeBajaRegistraFechaYMotivoYDejaElMovilFueraDeServicioSinBorrarlo() {
-        when(movilRepository.findById(7L)).thenReturn(Optional.of(movil));
+        when(movilRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(movil));
         when(asignacionEquipoRepository.findByMovilIdAndActivoTrue(7L)).thenReturn(List.of());
         when(guardiaRepository.existsByMovilIdAndEstado(7L, GuardiaEstado.ACTIVA)).thenReturn(false);
         when(movilRepository.save(any(Movil.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
@@ -76,7 +76,7 @@ class MovilServiceTest {
 
     @Test
     void noSePuedeDarDeBajaUnMovilQueTieneEquiposMedicosAsignados() {
-        when(movilRepository.findById(7L)).thenReturn(Optional.of(movil));
+        when(movilRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(movil));
         when(asignacionEquipoRepository.findByMovilIdAndActivoTrue(7L)).thenReturn(List.of(mock(AsignacionEquipo.class)));
 
         assertThrows(ResourceConflictException.class, () -> service.darDeBaja(7L, "Venta"));
@@ -85,7 +85,7 @@ class MovilServiceTest {
 
     @Test
     void noSePuedeDarDeBajaUnMovilConUnaGuardiaEnCurso() {
-        when(movilRepository.findById(7L)).thenReturn(Optional.of(movil));
+        when(movilRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(movil));
         when(asignacionEquipoRepository.findByMovilIdAndActivoTrue(7L)).thenReturn(List.of());
         when(guardiaRepository.existsByMovilIdAndEstado(7L, GuardiaEstado.ACTIVA)).thenReturn(true);
 
@@ -96,6 +96,7 @@ class MovilServiceTest {
     @Test
     void unMovilYaDadoDeBajaNoSePuedeDarDeBajaDeNuevoNiModificarNiCambiarDeEstado() {
         movil.setFechaBaja(LocalDateTime.now());
+        when(movilRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(movil));
         when(movilRepository.findById(7L)).thenReturn(Optional.of(movil));
 
         assertThrows(ResourceConflictException.class, () -> service.darDeBaja(7L, "Otra vez"));
@@ -113,6 +114,17 @@ class MovilServiceTest {
 
         verify(movilRepository, never()).findAll();
         verify(movilRepository).countByEstadoMovilAndFechaBajaIsNull(EstadoMovil.FUERA_DE_SERVICIO);
+    }
+
+    @Test
+    void registrarConLaPatenteDeUnMovilDadoDeBajaExplicaQueEsUnMovilDadoDeBaja() {
+        when(movilRepository.existsByPatente("AA123BB")).thenReturn(true);
+        when(movilRepository.existsByPatenteAndFechaBajaIsNotNull("AA123BB")).thenReturn(true);
+
+        RuntimeException error = assertThrows(RuntimeException.class, () -> service.registrar(dtoValido()));
+
+        assertTrue(error.getMessage().contains("dado de baja"), error.getMessage());
+        verify(movilRepository, never()).save(any());
     }
 
     private MovilDTO dtoValido() {
