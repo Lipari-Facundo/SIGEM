@@ -75,8 +75,10 @@ a {
   outline-offset: 2px;
 }
 
+/* Antes usaba --color-primary-soft, casi igual al fondo de los campos: el doble click
+   seleccionaba pero no se veía (parecía que no dejaba seleccionar). */
 ::selection {
-  background: var(--color-primary-soft);
+  background: var(--color-seleccion);
   color: var(--color-text-primary);
 }
 

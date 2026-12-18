@@ -1,12 +1,18 @@
 package com.sigem.backend.service;
 
 import com.sigem.backend.dto.MovilDTO;
+import com.sigem.backend.exception.ResourceConflictException;
+import com.sigem.backend.exception.ResourceNotFoundException;
 import com.sigem.backend.model.EstadoMovil;
+import com.sigem.backend.model.GuardiaEstado;
 import com.sigem.backend.model.Movil;
+import com.sigem.backend.repository.AsignacionEquipoRepository;
+import com.sigem.backend.repository.GuardiaRepository;
 import com.sigem.backend.repository.MovilRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -16,22 +22,33 @@ public class MovilService {
 
     private final MovilRepository movilRepository;
     private final InventarioMovilService inventarioMovilService;
+    private final AsignacionEquipoRepository asignacionEquipoRepository;
+    private final GuardiaRepository guardiaRepository;
 
-    public MovilService(MovilRepository movilRepository, InventarioMovilService inventarioMovilService) {
+    public MovilService(MovilRepository movilRepository, InventarioMovilService inventarioMovilService,
+                        AsignacionEquipoRepository asignacionEquipoRepository, GuardiaRepository guardiaRepository) {
         this.movilRepository = movilRepository;
         this.inventarioMovilService = inventarioMovilService;
+        this.asignacionEquipoRepository = asignacionEquipoRepository;
+        this.guardiaRepository = guardiaRepository;
     }
 
-    // ─── Listar todos ─────────────────────────────────────────
+    // ─── Listar todos (sin los dados de baja) ─────────────────
 
     public List<Movil> listarTodos() {
-        return movilRepository.findAll();
+        return movilRepository.findByFechaBajaIsNull();
+    }
+
+    // ─── Historial de bajas ───────────────────────────────────
+
+    public List<Movil> listarDadosDeBaja() {
+        return movilRepository.findByFechaBajaIsNotNullOrderByFechaBajaDesc();
     }
 
     public Map<String, Long> contarPorEstado() {
         Map<String, Long> resultado = new LinkedHashMap<>();
         for (EstadoMovil estado : EstadoMovil.values()) {
-            resultado.put(estado.name(), movilRepository.countByEstadoMovil(estado));
+            resultado.put(estado.name(), movilRepository.countByEstadoMovilAndFechaBajaIsNull(estado));
         }
         return resultado;
     }
@@ -56,10 +73,12 @@ public class MovilService {
         validarCamposObligatorios(dto);
 
         if (movilRepository.existsByPatente(dto.getPatente())) {
-            throw new RuntimeException("Ya existe un móvil con la patente: " + dto.getPatente());
+            throw new RuntimeException("Ya existe un móvil con la patente: " + dto.getPatente()
+                    + aclaracionBaja(movilRepository.existsByPatenteAndFechaBajaIsNotNull(dto.getPatente())));
         }
         if (movilRepository.existsByNumeroInterno(dto.getNumeroInterno())) {
-            throw new RuntimeException("Ya existe un móvil con el número interno: " + dto.getNumeroInterno());
+            throw new RuntimeException("Ya existe un móvil con el número interno: " + dto.getNumeroInterno()
+                    + aclaracionBaja(movilRepository.existsByNumeroInternoAndFechaBajaIsNotNull(dto.getNumeroInterno())));
         }
 
         Movil m = new Movil();
@@ -76,6 +95,7 @@ public class MovilService {
         validarCamposObligatorios(dto);
 
         Movil m = buscarPorId(id);
+        validarNoDadoDeBaja(m);
 
         // Valida unicidad excluyendo el registro actual
         if (movilRepository.existsByPatenteAndIdNot(dto.getPatente(), id)) {
@@ -94,19 +114,53 @@ public class MovilService {
     @Transactional
     public Movil cambiarEstado(Long id, EstadoMovil nuevoEstado) {
         Movil m = buscarPorId(id);
+        validarNoDadoDeBaja(m);
         m.setEstadoMovil(nuevoEstado);
         return movilRepository.save(m);
     }
 
-    // ─── Eliminar ─────────────────────────────────────────────
+    // ─── Dar de baja (baja lógica) ────────────────────────────
+    // El móvil no se borra: guardias, controles, incidentes y movimientos de equipos lo referencian.
 
     @Transactional
-    public void eliminar(Long id) {
-        Movil m = buscarPorId(id);
-        movilRepository.delete(m);
+    public Movil darDeBaja(Long id, String motivo) {
+        if (isBlank(motivo)) {
+            throw new IllegalArgumentException("Indicá el motivo de la baja");
+        }
+        String motivoLimpio = motivo.trim();
+        if (motivoLimpio.length() > 500) {
+            throw new IllegalArgumentException("El motivo de la baja no puede superar los 500 caracteres");
+        }
+        // Lock del móvil: iniciar una guardia o asignar un equipo toman el mismo lock, así no se cuelan
+        // entre estas validaciones y la baja.
+        Movil m = movilRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Móvil no encontrado con id: " + id));
+        validarNoDadoDeBaja(m);
+        if (!asignacionEquipoRepository.findByMovilIdAndActivoTrue(id).isEmpty()) {
+            throw new ResourceConflictException(
+                    "El móvil tiene equipos médicos asignados: retiralos desde Equipos médicos antes de darlo de baja");
+        }
+        if (guardiaRepository.existsByMovilIdAndEstado(id, GuardiaEstado.ACTIVA)) {
+            throw new ResourceConflictException("El móvil tiene una guardia en curso: finalizala antes de darlo de baja");
+        }
+        m.setFechaBaja(LocalDateTime.now());
+        m.setMotivoBaja(motivoLimpio);
+        m.setEstado(EstadoMovil.FUERA_DE_SERVICIO);
+        m.setEstadoMovil(EstadoMovil.FUERA_DE_SERVICIO);
+        return movilRepository.save(m);
     }
 
     // ─── Helpers privados ─────────────────────────────────────
+
+    private static String aclaracionBaja(boolean dadoDeBaja) {
+        return dadoDeBaja ? " (es un móvil dado de baja; no se puede reutilizar)" : "";
+    }
+
+    private void validarNoDadoDeBaja(Movil m) {
+        if (m.isDadoDeBaja()) {
+            throw new ResourceConflictException("El móvil " + m.getNumeroInterno() + " está dado de baja");
+        }
+    }
 
     private void validarCamposObligatorios(MovilDTO dto) {
         if (dto.getTipoMovil() == null)      throw new RuntimeException("El tipo de móvil es obligatorio");

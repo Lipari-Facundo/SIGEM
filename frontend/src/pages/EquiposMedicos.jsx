@@ -4,7 +4,7 @@ import { equipoMedicoService } from '../services/api';
 import './EquiposMedicos.css';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
 import { comoLista } from '../utils/listas';
-import { fechaServidor } from '../utils/fechas';
+import { diaLocalServidor, enRangoDias, formatearFechaHora, formatearSoloFecha } from '../utils/fechas';
 import { hoyIso, reglas } from '../utils/validaciones';
 import Modal from '../components/ui/Modal';
 import Tabs from '../components/ui/Tabs';
@@ -51,6 +51,13 @@ const initialForm = {
   // true cuando el modal se abre desde la fila de un equipo: operación y equipo quedan fijos
   bloqueado: false,
 };
+
+const FILTROS_INVENTARIO_VACIOS = { tipo: '', estado: '', ubicacion: '', mantenimiento: '' };
+const FILTROS_HISTORIAL_VACIOS = { tipo: '', evento: '', movil: '', desde: '', hasta: '' };
+const hayFiltrosActivos = (filtros) => Object.values(filtros).some(Boolean);
+
+/** Día local del evento: con hora real si la hay; si no, la fecha de realización (registros viejos). */
+const diaEvento = (item) => (item.fechaHora ? diaLocalServidor(item.fechaHora) : item.fechaRealizacion || '');
 
 const getError = (error) => error.response?.data?.message || error.message || 'No se pudo completar la operación.';
 
@@ -100,7 +107,9 @@ export default function EquiposMedicos() {
   const [responsables, setResponsables] = useState([]);
   const [operativos, setOperativos] = useState([]);
   const [historial, setHistorial] = useState([]);
-  const [filtros, setFiltros] = useState({ tipo: '', estado: '', ubicacion: '', mantenimiento: '' });
+  const [filtros, setFiltros] = useState(FILTROS_INVENTARIO_VACIOS);
+  const [filtrosHistorial, setFiltrosHistorial] = useState(FILTROS_HISTORIAL_VACIOS);
+  const [movilesExpandidos, setMovilesExpandidos] = useState(() => new Set());
   const [modal, setModal] = useState('');
   const [form, setForm] = useState(initialForm);
   const [equipoBaja, setEquipoBaja] = useState(null);
@@ -164,6 +173,25 @@ export default function EquiposMedicos() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  const opcionesHistorial = useMemo(() => ({
+    tipos: [...new Set(historial.map((item) => item.tipoEquipo).filter(Boolean))].sort(),
+    eventos: [...new Set(historial.map((item) => item.tipoEvento).filter(Boolean))].sort(),
+    moviles: [...new Set(historial.flatMap((item) => [item.movilNuevo, item.movilAnterior]).filter(Boolean))].sort(),
+  }), [historial]);
+
+  const historialFiltrado = useMemo(() => historial.filter((item) => (
+    (!filtrosHistorial.tipo || item.tipoEquipo === filtrosHistorial.tipo)
+    && (!filtrosHistorial.evento || item.tipoEvento === filtrosHistorial.evento)
+    && (!filtrosHistorial.movil || [item.movilNuevo, item.movilAnterior].includes(filtrosHistorial.movil))
+    && enRangoDias(diaEvento(item), filtrosHistorial.desde, filtrosHistorial.hasta)
+  )), [historial, filtrosHistorial]);
+
+  const alternarMovil = (movilId) => setMovilesExpandidos((actuales) => {
+    const siguientes = new Set(actuales);
+    if (siguientes.has(movilId)) siguientes.delete(movilId); else siguientes.add(movilId);
+    return siguientes;
+  });
 
   const availableEquipment = useMemo(() => todosEquipos.filter((item) => (
     ['OPERATIVO', 'FUNCIONANDO', 'DISPONIBLE'].includes(item.estado)
@@ -375,6 +403,12 @@ export default function EquiposMedicos() {
                   ))}
                 </select>
               </label>
+              <div className="medical-filters-acciones">
+                <Button type="button" variant="secondary" size="sm" onClick={() => setFiltros(FILTROS_INVENTARIO_VACIOS)}
+                  disabled={!hayFiltrosActivos(filtros)}>
+                  Limpiar filtros
+                </Button>
+              </div>
             </div>
             <div className="medical-table-wrap">
               <table className="medical-table tabla-apilable">
@@ -434,14 +468,55 @@ export default function EquiposMedicos() {
 
         {tab === 'historial' && (
           <section className="medical-panel">
-            <div className="medical-panel-heading"><div><h2>Historial inmutable</h2><p>Movimientos y mantenimientos ordenados cronológicamente</p></div></div>
+            <div className="medical-panel-heading"><div><h2>Historial inmutable</h2><p>Movimientos y mantenimientos ordenados cronológicamente · {historialFiltrado.length} de {historial.length} eventos</p></div></div>
+            <div className="medical-filters medical-filters--historial">
+              <label>Tipo de equipo
+                <select value={filtrosHistorial.tipo} onChange={(event) => setFiltrosHistorial({ ...filtrosHistorial, tipo: event.target.value })}>
+                  <option value="">Todos</option>
+                  {opcionesHistorial.tipos.map((value) => (
+                    <option key={value} value={value}>{tipos.find((item) => item.codigo === value)?.nombre || etiquetaEstado(value)}</option>
+                  ))}
+                </select>
+              </label>
+              <label>Evento
+                <select value={filtrosHistorial.evento} onChange={(event) => setFiltrosHistorial({ ...filtrosHistorial, evento: event.target.value })}>
+                  <option value="">Todos</option>
+                  {opcionesHistorial.eventos.map((value) => <option key={value} value={value}>{etiquetaEstado(value)}</option>)}
+                </select>
+              </label>
+              <label>Móvil
+                <select value={filtrosHistorial.movil} onChange={(event) => setFiltrosHistorial({ ...filtrosHistorial, movil: event.target.value })}>
+                  <option value="">Todos</option>
+                  {opcionesHistorial.moviles.map((value) => <option key={value} value={value}>{value}</option>)}
+                </select>
+              </label>
+              <label>Desde
+                <input type="date" value={filtrosHistorial.desde} max={filtrosHistorial.hasta || undefined}
+                  onChange={(event) => setFiltrosHistorial({ ...filtrosHistorial, desde: event.target.value })} />
+              </label>
+              <label>Hasta
+                <input type="date" value={filtrosHistorial.hasta} min={filtrosHistorial.desde || undefined}
+                  onChange={(event) => setFiltrosHistorial({ ...filtrosHistorial, hasta: event.target.value })} />
+              </label>
+              <div className="medical-filters-acciones">
+                <Button type="button" variant="secondary" size="sm" onClick={() => setFiltrosHistorial(FILTROS_HISTORIAL_VACIOS)}
+                  disabled={!hayFiltrosActivos(filtrosHistorial)}>
+                  Limpiar filtros
+                </Button>
+              </div>
+            </div>
             <div className="medical-table-wrap">
               <table className="medical-table tabla-apilable">
                 <thead><tr><th>Fecha</th><th>Evento</th><th>Equipo</th><th>Móvil</th><th>Actor / responsable</th><th>Motivo</th><th>Estado / ubicación</th></tr></thead>
                 <tbody>
-                  {historial.map((item) => (
+                  {historialFiltrado.map((item) => (
                     <tr key={`${item.tipoEvento}-${item.id}`}>
-                      <td>{item.fechaHora ? fechaServidor(item.fechaHora).toLocaleString() : item.fechaRealizacion}</td>
+                      <td>
+                        {item.fechaHora ? formatearFechaHora(item.fechaHora) : formatearSoloFecha(item.fechaRealizacion)}
+                        {item.fechaRealizacion && item.fechaHora && diaEvento({ fechaHora: item.fechaHora }) !== item.fechaRealizacion && (
+                          <small>Realizado: {formatearSoloFecha(item.fechaRealizacion)}</small>
+                        )}
+                      </td>
                       <td><StatusBadge value={item.tipoEvento} /></td>
                       <td>
                         <strong>{item.tipoEquipo || 'Equipo'}</strong>
@@ -458,6 +533,9 @@ export default function EquiposMedicos() {
                     </tr>
                   ))}
                   {!loading && historial.length === 0 && <tr><td colSpan="7" className="medical-empty">Todavía no hay eventos registrados.</td></tr>}
+                  {!loading && historial.length > 0 && historialFiltrado.length === 0 && (
+                    <tr><td colSpan="7" className="medical-empty">No hay eventos que coincidan con los filtros.</td></tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -466,19 +544,32 @@ export default function EquiposMedicos() {
 
         {tab === 'operativos' && (
           <section className="medical-operating-grid">
-            {operativos.map((movil) => (
-              <article className="medical-mobile-card" key={movil.movilId}>
-                <header><span>Móvil</span><h2>{movil.movil}</h2></header>
-                <div className="medical-mobile-equipment">
-                  {movil.equipos.map((item) => (
-                    <div className={`medical-mobile-equipment-row ${item.faltante ? 'is-missing' : ''}`} key={item.tipo}>
-                      <div><strong>{item.tipoNombre}</strong><small>{item.numeroSerie || 'Sin asignación vigente'}</small></div>
-                      {item.faltante ? <StatusBadge value="FALTANTE" /> : <EstadoEquipoBadge item={{ ...item, ubicacion: 'MOVIL' }} />}
+            {operativos.map((movil) => {
+              const expandido = movilesExpandidos.has(movil.movilId);
+              const idDetalle = `medical-mobile-detalle-${movil.movilId}`;
+              return (
+                <article className={`medical-mobile-card ${expandido ? 'is-open' : ''}`} key={movil.movilId}>
+                  <header className="medical-mobile-card__header">
+                    <h2>{String(movil.movil || '').replace(' · ', ' - ')}</h2>
+                    <button type="button" className="medical-action" aria-expanded={expandido} aria-controls={idDetalle}
+                      onClick={() => alternarMovil(movil.movilId)}>
+                      {expandido ? 'Ocultar detalle' : 'Ver detalle'} <span aria-hidden="true">{expandido ? '▲' : '▼'}</span>
+                    </button>
+                  </header>
+                  {expandido && (
+                    <div className="medical-mobile-equipment" id={idDetalle}>
+                      {movil.equipos.map((item) => (
+                        <div className={`medical-mobile-equipment-row ${item.faltante ? 'is-missing' : ''}`} key={item.tipo}>
+                          <div><strong>{item.tipoNombre}</strong><small>{item.numeroSerie || 'Sin asignación vigente'}</small></div>
+                          {item.faltante ? <StatusBadge value="FALTANTE" /> : <EstadoEquipoBadge item={{ ...item, ubicacion: 'MOVIL' }} />}
+                        </div>
+                      ))}
+                      {movil.equipos.length === 0 && <p className="medical-empty">Sin equipos asignados.</p>}
                     </div>
-                  ))}
-                </div>
-              </article>
-            ))}
+                  )}
+                </article>
+              );
+            })}
             {!loading && operativos.length === 0 && <div className="medical-panel medical-empty">No hay móviles operativos.</div>}
           </section>
         )}

@@ -379,6 +379,39 @@ class EquiposMedicosServiceTest {
         assertTrue(movimientoRepository.count() >= 1);
     }
 
+    @Test
+    void elHistorialMuestraLaHoraRealEnQueSeRegistroElMantenimientoYNoLaMedianoche() {
+        EquipoMedico equipo = registrar("ECG-HORA-01");
+        LocalDate ayer = LocalDate.now().minusDays(1);
+        LocalDateTime antes = LocalDateTime.now().minusSeconds(1);
+
+        service.registrarMantenimientoPreventivo(actor, mantenimiento(equipo, ayer));
+
+        var evento = service.listarHistorial(actor, equipo.getId()).stream()
+                .filter(item -> item.tipoEvento().equals("MANTENIMIENTO_PREVENTIVO"))
+                .findFirst().orElseThrow();
+        assertEquals(ayer, evento.fechaRealizacion());
+        assertNotNull(evento.fechaHora());
+        assertTrue(!evento.fechaHora().isBefore(antes),
+                "Se esperaba la hora de registro y llegó " + evento.fechaHora());
+    }
+
+    @Test
+    void unMantenimientoViejoSinHoraDeRegistroNoInventaUnaHora() {
+        EquipoMedico equipo = registrar("ECG-HORA-02");
+        MantenimientoEquipo viejo = new MantenimientoEquipo(equipo, TipoMantenimientoEquipo.PREVENTIVO,
+                LocalDate.now().minusDays(3), actor, enfermero, "Registro viejo", null, null, null, null, null, null);
+        // Registros anteriores a la columna fecha_registro
+        org.springframework.test.util.ReflectionTestUtils.setField(viejo, "fechaRegistro", null);
+        mantenimientoRepository.saveAndFlush(viejo);
+
+        var evento = service.listarHistorial(actor, equipo.getId()).stream()
+                .filter(item -> item.tipoEvento().equals("MANTENIMIENTO_PREVENTIVO"))
+                .findFirst().orElseThrow();
+        assertEquals(null, evento.fechaHora());
+        assertEquals(LocalDate.now().minusDays(3), evento.fechaRealizacion());
+    }
+
     private EquipoMedicoCreateDTO alta(String serie) {
         return new EquipoMedicoCreateDTO("ELECTROCARDIOGRAFO", serie, null, null);
     }

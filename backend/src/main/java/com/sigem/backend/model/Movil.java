@@ -56,6 +56,13 @@ public class Movil {
     @Column(length = 500)
     private String observaciones;
 
+    // Baja lógica: un móvil con fecha de baja deja de usarse pero conserva su historial
+    @Column(name = "fecha_baja")
+    private LocalDateTime fechaBaja;
+
+    @Column(name = "motivo_baja", length = 500)
+    private String motivoBaja;
+
     // ─── Estado ───────────────────────────────────────────────
 
     @Enumerated(EnumType.STRING)
@@ -128,6 +135,14 @@ public class Movil {
 
     public String getObservaciones() { return observaciones; }
     public void setObservaciones(String observaciones) { this.observaciones = observaciones; }
+
+    public LocalDateTime getFechaBaja() { return fechaBaja; }
+    public void setFechaBaja(LocalDateTime fechaBaja) { this.fechaBaja = fechaBaja; }
+
+    public String getMotivoBaja() { return motivoBaja; }
+    public void setMotivoBaja(String motivoBaja) { this.motivoBaja = motivoBaja; }
+
+    public boolean isDadoDeBaja() { return fechaBaja != null; }
 
     public EstadoMovil getEstado() { return estado; }
     public void setEstado(EstadoMovil estado) { this.estado = estado; }

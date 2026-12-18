@@ -65,13 +65,14 @@ public class SecurityConfig {
                 // ── Móviles ───────────────────────────────────────────────
                 .requestMatchers(HttpMethod.GET, "/api/moviles/operativos")
                     .hasAnyRole("ADM", "DES", "ENF", "JEF")
+                .requestMatchers(HttpMethod.GET, "/api/moviles/bajas").hasRole("ADM")
                 .requestMatchers(HttpMethod.GET, "/api/moviles")
                     .hasAnyRole("ADM", "DES")
                 .requestMatchers(HttpMethod.POST, "/api/moviles").hasRole("ADM")
                 .requestMatchers(HttpMethod.PUT, "/api/moviles/*/estado")
                     .hasAnyRole("ADM", "DES")
+                .requestMatchers(HttpMethod.PUT, "/api/moviles/*/baja").hasRole("ADM")
                 .requestMatchers(HttpMethod.PUT, "/api/moviles/*").hasRole("ADM")
-                .requestMatchers(HttpMethod.DELETE, "/api/moviles/*").hasRole("ADM")
 
                 // ── Inventario de móviles ───────────────────────────────
                 .requestMatchers(HttpMethod.GET, "/api/inventario/mi-movil")
