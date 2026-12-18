@@ -18,6 +18,7 @@ import { etiquetaEstado } from '../utils/estados';
 import './TableroGerencial.css';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 import Button from '../components/ui/Button';
+import AsistenteIa from '../components/asistente/AsistenteIa';
 
 const PRIORIDADES = ['ALTA', 'MEDIA', 'BAJA'];
 const AVISO_IA = 'Texto generado con IA a partir de datos agregados del período (sin datos de pacientes ni del personal). Verificá las cifras antes de decidir.';
@@ -71,6 +72,9 @@ export default function TableroGerencial() {
   const [resumenIa, setResumenIa] = useState(null);
   const [generandoIa, setGenerandoIa] = useState(false);
   const [errorIa, setErrorIa] = useState('');
+  // Asistente IA (solo DIR): la conversación vive en el componente y se borra al cerrarlo
+  const [asistenteAbierto, setAsistenteAbierto] = useState(false);
+  const esDirectivo = user?.rol === 'DIR';
   // Número del último pedido a la IA: una respuesta de un período anterior se descarta
   const pedidoIa = useRef(0);
 
@@ -304,6 +308,10 @@ export default function TableroGerencial() {
   return (
     <div className="tablero-page">
       <Sidebar />
+      {esDirectivo && asistenteAbierto && (
+        <AsistenteIa desde={rango.desde} hasta={rango.hasta} iaHabilitada={iaHabilitada}
+          onCerrar={() => setAsistenteAbierto(false)} />
+      )}
       <main className="tablero-main">
         <div className="sigem-sticky-top tablero-header">
           <EncabezadoSeccion
@@ -323,6 +331,12 @@ export default function TableroGerencial() {
                 <Icono nombre="chispa" tamano={16} />
                 {generandoIa ? 'Generando…' : 'Resumir con IA'}
               </Button>
+              {esDirectivo && (
+                <Button variant="secondary" onClick={() => setAsistenteAbierto(true)} aria-expanded={asistenteAbierto}>
+                  <Icono nombre="chispa" tamano={16} />
+                  Asistente IA
+                </Button>
+              )}
             </>}
           />
 

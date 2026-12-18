@@ -1,0 +1,126 @@
+import { useEffect, useRef, useState } from 'react';
+import Button from '../ui/Button';
+import Icono from '../ui/Icono';
+import { tableroService } from '../../services/api';
+import { MAX_LARGO, nuevoId, pedidoDesdeConversacion } from './conversacion';
+import './AsistenteIa.css';
+
+
+/**
+ * Asistente IA del Tablero gerencial (solo DIR). La conversación vive solo en el estado de este
+ * componente: al cerrarlo, salir del Tablero o recargar, se pierde. El servidor no guarda nada.
+ */
+export default function AsistenteIa({ desde, hasta, iaHabilitada, onCerrar }) {
+  const [mensajes, setMensajes] = useState([]);
+  const [texto, setTexto] = useState('');
+  const [generando, setGenerando] = useState(false);
+  const pedidoEnCurso = useRef(null);
+  const finRef = useRef(null);
+  const campoRef = useRef(null);
+
+  const deshabilitado = iaHabilitada === false;
+
+  // Al cerrar el panel se cancela el pedido que esté en curso.
+  useEffect(() => () => pedidoEnCurso.current?.abort(), []);
+
+  useEffect(() => {
+    finRef.current?.scrollIntoView({ block: 'end' });
+  }, [mensajes, generando]);
+
+  useEffect(() => {
+    if (!deshabilitado) campoRef.current?.focus();
+  }, [deshabilitado]);
+
+  const cerrar = () => onCerrar();
+
+  useEffect(() => {
+    const alPresionar = (e) => {
+      if (e.key === 'Escape') cerrar();
+    };
+    document.addEventListener('keydown', alPresionar);
+    return () => document.removeEventListener('keydown', alPresionar);
+  });
+
+  const enviar = (contenido) => {
+    const pregunta = contenido.trim();
+    if (!pregunta || generando || deshabilitado) return;
+    const conPregunta = [...mensajes, { id: nuevoId(), rol: 'usuario', contenido: pregunta }];
+    setMensajes(conPregunta);
+    setTexto('');
+    setGenerando(true);
+
+    const controlador = new AbortController();
+    pedidoEnCurso.current = controlador;
+    tableroService.chatIa(pedidoDesdeConversacion(conPregunta, desde, hasta), { signal: controlador.signal })
+      .then((res) => {
+        setMensajes((actuales) => [...actuales, { id: nuevoId(), rol: 'asistente', respuesta: res.data }]);
+      })
+      .catch((e) => {
+        if (controlador.signal.aborted) return;
+        const mensaje = e.response?.data?.message || 'No se pudo obtener la respuesta del asistente.';
+        setMensajes((actuales) => [...actuales, { id: nuevoId(), rol: 'asistente', error: true, contenido: mensaje }]);
+      })
+      .finally(() => {
+        if (!controlador.signal.aborted) setGenerando(false);
+      });
+  };
+
+  const alEscribir = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      enviar(texto);
+    }
+  };
+
+  return (
+    <aside className="asistente-ia" role="dialog" aria-modal="false" aria-labelledby="asistente-ia-titulo">
+      <header className="asistente-ia__encabezado">
+        <div>
+          <h2 id="asistente-ia-titulo"><Icono nombre="chispa" tamano={18} /> Asistente IA</h2>
+          <p>Preguntá por incidentes, flota o equipos médicos. La conversación no se guarda.</p>
+        </div>
+        <Button variant="ghost" size="sm" onClick={cerrar} aria-label="Cerrar el asistente">
+          <Icono nombre="cerrar" tamano={18} /> Cerrar
+        </Button>
+      </header>
+
+      <div className="asistente-ia__mensajes" aria-live="polite">
+        {deshabilitado && (
+          <p className="asistente-ia__aviso" role="status">
+            La IA no está configurada en este servidor. El resto del Tablero funciona normalmente.
+          </p>
+        )}
+        {mensajes.map((m) => (
+          <div key={m.id} className={`asistente-ia__mensaje asistente-ia__mensaje--${m.rol}`}>
+            {m.rol === 'usuario' && <p className="asistente-ia__texto">{m.contenido}</p>}
+            {m.rol === 'asistente' && m.error && <p className="asistente-ia__texto">{m.contenido}</p>}
+            {m.rol === 'asistente' && !m.error && <p className="asistente-ia__texto">{m.respuesta?.mensaje}</p>}
+          </div>
+        ))}
+        {generando && (
+          <div className="asistente-ia__mensaje asistente-ia__mensaje--asistente asistente-ia__generando" role="status">
+            <span className="asistente-ia__puntos" aria-hidden="true"><span /><span /><span /></span>
+            Generando respuesta…
+          </div>
+        )}
+        <div ref={finRef} />
+      </div>
+
+      <form className="asistente-ia__entrada" onSubmit={(e) => { e.preventDefault(); enviar(texto); }}>
+        <label htmlFor="asistente-ia-campo" className="sr-only">Tu pregunta</label>
+        <textarea
+          id="asistente-ia-campo"
+          ref={campoRef}
+          rows={2}
+          maxLength={MAX_LARGO}
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          onKeyDown={alEscribir}
+          placeholder={deshabilitado ? 'Asistente no disponible' : 'Escribí tu pregunta (Enter envía, Shift+Enter hace salto de línea)'}
+          disabled={deshabilitado}
+        />
+        <Button type="submit" disabled={deshabilitado || generando || !texto.trim()}>Enviar</Button>
+      </form>
+    </aside>
+  );
+}
