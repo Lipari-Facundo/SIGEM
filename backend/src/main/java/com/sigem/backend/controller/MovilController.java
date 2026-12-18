@@ -31,6 +31,13 @@ public class MovilController {
         return ResponseEntity.ok(movilService.listarTodos());
     }
 
+    // PP1-75 — Historial de móviles dados de baja, con fecha y motivo (solo ADM)
+    @GetMapping("/bajas")
+    @PreAuthorize("hasRole('ADM')")
+    public ResponseEntity<List<Movil>> listarDadosDeBaja() {
+        return ResponseEntity.ok(movilService.listarDadosDeBaja());
+    }
+
     // Para asignación de incidentes y guardia — solo operativos (Sprint 3)
     @GetMapping("/operativos")
     @PreAuthorize("hasAnyRole('ADM', 'DES', 'ENF', 'JEF')")

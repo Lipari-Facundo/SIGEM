@@ -5,6 +5,9 @@ import { reglas, validar, hayErrores, hoyIso, MENSAJE_REVISAR } from '../utils/v
 import Modal from '../components/ui/Modal';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 import Button from '../components/ui/Button';
+import Tabs from '../components/ui/Tabs';
+import { comoLista } from '../utils/listas';
+import { formatearFechaHora } from '../utils/fechas';
 
 // ─── Constantes de dominio ────────────────────────────────────────────────────
 
@@ -82,6 +85,9 @@ export default function Moviles() {
   const [loading, setLoading]     = useState(false);
   const [msg, setMsg]             = useState('');
   const [error, setError]         = useState('');
+  const [pestana, setPestana]     = useState('activos'); // 'activos' | 'bajas'
+  const [bajas, setBajas]         = useState([]);
+  const [filtroBajas, setFiltroBajas] = useState('');
   const [movilBaja, setMovilBaja] = useState(null); // móvil a dar de baja (modal con motivo)
   const [motivoBaja, setMotivoBaja] = useState('');
   const [errorBaja, setErrorBaja] = useState('');
@@ -93,8 +99,9 @@ export default function Moviles() {
 
   const cargar = async () => {
     try {
-      const res = await movilService.listar();
-      setLista(res.data);
+      const [res, resBajas] = await Promise.all([movilService.listar(), movilService.listarBajas()]);
+      setLista(comoLista(res.data));
+      setBajas(comoLista(resBajas.data));
     } catch {
       mostrarError('Error al cargar la lista de móviles');
     }
@@ -111,6 +118,20 @@ export default function Moviles() {
     [m.numeroInterno, m.patente, m.marca, m.modelo, m.baseOperativa]
       .some(v => v?.toLowerCase().includes(filtro.toLowerCase()))
   );
+
+  const bajasFiltradas = bajas.filter(m =>
+    [m.numeroInterno, m.patente, m.marca, m.modelo, m.motivoBaja]
+      .some(v => v?.toLowerCase().includes(filtroBajas.toLowerCase()))
+  );
+
+  // Recuento de la flota: activos por estado + dados de baja
+  const recuento = {
+    total: lista.length + bajas.length,
+    activos: lista.length,
+    operativos: lista.filter(m => m.estadoMovil === 'OPERATIVO').length,
+    noDisponibles: lista.filter(m => m.estadoMovil !== 'OPERATIVO').length,
+    bajas: bajas.length,
+  };
 
   // ─── Abrir modales ──────────────────────────────────────────
 
@@ -228,10 +249,85 @@ export default function Moviles() {
         <EncabezadoSeccion
           antetitulo="Flota"
           titulo="Gestión de móviles"
-          descripcion={`${lista.length} móvil${lista.length !== 1 ? 'es' : ''} registrado${lista.length !== 1 ? 's' : ''}`}
+          descripcion={`${lista.length} móvil${lista.length !== 1 ? 'es' : ''} activo${lista.length !== 1 ? 's' : ''}${bajas.length ? ` · ${bajas.length} dado${bajas.length !== 1 ? 's' : ''} de baja` : ''}`}
           acciones={<Button onClick={abrirCrear}>Nuevo móvil</Button>}
         />
 
+        <Tabs
+          ariaLabel="Secciones de la flota"
+          items={[
+            { id: 'activos', label: 'Flota activa', badge: lista.length },
+            { id: 'bajas', label: 'Dados de baja', badge: bajas.length },
+          ]}
+          value={pestana}
+          onChange={setPestana}
+        />
+
+        {/* Mensajes */}
+        {msg   && <div style={S.msgBar}>{msg}</div>}
+        {error && <div style={S.errorBar}>{error}</div>}
+
+        {pestana === 'bajas' && (
+          <>
+            {/* Recuento de la flota */}
+            <div style={S.recuento}>
+              {[
+                { etiqueta: 'Flota registrada', valor: recuento.total, detalle: 'activos + dados de baja' },
+                { etiqueta: 'Activos', valor: recuento.activos, detalle: `${recuento.operativos} operativos · ${recuento.noDisponibles} no disponibles` },
+                { etiqueta: 'Dados de baja', valor: recuento.bajas, detalle: recuento.total ? `${Math.round((recuento.bajas / recuento.total) * 100)}% de la flota registrada` : '—' },
+              ].map(item => (
+                <div key={item.etiqueta} style={S.recuentoItem}>
+                  <span style={S.recuentoEtiqueta}>{item.etiqueta}</span>
+                  <strong style={S.recuentoValor}>{item.valor}</strong>
+                  <small style={S.recuentoDetalle}>{item.detalle}</small>
+                </div>
+              ))}
+            </div>
+
+            <div style={S.searchBar}>
+              <input
+                style={S.searchInput}
+                placeholder="Buscar por número interno, patente, marca, modelo o motivo..."
+                value={filtroBajas}
+                onChange={e => setFiltroBajas(e.target.value)}
+              />
+            </div>
+
+            <div style={S.tableCard}>
+              <table style={S.table} className="tabla-apilable">
+                <thead>
+                  <tr style={S.tableHead}>
+                    {['N° Interno','Patente','Tipo','Marca / Modelo','Base Operativa','Fecha de baja','Motivo'].map(h => (
+                      <th key={h} style={S.th}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {bajasFiltradas.length === 0 && (
+                    <tr>
+                      <td colSpan={7} style={S.empty}>
+                        {filtroBajas ? 'No se encontraron bajas para la búsqueda.' : 'Todavía no se dio de baja ningún móvil.'}
+                      </td>
+                    </tr>
+                  )}
+                  {bajasFiltradas.map(m => (
+                    <tr key={m.id} style={S.tr}>
+                      <td style={S.td}><code style={S.code}>{m.numeroInterno}</code></td>
+                      <td style={S.td}><code style={S.code}>{m.patente}</code></td>
+                      <td style={S.td}>{tipoLabel(m.tipoMovil)}</td>
+                      <td style={{ ...S.td, fontWeight: '600' }}>{m.marca} {m.modelo}</td>
+                      <td style={S.td}>{m.baseOperativa}</td>
+                      <td style={S.td}>{formatearFechaHora(m.fechaBaja)}</td>
+                      <td style={{ ...S.td, whiteSpace: 'pre-wrap', maxWidth: '360px' }}>{m.motivoBaja}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+
+        {pestana === 'activos' && (<>
         {/* Búsqueda */}
         <div style={S.searchBar}>
           <input
@@ -241,10 +337,6 @@ export default function Moviles() {
             onChange={e => setFiltro(e.target.value)}
           />
         </div>
-
-        {/* Mensajes */}
-        {msg   && <div style={S.msgBar}>{msg}</div>}
-        {error && <div style={S.errorBar}>{error}</div>}
 
         {/* Tabla */}
         <div style={S.tableCard}>
@@ -293,6 +385,7 @@ export default function Moviles() {
             </tbody>
           </table>
         </div>
+        </>)}
       </main>
 
       {/* ── Modal Crear / Editar ───────────────────────────── */}
@@ -422,6 +515,11 @@ const S = {
   h1:          { fontSize: '26px', fontWeight: '700', color: 'var(--color-text-primary)', margin: 0 },
   sub:         { color: 'var(--color-text-muted)', margin: '4px 0 0', fontSize: '13px' },
   searchBar:   { marginBottom: '16px' },
+  recuento:    { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '16px' },
+  recuentoItem: { display: 'flex', flexDirection: 'column', gap: '4px', padding: '14px 16px', background: 'var(--color-surface)', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' },
+  recuentoEtiqueta: { fontSize: '12px', fontWeight: '700', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' },
+  recuentoValor: { fontSize: '28px', color: 'var(--color-primary-strong)', lineHeight: 1.1 },
+  recuentoDetalle: { fontSize: '12px', color: 'var(--color-text-muted)' },
   searchInput: { width: '100%', padding: '11px 16px', borderRadius: '8px', border: '1.5px solid var(--color-primary-soft)', fontSize: '14px', outline: 'none', background: 'var(--color-surface)', boxSizing: 'border-box' },
   msgBar:      { background: 'var(--color-success-soft)', border: '1px solid var(--color-success-soft)', color: 'var(--color-success)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },
   errorBar:    { background: 'var(--color-danger-soft)', border: '1px solid color-mix(in srgb, var(--color-danger) 35%, var(--color-border))', color: 'var(--color-danger)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' },

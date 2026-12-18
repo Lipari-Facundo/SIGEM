@@ -93,6 +93,7 @@ export const movilService = {
   modificar:        (id, data)   => api.put(`/moviles/${id}`, data),
   cambiarEstado:    (id, estado) => api.put(`/moviles/${id}/estado`, { estadoMovil: estado }),
   darDeBaja:        (id, motivo) => api.put(`/moviles/${id}/baja`, { motivo }),
+  listarBajas:      ()           => api.get('/moviles/bajas'),
 };
 
 export const inventarioService = {

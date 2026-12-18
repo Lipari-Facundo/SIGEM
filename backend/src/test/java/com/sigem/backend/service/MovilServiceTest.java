@@ -117,6 +117,15 @@ class MovilServiceTest {
     }
 
     @Test
+    void elHistorialDeBajasDevuelveSoloLosMovilesDadosDeBajaDelMasRecienteAlMasViejo() {
+        movil.setFechaBaja(LocalDateTime.now());
+        movil.setMotivoBaja("Siniestro total");
+        when(movilRepository.findByFechaBajaIsNotNullOrderByFechaBajaDesc()).thenReturn(List.of(movil));
+
+        assertEquals(List.of(movil), service.listarDadosDeBaja());
+    }
+
+    @Test
     void registrarConLaPatenteDeUnMovilDadoDeBajaExplicaQueEsUnMovilDadoDeBaja() {
         when(movilRepository.existsByPatente("AA123BB")).thenReturn(true);
         when(movilRepository.existsByPatenteAndFechaBajaIsNotNull("AA123BB")).thenReturn(true);

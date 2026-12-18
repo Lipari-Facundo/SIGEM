@@ -39,6 +39,12 @@ public class MovilService {
         return movilRepository.findByFechaBajaIsNull();
     }
 
+    // ─── Historial de bajas ───────────────────────────────────
+
+    public List<Movil> listarDadosDeBaja() {
+        return movilRepository.findByFechaBajaIsNotNullOrderByFechaBajaDesc();
+    }
+
     public Map<String, Long> contarPorEstado() {
         Map<String, Long> resultado = new LinkedHashMap<>();
         for (EstadoMovil estado : EstadoMovil.values()) {

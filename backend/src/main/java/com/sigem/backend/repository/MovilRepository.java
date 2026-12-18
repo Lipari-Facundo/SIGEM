@@ -31,6 +31,9 @@ public interface MovilRepository extends JpaRepository<Movil, Long> {
     // Móviles vigentes (sin baja lógica)
     List<Movil> findByFechaBajaIsNull();
 
+    // Historial de bajas (pestaña "Dados de baja" de Gestión de móviles)
+    List<Movil> findByFechaBajaIsNotNullOrderByFechaBajaDesc();
+
     long countByEstadoMovilAndFechaBajaIsNull(EstadoMovil estadoMovil);
 
     // Para explicar el rechazo cuando la patente o el número interno son de un móvil dado de baja
