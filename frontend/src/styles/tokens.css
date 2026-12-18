@@ -39,6 +39,8 @@
   --color-text-muted: #587076; /* AA: 5.26 sobre blanco, 4.73 sobre el fondo */
   --color-primary: #1b6b6b;
   --color-primary-soft: #def4f3;
+  /* Texto seleccionado: tiene que distinguirse del fondo blanco de los campos */
+  --color-seleccion: #a7dbd5;
   --color-primary-strong: #0f4f55;
   --color-success: #1f7d43;
   --color-warning: #965a00; /* AA como texto: 5.59 sobre blanco */
@@ -162,6 +164,7 @@
 
   --color-primary: #4cb8ac;
   --color-primary-soft: #16393a;
+  --color-seleccion: #2f746d;
   --color-primary-strong: #8adcd1;
   --color-on-primary: #06201e;
 
