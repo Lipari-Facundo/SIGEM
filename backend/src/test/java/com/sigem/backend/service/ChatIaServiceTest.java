@@ -1,0 +1,315 @@
+package com.sigem.backend.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sigem.backend.dto.ChatIaPedidoDTO;
+import com.sigem.backend.dto.ChatIaRespuestaDTO;
+import com.sigem.backend.dto.ConsultaMetricaDTO;
+import com.sigem.backend.dto.EspecificacionInformeDTO;
+import com.sigem.backend.dto.MensajeChatIaDTO;
+import com.sigem.backend.exception.ServicioNoDisponibleException;
+import com.sigem.backend.model.EstadoIncidente;
+import com.sigem.backend.model.PrioridadIncidente;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+
+@ExtendWith(MockitoExtension.class)
+class ChatIaServiceTest {
+
+    @Mock private IncidenteService incidenteService;
+    @Mock private MovilService movilService;
+    @Mock private TableroService tableroService;
+
+    private final ObjectMapper json = new ObjectMapper();
+    private final RelojMovil reloj = new RelojMovil(Instant.parse("2026-12-17T15:00:00Z"));
+    private ClienteIaFalso clienteIa;
+    private ChatIaService service;
+
+    @BeforeEach
+    void setUp() {
+        clienteIa = new ClienteIaFalso();
+        CatalogoMetricasIa catalogo = new CatalogoMetricasIa(incidenteService, movilService, tableroService, reloj);
+        service = new ChatIaService(clienteIa, catalogo, json, reloj);
+
+        List<IncidenteService.IncidenteParaMetricas> incidentes = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            incidentes.add(new IncidenteService.IncidenteParaMetricas(LocalDateTime.parse("2026-12-02T15:00:00"),
+                    PrioridadIncidente.ALTA, EstadoIncidente.FINALIZADO));
+        }
+        incidentes.add(new IncidenteService.IncidenteParaMetricas(LocalDateTime.parse("2026-12-03T15:00:00"),
+                PrioridadIncidente.BAJA, EstadoIncidente.CANCELADO));
+        lenient().when(incidenteService.listarParaMetricas(any(), any())).thenReturn(incidentes);
+        lenient().when(movilService.contarPorEstado()).thenReturn(Map.of("OPERATIVO", 6L, "EN_MANTENIMIENTO", 1L));
+        lenient().when(tableroService.listarEquiposParaMetricas()).thenReturn(List.of(
+                new TableroService.EquipoParaMetricas("RESPIRADOR", "OPERATIVO"),
+                new TableroService.EquipoParaMetricas("RESPIRADOR", "AVERIADO")));
+    }
+
+    // ─── Ayudas ──────────────────────────────────────────────────────────
+
+    private static MensajeChatIaDTO mensaje(String rol, String contenido) {
+        MensajeChatIaDTO dto = new MensajeChatIaDTO();
+        dto.setRol(rol);
+        dto.setContenido(contenido);
+        return dto;
+    }
+
+    private static ChatIaPedidoDTO pedido(MensajeChatIaDTO... mensajes) {
+        ChatIaPedidoDTO dto = new ChatIaPedidoDTO();
+        dto.setMensajes(List.of(mensajes));
+        dto.setDesde(LocalDate.of(2026, 12, 1));
+        dto.setHasta(LocalDate.of(2026, 12, 17));
+        return dto;
+    }
+
+    private static ChatIaPedidoDTO pregunta(String texto) {
+        return pedido(mensaje("usuario", texto));
+    }
+
+    private static ConversacionIa.Respuesta texto(String texto) {
+        List<ConversacionIa.Bloque> bloques = List.of(new ConversacionIa.Texto(texto));
+        return new ConversacionIa.Respuesta(bloques, ConversacionIa.MotivoFin.FIN,
+                new ConversacionIa.Mensaje(ConversacionIa.ASISTENTE, bloques, null));
+    }
+
+    private static ConversacionIa.Respuesta herramienta(String id, String nombre, Map<String, Object> entrada) {
+        List<ConversacionIa.Bloque> bloques = List.of(new ConversacionIa.UsoHerramienta(id, nombre, entrada));
+        return new ConversacionIa.Respuesta(bloques, ConversacionIa.MotivoFin.HERRAMIENTA,
+                new ConversacionIa.Mensaje(ConversacionIa.ASISTENTE, bloques, null));
+    }
+
+    private static Map<String, Object> mapa(Object... claveValor) {
+        Map<String, Object> mapa = new LinkedHashMap<>();
+        for (int i = 0; i < claveValor.length; i += 2) mapa.put((String) claveValor[i], claveValor[i + 1]);
+        return mapa;
+    }
+
+    private static ConversacionIa.Respuesta consultar(String id, Map<String, Object> entrada) {
+        return herramienta(id, ChatIaService.CONSULTAR_METRICA, entrada);
+    }
+
+    private static ConversacionIa.Respuesta entregar(String id, Map<String, Object> entrada) {
+        return herramienta(id, ChatIaService.ENTREGAR_INFORME, entrada);
+    }
+
+    /** Resultados de herramienta que le devolvimos a la IA en una llamada. */
+    private static List<ConversacionIa.ResultadoHerramienta> resultadosEnviados(Llamada llamada) {
+        List<ConversacionIa.ResultadoHerramienta> resultados = new ArrayList<>();
+        llamada.mensajes().forEach(m -> m.bloques().forEach(b -> {
+            if (b instanceof ConversacionIa.ResultadoHerramienta r) resultados.add(r);
+        }));
+        return resultados;
+    }
+
+    // ─── HT-06: conversación con herramientas ────────────────────────────
+
+    @Test
+    void unaPreguntaDeCharlaDevuelveUnMensajeDeTexto() {
+        clienteIa.guion(texto("¿De qué período querés el informe?"));
+
+        ChatIaRespuestaDTO respuesta = service.responder(pregunta("Quiero un informe de incidentes"));
+
+        assertEquals(1, respuesta.getVersion());
+        assertEquals("texto", respuesta.getTipo());
+        assertEquals("¿De qué período querés el informe?", respuesta.getMensaje());
+        assertEquals("modelo-falso", respuesta.getModelo());
+        assertNotNull(respuesta.getCalculadoEn());
+        assertTrue(respuesta.getMetricasUsadas().isEmpty());
+    }
+
+    @Test
+    void consultaUnaMetricaYEntregaUnInformeConLasTablasDelBackend() {
+        clienteIa.guion(
+                consultar("u1", mapa("metrica", "incidentes_por_prioridad", "desde", "2026-12-01", "hasta", "2026-12-17")),
+                entregar("u2", mapa(
+                        "titulo", "Incidentes por prioridad de diciembre",
+                        // La IA no puede meter cifras propias: el backend arma las tablas con sus resultados.
+                        "secciones", List.of(mapa("titulo", "Por prioridad", "consulta", "c1",
+                                "filas", List.of(List.of("Alta", 999)))),
+                        "analisis", "Predominan los incidentes de prioridad alta.")));
+
+        ChatIaRespuestaDTO respuesta = service.responder(pregunta("Informe de incidentes por prioridad de diciembre"));
+
+        assertEquals("informe", respuesta.getTipo());
+        assertEquals("Incidentes por prioridad de diciembre", respuesta.getTitulo());
+        assertEquals("01/12/2026 al 17/12/2026", respuesta.getPeriodo());
+        assertEquals("Predominan los incidentes de prioridad alta.", respuesta.getAnalisis());
+        assertEquals(1, respuesta.getSecciones().size());
+        assertEquals("Por prioridad", respuesta.getSecciones().get(0).getTitulo());
+        assertEquals(List.of(List.of("Alta", 5L), List.of("Baja", CatalogoMetricasIa.MENOS_DE_3)),
+                respuesta.getSecciones().get(0).getFilas());
+        assertEquals(List.of("Total", 6L), respuesta.getSecciones().get(0).getTotales());
+        ConsultaMetricaDTO usada = respuesta.getMetricasUsadas().get(0);
+        assertEquals("Incidentes por prioridad", usada.getNombre());
+        assertEquals(LocalDate.of(2026, 12, 1), usada.getDesde());
+
+        assertEquals(2, clienteIa.llamadas.size());
+        ConversacionIa.ResultadoHerramienta resultado = resultadosEnviados(clienteIa.llamadas.get(1)).get(0);
+        assertEquals("u1", resultado.idUso());
+        assertFalse(resultado.error());
+        assertTrue(resultado.contenido().contains("\"id\":\"c1\""));
+    }
+
+    @Test
+    void sinPeriodoEnLaConsultaUsaElFiltroDelTablero() {
+        clienteIa.guion(consultar("u1", mapa("metrica", "incidentes_por_estado")), texto("Hubo 6 incidentes."));
+
+        ChatIaRespuestaDTO respuesta = service.responder(pregunta("¿Cuántos incidentes hubo?"));
+
+        assertEquals("texto", respuesta.getTipo());
+        assertEquals(LocalDate.of(2026, 12, 1), respuesta.getMetricasUsadas().get(0).getDesde());
+        assertEquals(LocalDate.of(2026, 12, 17), respuesta.getMetricasUsadas().get(0).getHasta());
+    }
+
+    @Test
+    void unaConsultaFueraDelCatalogoVuelveALaIaComoErrorYLaCharlaSigue() {
+        clienteIa.guion(
+                consultar("u1", mapa("metrica", "pacientes_por_nombre")),
+                texto("No tengo datos de pacientes. Puedo darte incidentes por prioridad o estado."));
+
+        ChatIaRespuestaDTO respuesta = service.responder(pregunta("Dame los datos del paciente Pérez"));
+
+        assertEquals("texto", respuesta.getTipo());
+        ConversacionIa.ResultadoHerramienta resultado = resultadosEnviados(clienteIa.llamadas.get(1)).get(0);
+        assertTrue(resultado.error());
+        assertTrue(resultado.contenido().startsWith("La métrica 'pacientes_por_nombre' no está en el catálogo"));
+    }
+
+    @Test
+    void unInformeQueCitaUnaConsultaInexistenteSeDevuelveComoError() {
+        clienteIa.guion(
+                entregar("u1", mapa("titulo", "Informe", "secciones", List.of(mapa("consulta", "c7")), "analisis", "x")),
+                texto("Perdón, primero tengo que consultar los datos."));
+
+        ChatIaRespuestaDTO respuesta = service.responder(pregunta("Haceme un informe"));
+
+        assertEquals("texto", respuesta.getTipo());
+        ConversacionIa.ResultadoHerramienta resultado = resultadosEnviados(clienteIa.llamadas.get(1)).get(0);
+        assertTrue(resultado.error());
+        assertTrue(resultado.contenido().contains("c7"));
+    }
+
+    @Test
+    void comoMaximoHaceCuatroVueltasYAvisaConClaridad() {
+        for (int i = 1; i <= 6; i++) clienteIa.guion(consultar("u" + i, mapa("metrica", "flota_por_estado")));
+
+        ChatIaRespuestaDTO respuesta = service.responder(pregunta("Analizá todo"));
+
+        assertEquals(ChatIaService.MAX_VUELTAS, clienteIa.llamadas.size());
+        assertEquals("texto", respuesta.getTipo());
+        assertTrue(respuesta.getMensaje().startsWith("No pude completar el pedido"));
+    }
+
+    @Test
+    void unInformeAnteriorViajaSoloConSuEspecificacion() {
+        ConsultaMetricaDTO consulta = new ConsultaMetricaDTO();
+        consulta.setMetrica("incidentes_por_prioridad");
+        consulta.setFiltros(Map.of("estado", "FINALIZADO"));
+        consulta.setDesde(LocalDate.of(2026, 11, 1));
+        consulta.setHasta(LocalDate.of(2026, 11, 30));
+        EspecificacionInformeDTO especificacion = new EspecificacionInformeDTO();
+        especificacion.setTitulo("Incidentes de noviembre");
+        especificacion.setConsultas(List.of(consulta));
+        MensajeChatIaDTO anterior = mensaje("asistente", "Informe: Incidentes de noviembre");
+        anterior.setInforme(especificacion);
+        clienteIa.guion(texto("Listo."));
+
+        service.responder(pedido(mensaje("usuario", "Informe de noviembre"), anterior, mensaje("usuario", "Solo alta")));
+
+        List<ConversacionIa.Mensaje> enviados = clienteIa.llamadas.get(0).mensajes();
+        assertEquals(3, enviados.size());
+        String textoAnterior = ((ConversacionIa.Texto) enviados.get(1).bloques().get(0)).texto();
+        assertTrue(textoAnterior.contains("incidentes_por_prioridad"), textoAnterior);
+        assertTrue(textoAnterior.contains("estado=FINALIZADO"), textoAnterior);
+        assertTrue(textoAnterior.contains("2026-11-01 a 2026-11-30"), textoAnterior);
+    }
+
+    @Test
+    void laConversacionArrancaSiempreConUnMensajeDelUsuario() {
+        clienteIa.guion(texto("Hola"));
+
+        service.responder(pedido(mensaje("asistente", "¿En qué te ayudo?"), mensaje("usuario", "Hola")));
+
+        List<ConversacionIa.Mensaje> enviados = clienteIa.llamadas.get(0).mensajes();
+        assertEquals(1, enviados.size());
+        assertEquals(ConversacionIa.USUARIO, enviados.get(0).rol());
+    }
+
+    @Test
+    void elUltimoMensajeTieneQueSerDelUsuario() {
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> service.responder(pedido(mensaje("usuario", "Hola"), mensaje("asistente", "Hola"))));
+        assertEquals("El último mensaje tiene que ser una pregunta del usuario", error.getMessage());
+        assertTrue(clienteIa.llamadas.isEmpty());
+    }
+
+    // ─── ClienteIa falso ─────────────────────────────────────────────────
+
+    record Llamada(String instrucciones, List<ConversacionIa.Mensaje> mensajes, List<ConversacionIa.Herramienta> herramientas) {
+    }
+
+    static class ClienteIaFalso implements ClienteIa {
+        boolean configurado = true;
+        Runnable alLlamar = () -> { };
+        final Deque<ConversacionIa.Respuesta> respuestas = new ArrayDeque<>();
+        final List<Llamada> llamadas = new ArrayList<>();
+
+        void guion(ConversacionIa.Respuesta... siguientes) {
+            respuestas.addAll(List.of(siguientes));
+        }
+
+        @Override public boolean configurado() { return configurado; }
+        @Override public String modelo() { return "modelo-falso"; }
+        @Override public String generar(String instrucciones, String contenido) { throw new UnsupportedOperationException(); }
+
+        @Override
+        public ConversacionIa.Respuesta conversar(String instrucciones, List<ConversacionIa.Mensaje> mensajes,
+                                                  List<ConversacionIa.Herramienta> herramientas) {
+            // Copia: el servicio sigue agregando mensajes a su lista después de cada vuelta.
+            llamadas.add(new Llamada(instrucciones, List.copyOf(mensajes), List.copyOf(herramientas)));
+            alLlamar.run();
+            if (respuestas.isEmpty()) throw new AssertionError("El guion del ClienteIa falso se quedó sin respuestas");
+            return respuestas.poll();
+        }
+    }
+
+    /** Reloj que solo avanza cuando el test lo pide. */
+    static class RelojMovil extends Clock {
+        private Instant ahora;
+
+        RelojMovil(Instant inicio) { this.ahora = inicio; }
+
+        void avanzar(Duration lapso) { ahora = ahora.plus(lapso); }
+
+        @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+        @Override public Clock withZone(ZoneId zone) { return Clock.fixed(ahora, zone); }
+        @Override public Instant instant() { return ahora; }
+    }
+}
