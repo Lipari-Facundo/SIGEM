@@ -82,7 +82,10 @@ export default function Moviles() {
   const [loading, setLoading]     = useState(false);
   const [msg, setMsg]             = useState('');
   const [error, setError]         = useState('');
-  const [confirmId, setConfirmId] = useState(null); // ID para confirmar eliminación
+  const [movilBaja, setMovilBaja] = useState(null); // móvil a dar de baja (modal con motivo)
+  const [motivoBaja, setMotivoBaja] = useState('');
+  const [errorBaja, setErrorBaja] = useState('');
+  const [guardandoBaja, setGuardandoBaja] = useState(false);
 
   useEffect(() => { cargar(); }, []);
 
@@ -181,17 +184,36 @@ export default function Moviles() {
     }
   };
 
-  // ─── Eliminar ───────────────────────────────────────────────
+  // ─── Dar de baja (baja lógica con motivo) ───────────────────
 
-  const eliminar = async (id) => {
+  const abrirBaja = (m) => {
+    setMovilBaja(m);
+    setMotivoBaja('');
+    setErrorBaja('');
+  };
+
+  const cerrarBaja = () => {
+    if (guardandoBaja) return;
+    setMovilBaja(null);
+    setErrorBaja('');
+  };
+
+  const darDeBaja = async () => {
+    if (!motivoBaja.trim()) {
+      setErrorBaja('Indicá el motivo de la baja.');
+      return;
+    }
+    setGuardandoBaja(true);
     try {
-      await movilService.eliminar(id);
-      mostrarMsg('Móvil eliminado correctamente');
-      setConfirmId(null);
+      await movilService.darDeBaja(movilBaja.id, motivoBaja.trim());
+      mostrarMsg(`Móvil ${movilBaja.numeroInterno} dado de baja`);
+      setMovilBaja(null);
       cargar();
     } catch (e) {
-      mostrarError(e.response?.data?.message || 'Error al eliminar el móvil');
-      setConfirmId(null);
+      // El modal queda abierto para que se vea el motivo del rechazo (p. ej. equipos asignados)
+      setErrorBaja(e.response?.data?.message || 'No se pudo dar de baja el móvil.');
+    } finally {
+      setGuardandoBaja(false);
     }
   };
 
@@ -262,7 +284,7 @@ export default function Moviles() {
                     <td style={S.td}>
                       <div style={S.actions}>
                         <button onClick={() => abrirEditar(m)} style={S.btnEdit}>Editar</button>
-                        <button onClick={() => setConfirmId(m.id)} style={S.btnDanger}>Eliminar</button>
+                        <button onClick={() => abrirBaja(m)} style={S.btnDanger}>Dar de baja</button>
                       </div>
                     </td>
                   </tr>
@@ -319,9 +341,7 @@ export default function Moviles() {
               <Field label="Kilometraje actual" error={erroresCampo.kilometrajeActual}>
                 <input style={S.input} className={erroresCampo.kilometrajeActual ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.kilometrajeActual)} type="number" value={form.kilometrajeActual} onChange={e => setForm({ ...form, kilometrajeActual: e.target.value })} placeholder="Ej: 45000" min={0} />
               </Field>
-              <Field label="Capacidad de pacientes" error={erroresCampo.capacidadPacientes}>
-                <input style={S.input} className={erroresCampo.capacidadPacientes ? 'campo-invalido' : undefined} aria-invalid={Boolean(erroresCampo.capacidadPacientes)} type="number" value={form.capacidadPacientes} onChange={e => setForm({ ...form, capacidadPacientes: e.target.value })} placeholder="Ej: 2" min={0} max={10} />
-              </Field>
+              {/* "Capacidad de pacientes" queda oculto: el valor existente se conserva y se reenvía al guardar */}
               <Field label="Estado *">
                 <select style={S.input} value={form.estadoMovil} onChange={e => setForm({ ...form, estadoMovil: e.target.value })}>
                   {ESTADOS_MOVIL.map(e => <option key={e.value} value={e.value}>{e.label}</option>)}
@@ -349,18 +369,30 @@ export default function Moviles() {
           </Modal>
       )}
 
-      {/* ── Modal Confirmar Eliminación ────────────────────── */}
-      {confirmId && (
-        <Modal open sinMarco onClose={() => setConfirmId(null)} panelStyle={{ ...S.modal, maxWidth: '400px', textAlign: 'center' }} etiqueta="Confirmar eliminación">
-            <div style={{ fontSize: '48px', marginBottom: '12px' }}>⚠️</div>
-            <h3 style={{ ...S.modalTitle, justifyContent: 'center' }}>¿Eliminar móvil?</h3>
-            <p style={{ color: 'var(--color-text-muted)', fontSize: '14px', marginBottom: '24px' }}>
-              Esta acción no se puede deshacer. El móvil será eliminado permanentemente del sistema.
+      {/* ── Modal Dar de baja ───────────────────────────────── */}
+      {movilBaja && (
+        <Modal open sinMarco onClose={cerrarBaja} panelStyle={{ ...S.modal, maxWidth: '460px' }} etiqueta="Dar de baja el móvil">
+            <h3 style={S.modalTitle}>Dar de baja {movilBaja.numeroInterno} · {movilBaja.patente}</h3>
+            <p style={{ color: 'var(--color-text-muted)', fontSize: '14px', margin: '0 0 16px' }}>
+              El móvil deja de estar disponible y sale del listado. Su historial (guardias, controles, incidentes
+              y equipos) se conserva. Esta acción no se puede deshacer desde la aplicación.
             </p>
-            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-              <button onClick={() => setConfirmId(null)} style={S.btnSecondary}>Cancelar</button>
-              <button onClick={() => eliminar(confirmId)} style={{ ...S.btnPrimary, background: 'var(--color-danger)' }}>
-                Sí, eliminar
+            {errorBaja && <div style={{ ...S.errorBar, marginBottom: '16px' }} role="alert">{errorBaja}</div>}
+            <Field label="Motivo de la baja *">
+              <textarea
+                style={{ ...S.input, resize: 'vertical', minHeight: '80px' }}
+                className={errorBaja && !motivoBaja.trim() ? 'campo-invalido' : undefined}
+                value={motivoBaja}
+                onChange={e => setMotivoBaja(e.target.value)}
+                placeholder="Ej: Siniestro total, venta, fin de vida útil..."
+                maxLength={500}
+                autoFocus
+              />
+            </Field>
+            <div style={S.modalActions}>
+              <button onClick={cerrarBaja} style={S.btnSecondary} disabled={guardandoBaja}>Cancelar</button>
+              <button onClick={darDeBaja} style={{ ...S.btnPrimary, background: 'var(--color-danger)' }} disabled={guardandoBaja}>
+                {guardandoBaja ? 'Dando de baja...' : 'Dar de baja'}
               </button>
             </div>
           </Modal>

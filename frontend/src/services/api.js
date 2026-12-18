@@ -92,7 +92,7 @@ export const movilService = {
   registrar:        (data)       => api.post('/moviles', data),
   modificar:        (id, data)   => api.put(`/moviles/${id}`, data),
   cambiarEstado:    (id, estado) => api.put(`/moviles/${id}/estado`, { estadoMovil: estado }),
-  eliminar:         (id)         => api.delete(`/moviles/${id}`),
+  darDeBaja:        (id, motivo) => api.put(`/moviles/${id}/baja`, { motivo }),
 };
 
 export const inventarioService = {

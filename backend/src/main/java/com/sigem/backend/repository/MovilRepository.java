@@ -28,6 +28,11 @@ public interface MovilRepository extends JpaRepository<Movil, Long> {
 
     long countByEstadoMovil(EstadoMovil estadoMovil);
 
+    // Móviles vigentes (sin baja lógica)
+    List<Movil> findByFechaBajaIsNull();
+
+    long countByEstadoMovilAndFechaBajaIsNull(EstadoMovil estadoMovil);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from Movil m where m.id = :id")
     java.util.Optional<Movil> findByIdForUpdate(@Param("id") Long id);

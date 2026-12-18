@@ -1,6 +1,7 @@
 package com.sigem.backend.controller;
 
 import jakarta.validation.Valid;
+import com.sigem.backend.dto.MovilBajaDTO;
 import com.sigem.backend.dto.MovilDTO;
 import com.sigem.backend.model.EstadoMovil;
 import com.sigem.backend.model.Movil;
@@ -65,11 +66,10 @@ public class MovilController {
         return ResponseEntity.ok(movilService.cambiarEstado(id, dto.getEstadoMovil()));
     }
 
-    // PP1-75 — Eliminar Móvil (solo ADM)
-    @DeleteMapping("/{id}")
+    // PP1-75 — Dar de baja un Móvil (solo ADM). Baja lógica con motivo: el historial se conserva.
+    @PutMapping("/{id}/baja")
     @PreAuthorize("hasRole('ADM')")
-    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
-        movilService.eliminar(id);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<Movil> darDeBaja(@PathVariable Long id, @Valid @RequestBody MovilBajaDTO dto) {
+        return ResponseEntity.ok(movilService.darDeBaja(id, dto.getMotivo()));
     }
 }
