@@ -3,6 +3,7 @@ import Button from '../ui/Button';
 import Icono from '../ui/Icono';
 import useConfirm from '../../hooks/useConfirm';
 import { tableroService } from '../../services/api';
+import DetalleMetricas from './DetalleMetricas';
 import MensajeInforme from './MensajeInforme';
 import TextoIa from './TextoIa';
 import { MAX_LARGO, nuevoId, pedidoDesdeConversacion } from './conversacion';
@@ -135,6 +136,7 @@ export default function AsistenteIa({ desde, hasta, iaHabilitada, onCerrar }) {
             )}
             {m.rol === 'asistente' && !m.error && m.respuesta?.tipo === 'informe' && <MensajeInforme respuesta={m.respuesta} />}
             {m.rol === 'asistente' && !m.error && m.respuesta?.tipo !== 'informe' && <TextoIa texto={m.respuesta?.mensaje} />}
+            {m.rol === 'asistente' && !m.error && <DetalleMetricas respuesta={m.respuesta} />}
           </div>
         ))}
         {generando && (

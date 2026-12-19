@@ -1,0 +1,40 @@
+import { formatearFechaHora, formatearSoloFecha } from '../../utils/fechas';
+
+// Nombres en español de las dimensiones del catálogo (CatalogoMetricasIa en el backend).
+const DIMENSIONES = {
+  dia: 'día',
+  semana: 'semana',
+  mes: 'mes',
+  prioridad: 'prioridad',
+  estado: 'estado',
+  tipo_equipo: 'tipo de equipo',
+};
+
+const legible = (codigo) => {
+  const texto = String(codigo ?? '').replace(/_/g, ' ').toLowerCase();
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+};
+
+/**
+ * Una línea por métrica usada: nombre, agrupación, filtros y período. La usan el detalle
+ * desplegable, el PDF y la hoja "Resumen" del Excel, así los tres dicen lo mismo.
+ */
+export function describirMetricas(metricasUsadas = []) {
+  return metricasUsadas.map((m) => {
+    const agrupado = (m.agruparPor || []).map((d) => DIMENSIONES[d] || d).join(' y ');
+    const filtros = Object.entries(m.filtros || {})
+      .map(([dim, valor]) => `${legible(DIMENSIONES[dim] || dim)}: ${legible(valor)}`)
+      .join(', ');
+    const periodo = m.desde || m.hasta
+      ? `${m.desde ? formatearSoloFecha(m.desde) : 'inicio'} al ${m.hasta ? formatearSoloFecha(m.hasta) : 'hoy'}`
+      : 'estado actual';
+    return {
+      nombre: m.nombre || m.metrica,
+      agrupado: agrupado || '—',
+      filtros: filtros || 'sin filtros',
+      periodo,
+    };
+  });
+}
+
+export const textoCalculadoEn = (calculadoEn) => (calculadoEn ? formatearFechaHora(calculadoEn) : '');
