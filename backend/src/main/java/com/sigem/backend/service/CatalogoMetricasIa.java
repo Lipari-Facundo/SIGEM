@@ -75,6 +75,7 @@ public class CatalogoMetricasIa {
             "tipo_movil", "Tipo de móvil",
             "turno", "Turno",
             "cierre", "Cierre de la guardia",
+            "excedida", "Turno excedido",
             "tipo_movimiento", "Tipo de movimiento",
             "tipo_asignacion", "Tipo de evento",
             "resultado", "Resultado",
@@ -123,8 +124,9 @@ public class CatalogoMetricasIa {
             "URGENTE", "Urgente", "NORMAL", "Normal", "PROGRAMADA", "Programada");
     static final Map<String, String> ETIQUETA_TURNO = turnos();
     static final Map<String, String> ETIQUETA_CIERRE_GUARDIA = mapa(
-            "NORMAL", "Cerrada a tiempo", "EXCEDIDA", "Cerrada después del turno",
-            "AUTOMATICA", "Cerrada automáticamente", "EN_CURSO", "En curso");
+            "MANUAL", "Cerrada por el personal", "AUTOMATICA", "Cerrada automáticamente", "EN_CURSO", "En curso");
+    static final Map<String, String> ETIQUETA_EXCEDIDA = mapa(
+            "NO", "Dentro del turno", "SI", "Excedió el turno");
     static final Map<String, String> ETIQUETA_TIPO_MOVIMIENTO = mapa(
             "ALTA", "Alta inicial", "INGRESO", "Ingreso", "AJUSTE_POSITIVO", "Ajuste positivo",
             "AJUSTE_NEGATIVO", "Ajuste negativo", "ENTREGA_REPOSICION", "Entrega por reposición");
@@ -240,7 +242,8 @@ public class CatalogoMetricasIa {
             new DefinicionMetrica("reposiciones_por_estado", "Pedidos de reposición por estado",
                     "Cantidad de pedidos de reposición del período por estado (pendiente, en proceso, parcial, "
                             + "completada, rechazada, cancelada). Incluye pedidos de móviles y solicitudes internas: se puede "
-                            + "agrupar o desglosar por tipo de pedido o mes, agrupar por móvil (qué móviles piden más), "
+                            + "agrupar o desglosar por tipo de pedido o mes, agrupar por móvil (qué móviles piden más; "
+                            + "agrupado por móvil no cuenta las solicitudes internas), "
                             + "desglosar por prioridad (urgente, normal, programada) y filtrar por estado, tipo o prioridad.",
                     List.of("estado", "tipo_solicitud", "mes", "movil"), List.of("tipo_solicitud", "mes", "estado", "prioridad"),
                     filtros("estado", ETIQUETA_ESTADO_REPOSICION, "tipo_solicitud", ETIQUETA_TIPO_SOLICITUD,
@@ -282,12 +285,15 @@ public class CatalogoMetricasIa {
                     filtros("rol", ETIQUETA_ROL_PERSONAL, "tipo_guardia", ETIQUETA_TIPO_GUARDIA, "turno", ETIQUETA_TURNO),
                     true, CatalogoMetricasIa::hechosCantidadGuardias).conUnidad("Guardias").enRanking(),
             new DefinicionMetrica("guardias_por_cierre", "Guardias por forma de cierre",
-                    "Cantidad de guardias que empezaron en el período según cómo terminaron: cerradas a tiempo, "
-                            + "después del turno (turno excedido), cerradas automáticamente por el sistema, o todavía en "
-                            + "curso. Se puede agrupar por tipo de guardia, turno o mes, desglosar por tipo, turno, rol o "
-                            + "mes y filtrar por cierre, tipo o rol. No muestra personas.",
-                    List.of("cierre", "tipo_guardia", "turno", "mes"), List.of("cierre", "tipo_guardia", "turno", "rol", "mes"),
-                    filtros("cierre", ETIQUETA_CIERRE_GUARDIA, "tipo_guardia", ETIQUETA_TIPO_GUARDIA, "rol", ETIQUETA_ROL_PERSONAL),
+                    "Cantidad de guardias que empezaron en el período. Dimensión cierre: cerradas por el personal, "
+                            + "cerradas automáticamente por el sistema o todavía en curso. Dimensión excedida: si la guardia "
+                            + "excedió su turno (por ejemplo, por un incidente en curso) o terminó dentro del turno; una "
+                            + "guardia excedida puede haberse cerrado sola, así que cuenta en las dos. Se puede agrupar o "
+                            + "desglosar por cierre, excedida, tipo de guardia, turno o mes y filtrar por cierre, excedida o "
+                            + "tipo. No muestra personas ni roles.",
+                    List.of("cierre", "excedida", "tipo_guardia", "turno", "mes"),
+                    List.of("cierre", "excedida", "tipo_guardia", "turno", "mes"),
+                    filtros("cierre", ETIQUETA_CIERRE_GUARDIA, "excedida", ETIQUETA_EXCEDIDA, "tipo_guardia", ETIQUETA_TIPO_GUARDIA),
                     true, CatalogoMetricasIa::hechosCierresGuardia),
             new DefinicionMetrica("consumo_por_movil", "Consumo de insumos por móvil",
                     "Ranking de móviles según las unidades de insumos que consumieron en el período, de mayor a menor, "
@@ -419,8 +425,13 @@ public class CatalogoMetricasIa {
                 }))
                 .toList();
 
+        // Filas y total salen de los mismos registros: uno sin la dimensión de las filas (por ejemplo, una
+        // solicitud interna agrupada por móvil) no entra en ninguna fila, así que tampoco suma al total.
+        String filas = agrupacion.get(0);
+        hechos = hechos.stream().filter(h -> h.valores().get(filas) != null).toList();
+
         if (rankea) {
-            hechos = rankear(hechos, agrupacion.get(0), menor, limite);
+            hechos = rankear(hechos, filas, menor, limite);
         }
 
         ConsultaMetricaDTO normalizada = new ConsultaMetricaDTO();
@@ -829,13 +840,12 @@ public class CatalogoMetricasIa {
         return datos.listarCierresDeGuardia(inicioUtc(periodo), finExclusivoUtc(periodo)).stream()
                 .filter(g -> g.inicio() != null)
                 .map(g -> {
-                    String cierre = "ACTIVA".equals(g.estado()) ? "EN_CURSO"
-                            : g.cierreAutomatico() ? "AUTOMATICA" : g.turnoExcedido() ? "EXCEDIDA" : "NORMAL";
+                    String cierre = "ACTIVA".equals(g.estado()) ? "EN_CURSO" : g.cierreAutomatico() ? "AUTOMATICA" : "MANUAL";
                     Map<String, Valor> valores = valoresDeFecha(g.inicio());
                     valores.put("cierre", valorDe(cierre, ETIQUETA_CIERRE_GUARDIA));
+                    valores.put("excedida", valorDe(g.turnoExcedido() ? "SI" : "NO", ETIQUETA_EXCEDIDA));
                     valores.put("tipo_guardia", valorDe(g.tipo(), ETIQUETA_TIPO_GUARDIA));
                     valores.put("turno", valorDe(g.turno(), ETIQUETA_TURNO));
-                    valores.put("rol", valorDe(g.rol(), ETIQUETA_ROL_PERSONAL));
                     return new Hecho(valores, 1);
                 })
                 .toList();

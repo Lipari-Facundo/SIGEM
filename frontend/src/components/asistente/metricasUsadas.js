@@ -24,6 +24,7 @@ const DIMENSIONES = {
   tipo_movil: 'tipo de móvil',
   turno: 'turno',
   cierre: 'cierre de la guardia',
+  excedida: 'turno excedido',
   tipo_movimiento: 'tipo de movimiento',
   tipo_asignacion: 'tipo de evento',
   resultado: 'resultado',

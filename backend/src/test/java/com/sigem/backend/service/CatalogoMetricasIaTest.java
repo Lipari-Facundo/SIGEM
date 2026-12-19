@@ -596,6 +596,21 @@ class CatalogoMetricasIaTest {
 
         assertEquals(List.of("Móvil", "Urgente", "Normal", "Total"), tabla.getColumnas());
         assertEquals(List.of(List.of("M-01", 1L, 1L, 2L), List.of("M-02", 1L, 0L, 1L)), tabla.getFilas());
+        assertEquals(List.of("Total", 2L, 1L, 3L), tabla.getTotales());
+    }
+
+    @Test
+    void agrupadoPorMovilElTotalNoSumaLasSolicitudesInternas() {
+        LocalDateTime fecha = LocalDateTime.parse("2026-12-10T15:00");
+        when(tableroService.listarReposicionesParaMetricas(any(), any())).thenReturn(List.of(
+                new TableroService.ReposicionParaMetricas(fecha, "PENDIENTE", false, "M-01", "URGENTE"),
+                new TableroService.ReposicionParaMetricas(fecha, "PENDIENTE", true, null, "NORMAL"),
+                new TableroService.ReposicionParaMetricas(fecha, "PENDIENTE", true, null, "NORMAL")));
+
+        SeccionInformeDTO tabla = tablaDiciembre("reposiciones_por_estado", List.of("movil"), null);
+
+        assertEquals(List.of(List.of("M-01", 1L)), tabla.getFilas());
+        assertEquals(List.of("Total", 1L), tabla.getTotales());
     }
 
     @Test
@@ -620,10 +635,14 @@ class CatalogoMetricasIaTest {
                 new DatosMetricasIaService.CierreGuardiaParaMetricas(inicio, "FINALIZADA", true, true, "MOVIL", "7-19", "ENF"),
                 new DatosMetricasIaService.CierreGuardiaParaMetricas(inicio, "ACTIVA", false, false, "CENTRAL", "7-7", "JEF")));
 
-        SeccionInformeDTO tabla = tablaDiciembre("guardias_por_cierre", null, null);
-
-        assertEquals(List.of(List.of("Cerrada a tiempo", 1L), List.of("Cerrada después del turno", 1L),
-                List.of("Cerrada automáticamente", 1L), List.of("En curso", 1L)), tabla.getFilas());
+        // El sistema marca la guardia como excedida y después la cierra solo: cuenta en las dos dimensiones.
+        assertEquals(List.of(List.of("Cerrada por el personal", 2L), List.of("Cerrada automáticamente", 1L), List.of("En curso", 1L)),
+                tablaDiciembre("guardias_por_cierre", null, null).getFilas());
+        assertEquals(List.of(List.of("Dentro del turno", 2L), List.of("Excedió el turno", 2L)),
+                tablaDiciembre("guardias_por_cierre", List.of("excedida"), null).getFilas());
+        // Sin rol: en un rol de una o dos personas mostraría el desempeño de alguien en particular.
+        assertThrows(IllegalArgumentException.class, () -> tablaDiciembre("guardias_por_cierre", null, Map.of("rol", "JEF")));
+        assertThrows(IllegalArgumentException.class, () -> tablaDiciembre("guardias_por_cierre", List.of("cierre", "rol"), null));
     }
 
     @Test
