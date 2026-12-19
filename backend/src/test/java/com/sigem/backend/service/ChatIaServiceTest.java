@@ -307,6 +307,19 @@ class ChatIaServiceTest {
     }
 
     @Test
+    void siElFiltroDelTableroSeRecortaSeLePideALaIaQueLoAclare() {
+        clienteIa.guion(texto("Listo."));
+        ChatIaPedidoDTO largo = pregunta("¿Cuántos incidentes hubo?");
+        largo.setDesde(LocalDate.of(2024, 1, 1));
+
+        service.responder(largo);
+
+        String instrucciones = clienteIa.llamadas.get(0).instrucciones();
+        assertTrue(instrucciones.contains("del 2025-12-17 al 2026-12-17"), instrucciones);
+        assertTrue(instrucciones.contains("se recortó a los últimos 366 días: aclaralo"), instrucciones);
+    }
+
+    @Test
     void cadaVueltaRecibeSoloElTiempoQueQuedaDelMinuto() {
         // Code review: el tope de 60 s solo se miraba entre vueltas y una vuelta podía durar 90 s con reintentos.
         clienteIa.alLlamar = () -> reloj.avanzar(Duration.ofSeconds(25));

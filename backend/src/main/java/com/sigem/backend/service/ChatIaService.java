@@ -205,8 +205,12 @@ public class ChatIaService {
     private String contexto(ChatIaPedidoDTO pedido) {
         LocalDate hoy = LocalDate.now(clock.withZone(RelojConfig.ZONA_NEGOCIO));
         CatalogoMetricasIa.Periodo porDefecto = catalogo.periodoPorDefecto(pedido.getDesde(), pedido.getHasta());
+        boolean recortado = pedido.getDesde() != null && porDefecto.desde().isAfter(pedido.getDesde());
         String origen = pedido.getDesde() == null && pedido.getHasta() == null
                 ? "el Tablero no tiene filtro de fechas: son los últimos 30 días"
+                : recortado
+                ? "el filtro del Tablero empieza el " + pedido.getDesde() + " y se recortó a los últimos "
+                        + CatalogoMetricasIa.MAX_DIAS_PERIODO + " días: aclaralo en la respuesta"
                 : "sale del filtro de fechas del Tablero";
         return "Hoy es " + hoy + " (hora de Argentina). Período por defecto (cuando no indicás fechas en "
                 + CONSULTAR_METRICA + "): del " + porDefecto.desde() + " al " + porDefecto.hasta() + "; " + origen
