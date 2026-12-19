@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -325,9 +326,25 @@ class CatalogoMetricasIaTest {
         assertEquals(11, tabla.getFilas().size());
         assertEquals(List.of("M-012", 14L), tabla.getFilas().get(0));
         assertEquals(List.of("M-003", 5L), tabla.getFilas().get(9));
-        // M-001 (3), M-002 (4) y el incidente sin móvil (1) van juntos: 8
-        assertEquals(List.of("Otros (3)", 8L), tabla.getFilas().get(10));
-        assertEquals(List.of("Total", 103L), tabla.getTotales());
+        // M-001 (3) y M-002 (4) van juntos; el incidente sin móvil no se cuenta
+        assertEquals(List.of("Otros (2)", 7L), tabla.getFilas().get(10));
+        assertEquals(List.of("Total", 102L), tabla.getTotales());
+    }
+
+    @Test
+    void incidentesPorMovilNoMuestraLosIncidentesSinMovil() {
+        // Los cancelados antes de asignar un móvil no tienen móvil: no son incidentes atendidos por ninguno.
+        List<IncidenteService.IncidenteParaMetricas> incidentes = new ArrayList<>(repetir(4, enMovil("M-101")));
+        incidentes.addAll(repetir(19, enMovil(null)));
+        when(incidenteService.listarParaMetricas(any(), any())).thenReturn(incidentes);
+
+        SeccionInformeDTO tabla = tabla(consulta("incidentes_por_movil", List.of("movil", "estado"), null,
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
+
+        assertEquals(1, tabla.getFilas().size());
+        assertEquals("M-101", tabla.getFilas().get(0).get(0));
+        assertEquals(4L, tabla.getTotales().get(tabla.getTotales().size() - 1));
+        assertFalse(tabla.toString().contains("Sin móvil"), tabla.toString());
     }
 
     @Test

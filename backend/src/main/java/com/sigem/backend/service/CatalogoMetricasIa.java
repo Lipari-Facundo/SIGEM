@@ -188,11 +188,12 @@ public class CatalogoMetricasIa {
             new DefinicionMetrica("incidentes_por_movil", "Incidentes por móvil",
                     "Ranking de móviles (por número interno) según la cantidad de incidentes del período, de mayor a "
                             + "menor: los " + FILAS_RANKING + " primeros y el resto sumado en \"Otros\". Sirve para saber qué "
-                            + "móvil atendió más incidentes. Se puede desglosar por prioridad, estado o mes y filtrar "
+                            + "móvil atendió más incidentes. Solo cuenta incidentes con móvil asignado: los cancelados "
+                            + "antes de asignar uno no figuran. Se puede desglosar por prioridad, estado o mes y filtrar "
                             + "por prioridad o estado.",
                     List.of("movil"), List.of("prioridad", "estado", "mes"),
                     filtros("prioridad", ETIQUETA_PRIORIDAD, "estado", ETIQUETA_ESTADO_INCIDENTE),
-                    true, CatalogoMetricasIa::hechosIncidentes).protegida().enRanking(),
+                    true, CatalogoMetricasIa::hechosIncidentesConMovil).protegida().enRanking(),
             new DefinicionMetrica("consumo_por_insumo", "Consumo por insumo",
                     "Ranking de insumos según las unidades consumidas en los móviles durante el período, de mayor a "
                             + "menor: los " + FILAS_RANKING + " primeros y el resto sumado en \"Otros\". Sirve para saber cuál "
@@ -498,10 +499,15 @@ public class CatalogoMetricasIa {
                     Map<String, Valor> valores = valoresDeFecha(i.fecha());
                     valores.put("prioridad", valorDe(i.prioridad() == null ? null : i.prioridad().name(), ETIQUETA_PRIORIDAD));
                     valores.put("estado", valorDe(i.estado() == null ? null : i.estado().name(), ETIQUETA_ESTADO_INCIDENTE));
-                    valores.put("movil", valorLibre(i.movil(), "Sin móvil asignado"));
+                    if (i.movil() != null && !i.movil().isBlank()) valores.put("movil", valorLibre(i.movil(), null));
                     return new Hecho(valores, 1);
                 })
                 .toList();
+    }
+
+    /** Solo los incidentes que tuvieron un móvil: un cancelado antes de asignar no lo atendió ningún móvil. */
+    private List<Hecho> hechosIncidentesConMovil(Periodo periodo) {
+        return hechosIncidentes(periodo).stream().filter(h -> h.valores().containsKey("movil")).toList();
     }
 
     /** Día, semana y mes (en hora de Argentina) de una fecha guardada en UTC. */
