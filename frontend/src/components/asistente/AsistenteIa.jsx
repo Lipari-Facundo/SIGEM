@@ -22,6 +22,7 @@ const SUGERENCIAS = [
 const MAS_SUGERENCIAS = [
   '¿Qué móviles atendieron más incidentes en el período?',
   '¿Cuáles fueron los insumos más consumidos en los últimos 30 días?',
+  '¿Quién hizo más horas de guardia en el período?',
   'Informe de pedidos de reposición por estado, móviles e internos',
   '¿Qué categorías de insumos se consumieron más en el período?',
   '¿Cuántos incidentes hubo por día en el período?',

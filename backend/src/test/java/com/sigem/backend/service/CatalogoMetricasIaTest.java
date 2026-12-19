@@ -81,7 +81,7 @@ class CatalogoMetricasIaTest {
 
     @Test
     void elCatalogoTieneMetricasConNombreYDescripcionEnEspanol() {
-        assertTrue(catalogo.metricas().size() >= 8 && catalogo.metricas().size() <= 10);
+        assertTrue(catalogo.metricas().size() >= 8 && catalogo.metricas().size() <= 11);
         catalogo.metricas().forEach(m -> {
             assertTrue(m.nombre() != null && !m.nombre().isBlank(), m.id());
             assertTrue(m.descripcion() != null && !m.descripcion().isBlank(), m.id());
@@ -306,6 +306,7 @@ class CatalogoMetricasIaTest {
     @Test
     void soloLasMetricasDeIncidentesOcultanLosGruposChicos() {
         catalogo.metricas().forEach(m -> assertEquals(m.id().startsWith("incidentes_"), m.protegeGruposChicos(), m.id()));
+        assertTrue(catalogo.metricas().size() <= 11);
     }
 
     // ─── incidentes_por_movil ────────────────────────────────────────────
@@ -363,6 +364,28 @@ class CatalogoMetricasIaTest {
         SeccionInformeDTO medicacion = tabla(consulta("consumo_por_insumo", null, Map.of("categoria", "Medicación"),
                 LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
         assertEquals(List.of(List.of("Adrenalina", 1L)), medicacion.getFilas());
+    }
+
+    // ─── horas_guardia_por_persona (decisión 2026-12-19: datos del personal sí, de pacientes no) ─
+
+    @Test
+    void horasDeGuardiaPorPersonaRankeaConNombreYHorasExactas() {
+        LocalDateTime inicio = LocalDateTime.parse("2026-12-10T10:00");
+        when(tableroService.listarGuardiasParaMetricas(any(), any())).thenReturn(List.of(
+                new TableroService.GuardiaParaMetricas(inicio, "sperez", "Sofía Pérez", "MOVIL", 12),
+                new TableroService.GuardiaParaMetricas(inicio, "sperez", "Sofía Pérez", "CENTRAL", 24),
+                new TableroService.GuardiaParaMetricas(inicio, "dfernandez", "Diego Fernández", "MOVIL", 1)));
+
+        SeccionInformeDTO tabla = tabla(consulta("horas_guardia_por_persona", null, null,
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
+
+        assertEquals(List.of("Persona", "Horas"), tabla.getColumnas());
+        assertEquals(List.of(List.of("Sofía Pérez", 36L), List.of("Diego Fernández", 1L)), tabla.getFilas());
+        assertEquals(List.of("Total", 37L), tabla.getTotales());
+
+        SeccionInformeDTO central = tabla(consulta("horas_guardia_por_persona", List.of("persona", "tipo_guardia"),
+                Map.of("tipo_guardia", "central"), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
+        assertEquals(List.of(List.of("Sofía Pérez", 24L, 24L)), central.getFilas());
     }
 
     // ─── Período por defecto ─────────────────────────────────────────────

@@ -11,6 +11,7 @@ import com.sigem.backend.model.StockDepositoCentral;
 import com.sigem.backend.model.TipoEquipoMedico;
 import com.sigem.backend.repository.AsignacionEquipoRepository;
 import com.sigem.backend.repository.ConsumoInsumoRepository;
+import com.sigem.backend.repository.GuardiaRepository;
 import com.sigem.backend.repository.EquipoMedicoRepository;
 import com.sigem.backend.repository.SolicitudReposicionRepository;
 import com.sigem.backend.repository.StockDepositoCentralRepository;
@@ -37,12 +38,13 @@ class TableroServiceTest {
     @Mock private EquipoMedicoRepository equipoRepository;
     @Mock private AsignacionEquipoRepository asignacionRepository;
     @Mock private ConsumoInsumoRepository consumoRepository;
+    @Mock private GuardiaRepository guardiaRepository;
 
     private TableroService service;
 
     @BeforeEach
     void setUp() {
-        service = new TableroService(stockRepository, solicitudRepository, equipoRepository, asignacionRepository, consumoRepository);
+        service = new TableroService(stockRepository, solicitudRepository, equipoRepository, asignacionRepository, consumoRepository, guardiaRepository);
         lenient().when(stockRepository.findByActivoTrueAndInsumoActivoTrueOrderByInsumoCategoriaAscInsumoNombreAsc())
                 .thenReturn(List.of(stock("Gasas", 0, 10), stock("Guantes", 4, 10), stock("Suero", 50, 10)));
     }
@@ -200,5 +202,19 @@ class TableroServiceTest {
                 new TableroService.ConsumoParaMetricas(fecha, "MEDICACION", "Adrenalina", 3),
                 new TableroService.ConsumoParaMetricas(fecha, null, null, 0)),
                 service.listarConsumosParaMetricas(desde, hasta));
+    }
+
+    @Test
+    void lasGuardiasParaMetricasCuentanHorasRedondeadasDeLasFinalizadas() {
+        LocalDateTime desde = LocalDateTime.of(2026, 12, 1, 3, 0);
+        LocalDateTime hasta = LocalDateTime.of(2026, 12, 8, 3, 0);
+        LocalDateTime inicio = LocalDateTime.of(2026, 12, 5, 10, 0);
+        List<Object[]> filas = new java.util.ArrayList<>();
+        filas.add(new Object[]{inicio, inicio.plusHours(11).plusMinutes(50), com.sigem.backend.model.TipoGuardia.MOVIL, "sperez", "Sofía", "Pérez"});
+        filas.add(new Object[]{inicio, null, com.sigem.backend.model.TipoGuardia.CENTRAL, "lgomez", "Laura", "Gómez"});
+        when(guardiaRepository.listarParaMetricas(desde, hasta)).thenReturn(filas);
+
+        assertEquals(List.of(new TableroService.GuardiaParaMetricas(inicio, "sperez", "Sofía Pérez", "MOVIL", 12)),
+                service.listarGuardiasParaMetricas(desde, hasta));
     }
 }

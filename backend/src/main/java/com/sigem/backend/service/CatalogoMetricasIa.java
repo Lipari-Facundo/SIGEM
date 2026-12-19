@@ -27,8 +27,9 @@ import java.util.function.BiFunction;
 /**
  * Catálogo cerrado de métricas que puede pedir el Asistente IA (HT-01). La IA no consulta la base: elige
  * una métrica, cómo agruparla y qué filtrar, y este catálogo valida el pedido y calcula los números
- * reutilizando los servicios del Tablero. Solo devuelve agregados (nunca texto libre, nombres ni ids de
- * personas) y muestra los grupos de 1 o 2 casos como "menos de 3".
+ * reutilizando los servicios del Tablero. Solo devuelve agregados: nunca texto libre ni datos de pacientes.
+ * Del personal, solo nombre y apellido en la métrica de horas de guardia (decisión del 19/12/2026). En las
+ * métricas de incidentes muestra los grupos de 1 o 2 casos como "menos de 3".
  */
 @Component
 public class CatalogoMetricasIa {
@@ -62,7 +63,9 @@ public class CatalogoMetricasIa {
             "situacion_stock", "Situación de stock",
             "tipo_solicitud", "Tipo de pedido",
             "movil", "Móvil",
-            "insumo", "Insumo");
+            "insumo", "Insumo",
+            "persona", "Persona",
+            "tipo_guardia", "Tipo de guardia");
 
     /** Cuántas filas muestran las métricas de ranking; el resto se suma en "Otros (n)". */
     static final int FILAS_RANKING = 10;
@@ -90,6 +93,8 @@ public class CatalogoMetricasIa {
     static final Map<String, String> ETIQUETA_ESTADO_REPOSICION = mapa(
             "PENDIENTE", "Pendiente", "EN_PROCESO", "En proceso", "PARCIAL", "Parcial", "COMPLETADA", "Completada",
             "RECHAZADA", "Rechazada", "CANCELADA", "Cancelada");
+    static final Map<String, String> ETIQUETA_TIPO_GUARDIA = mapa(
+            "MOVIL", "Guardia de móvil", "CENTRAL", "Guardia central");
     static final Map<String, String> ETIQUETA_TIPO_SOLICITUD = mapa(
             "MOVIL", "Pedido de móvil", "INTERNA", "Solicitud interna");
 
@@ -194,7 +199,15 @@ public class CatalogoMetricasIa {
                             + "fue el insumo más consumido. Se puede desglosar por mes y filtrar por categoría.",
                     List.of("insumo"), List.of("mes"),
                     filtros("categoria", ETIQUETA_CATEGORIA_INSUMO, null, null),
-                    true, CatalogoMetricasIa::hechosConsumo).conUnidad("Unidades").enRanking()
+                    true, CatalogoMetricasIa::hechosConsumo).conUnidad("Unidades").enRanking(),
+            new DefinicionMetrica("horas_guardia_por_persona", "Horas de guardia por persona",
+                    "Ranking del personal (nombre y apellido) según las horas de guardia finalizadas que empezaron "
+                            + "en el período, de mayor a menor: los " + FILAS_RANKING + " primeros y el resto sumado en "
+                            + "\"Otros\". Sirve para saber quién hizo más horas de guardia. Horas redondeadas por guardia. "
+                            + "Se puede desglosar por tipo de guardia (móvil o central) o mes y filtrar por tipo.",
+                    List.of("persona"), List.of("tipo_guardia", "mes"),
+                    filtros("tipo_guardia", ETIQUETA_TIPO_GUARDIA, null, null),
+                    true, CatalogoMetricasIa::hechosGuardias).conUnidad("Horas").enRanking()
     );
 
     private final IncidenteService incidenteService;
@@ -526,6 +539,20 @@ public class CatalogoMetricasIa {
                     valores.put("categoria", valorDe(c.categoria(), ETIQUETA_CATEGORIA_INSUMO));
                     valores.put("insumo", valorLibre(c.insumo(), "Sin dato"));
                     return new Hecho(valores, c.unidades());
+                })
+                .toList();
+    }
+
+    private List<Hecho> hechosGuardias(Periodo periodo) {
+        return tableroService.listarGuardiasParaMetricas(inicioUtc(periodo), finExclusivoUtc(periodo)).stream()
+                .filter(g -> g.inicio() != null && g.horas() > 0)
+                .map(g -> {
+                    Map<String, Valor> valores = valoresDeFecha(g.inicio());
+                    // El código (usuario) solo agrupa; a la IA le llega la etiqueta: nombre y apellido.
+                    valores.put("persona", g.usuario() == null ? new Valor("~", "SIN_DATO", "Sin dato")
+                            : new Valor(g.persona(), g.usuario(), g.persona()));
+                    valores.put("tipo_guardia", valorDe(g.tipo(), ETIQUETA_TIPO_GUARDIA));
+                    return new Hecho(valores, g.horas());
                 })
                 .toList();
     }

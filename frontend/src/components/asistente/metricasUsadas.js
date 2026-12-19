@@ -13,6 +13,8 @@ const DIMENSIONES = {
   tipo_solicitud: 'tipo de pedido',
   movil: 'móvil',
   insumo: 'insumo',
+  persona: 'persona',
+  tipo_guardia: 'tipo de guardia',
 };
 
 const legible = (codigo) => {

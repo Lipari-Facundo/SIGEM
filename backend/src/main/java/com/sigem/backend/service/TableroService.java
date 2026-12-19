@@ -10,6 +10,8 @@ import com.sigem.backend.model.StockDepositoCentral;
 import com.sigem.backend.model.CategoriaInsumo;
 import com.sigem.backend.repository.AsignacionEquipoRepository;
 import com.sigem.backend.repository.ConsumoInsumoRepository;
+import com.sigem.backend.repository.GuardiaRepository;
+import com.sigem.backend.model.TipoGuardia;
 import com.sigem.backend.repository.EquipoMedicoRepository;
 import com.sigem.backend.repository.SolicitudReposicionRepository;
 import com.sigem.backend.repository.StockDepositoCentralRepository;
@@ -41,17 +43,20 @@ public class TableroService {
     private final EquipoMedicoRepository equipoRepository;
     private final AsignacionEquipoRepository asignacionRepository;
     private final ConsumoInsumoRepository consumoRepository;
+    private final GuardiaRepository guardiaRepository;
 
     public TableroService(StockDepositoCentralRepository stockRepository,
                           SolicitudReposicionRepository solicitudRepository,
                           EquipoMedicoRepository equipoRepository,
                           AsignacionEquipoRepository asignacionRepository,
-                          ConsumoInsumoRepository consumoRepository) {
+                          ConsumoInsumoRepository consumoRepository,
+                          GuardiaRepository guardiaRepository) {
         this.stockRepository = stockRepository;
         this.solicitudRepository = solicitudRepository;
         this.equipoRepository = equipoRepository;
         this.asignacionRepository = asignacionRepository;
         this.consumoRepository = consumoRepository;
+        this.guardiaRepository = guardiaRepository;
     }
 
     /** {@code desde}/{@code hasta} son días en hora de Argentina; null = sin límite. */
@@ -153,6 +158,27 @@ public class TableroService {
     }
 
     public record ReposicionParaMetricas(LocalDateTime fecha, String estado, boolean interna) {}
+
+    /** Una guardia finalizada: {@code usuario} sirve solo para agrupar y no se le envía a la IA. */
+    public record GuardiaParaMetricas(LocalDateTime inicio, String usuario, String persona, String tipo, long horas) {}
+
+    /**
+     * Guardias finalizadas que empezaron en [desde, hasta) (UTC), con sus horas redondeadas. Las activas no
+     * cuentan todavía: sus horas se suman cuando terminan.
+     */
+    @Transactional(readOnly = true)
+    public List<GuardiaParaMetricas> listarGuardiasParaMetricas(LocalDateTime desde, LocalDateTime hasta) {
+        return guardiaRepository.listarParaMetricas(desde, hasta).stream()
+                .filter(fila -> fila[0] != null && fila[1] != null && ((LocalDateTime) fila[1]).isAfter((LocalDateTime) fila[0]))
+                .map(fila -> {
+                    LocalDateTime inicio = (LocalDateTime) fila[0];
+                    long minutos = Duration.between(inicio, (LocalDateTime) fila[1]).toMinutes();
+                    String persona = (Objects.toString(fila[4], "") + " " + Objects.toString(fila[5], "")).trim();
+                    return new GuardiaParaMetricas(inicio, (String) fila[3], persona.isEmpty() ? (String) fila[3] : persona,
+                            fila[2] == null ? null : ((TipoGuardia) fila[2]).name(), Math.round(minutos / 60.0));
+                })
+                .toList();
+    }
 
     /** Mismo criterio que el Tablero: bajo mínimo incluye lo que está justo en el mínimo. */
     @Transactional(readOnly = true)
