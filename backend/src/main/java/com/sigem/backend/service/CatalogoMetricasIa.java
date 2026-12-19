@@ -70,6 +70,7 @@ public class CatalogoMetricasIa {
 
     /** Cuántas filas muestran las métricas de ranking; el resto se suma en "Otros (n)". */
     static final int FILAS_RANKING = 10;
+    static final int MAX_FILAS_RANKING = 50;
 
     static final Map<String, String> ETIQUETA_PRIORIDAD = mapa(
             "ALTA", "Alta", "MEDIA", "Media", "BAJA", "Baja");
@@ -280,13 +281,23 @@ public class CatalogoMetricasIa {
                 ? resolverPeriodo(consulta.getDesde(), consulta.getHasta(), desdePorDefecto, hastaPorDefecto)
                 : null;
 
-        List<Hecho> hechos = metrica.hechos().apply(this, periodo).stream()
-                .filter(h -> filtros.entrySet().stream()
-                        .allMatch(f -> f.getValue().equals(h.valores().get(f.getKey()).codigo())))
+        boolean menor = validarOrden(metrica, consulta.getOrden());
+        int limite = validarLimite(metrica, consulta.getLimite());
+        boolean rankea = metrica.ranking() && agrupacion.get(0).equals(metrica.principales().get(0));
+
+        List<Hecho> origen = new ArrayList<>(metrica.hechos().apply(this, periodo));
+        if (rankea) origen.addAll(universo(metrica.id()));
+        // Un registro en cero (insumo, móvil o persona sin actividad) no tiene fecha, estado ni prioridad:
+        // los filtros por esas dimensiones no lo descartan, porque igual tuvo 0 en ellas.
+        List<Hecho> hechos = origen.stream()
+                .filter(h -> filtros.entrySet().stream().allMatch(f -> {
+                    Valor v = h.valores().get(f.getKey());
+                    return v == null ? h.cantidad() == 0 : f.getValue().equals(v.codigo());
+                }))
                 .toList();
 
-        if (metrica.ranking() && agrupacion.get(0).equals(metrica.principales().get(0))) {
-            hechos = rankear(hechos, agrupacion.get(0));
+        if (rankea) {
+            hechos = rankear(hechos, agrupacion.get(0), menor, limite);
         }
 
         ConsultaMetricaDTO normalizada = new ConsultaMetricaDTO();
@@ -296,12 +307,66 @@ public class CatalogoMetricasIa {
         normalizada.setFiltros(filtros);
         normalizada.setDesde(periodo == null ? null : periodo.desde());
         normalizada.setHasta(periodo == null ? null : periodo.hasta());
+        if (metrica.ranking()) {
+            normalizada.setOrden(menor ? "menor" : "mayor");
+            normalizada.setLimite(limite);
+        }
 
         long total = hechos.stream().mapToLong(Hecho::cantidad).sum();
         SeccionInformeDTO tabla = agrupacion.size() == 1
                 ? tablaSimple(metrica, agrupacion.get(0), hechos, total)
                 : tablaCruzada(metrica, agrupacion.get(0), agrupacion.get(1), hechos, total);
         return new ResultadoMetrica(normalizada, tabla, total);
+    }
+
+    private static boolean validarOrden(DefinicionMetrica metrica, String orden) {
+        if (orden == null || orden.isBlank()) return false;
+        exigirRanking(metrica, "orden");
+        String normalizado = orden.trim().toLowerCase(Locale.ROOT);
+        if (!normalizado.equals("mayor") && !normalizado.equals("menor")) {
+            throw new IllegalArgumentException("El orden debe ser 'mayor' o 'menor'");
+        }
+        return normalizado.equals("menor");
+    }
+
+    private static int validarLimite(DefinicionMetrica metrica, Integer limite) {
+        if (limite == null) return FILAS_RANKING;
+        exigirRanking(metrica, "límite");
+        if (limite < 1 || limite > MAX_FILAS_RANKING) {
+            throw new IllegalArgumentException("El límite debe estar entre 1 y " + MAX_FILAS_RANKING + " filas");
+        }
+        return limite;
+    }
+
+    private static void exigirRanking(DefinicionMetrica metrica, String que) {
+        if (!metrica.ranking()) {
+            throw new IllegalArgumentException("'" + metrica.nombre() + "' no es un ranking: no acepta " + que
+                    + ". Los rankings son: " + String.join(", ", METRICAS.stream()
+                    .filter(DefinicionMetrica::ranking).map(DefinicionMetrica::id).toList()));
+        }
+    }
+
+    /** Todos los insumos, móviles o personas posibles, en cero, para que el ranking muestre también a los inactivos. */
+    private List<Hecho> universo(String metrica) {
+        return switch (metrica) {
+            case "consumo_por_insumo" -> tableroService.listarInsumosParaMetricas().stream()
+                    .filter(i -> i.insumo() != null && !i.insumo().isBlank())
+                    .map(i -> new Hecho(new LinkedHashMap<>(Map.of(
+                            "insumo", valorLibre(i.insumo(), null),
+                            "categoria", valorDe(i.categoria(), ETIQUETA_CATEGORIA_INSUMO))), 0))
+                    .toList();
+            case "incidentes_por_movil" -> movilService.listarTodos().stream()
+                    .filter(m -> m.getNumeroInterno() != null && !m.getNumeroInterno().isBlank())
+                    .map(m -> new Hecho(new LinkedHashMap<>(Map.of("movil", valorLibre(m.getNumeroInterno(), null))), 0))
+                    .toList();
+            case "horas_guardia_por_persona" -> tableroService.listarPersonalParaMetricas().stream()
+                    .filter(p -> p.usuario() != null)
+                    .map(p -> new Hecho(new LinkedHashMap<>(Map.of(
+                            "persona", new Valor(p.persona(), p.usuario(), p.persona()),
+                            "rol", valorDe(p.rol(), ETIQUETA_ROL_PERSONAL))), 0))
+                    .toList();
+            default -> List.of();
+        };
     }
 
     private static String idsDisponibles() {
@@ -453,7 +518,10 @@ public class CatalogoMetricasIa {
 
     private static Map<Valor, Long> contar(List<Hecho> hechos, String dimension) {
         Map<Valor, Long> conteo = new TreeMap<>(Comparator.comparing(Valor::orden));
-        hechos.forEach(h -> conteo.merge(h.valores().get(dimension), h.cantidad(), Long::sum));
+        hechos.forEach(h -> {
+            Valor v = h.valores().get(dimension);
+            if (v != null) conteo.merge(v, h.cantidad(), Long::sum);
+        });
         return conteo;
     }
 
@@ -463,10 +531,10 @@ public class CatalogoMetricasIa {
     }
 
     /**
-     * Ordena los valores de {@code dimension} por cantidad (de mayor a menor) y junta los que pasan de
-     * {@link #FILAS_RANKING} en una sola fila "Otros (n)". Los totales no cambian.
+     * Ordena los valores de {@code dimension} por cantidad (de mayor a menor, o de menor a mayor) y junta
+     * los que pasan de {@code limite} en una sola fila "Otros (n)". Los totales no cambian.
      */
-    private static List<Hecho> rankear(List<Hecho> hechos, String dimension) {
+    private static List<Hecho> rankear(List<Hecho> hechos, String dimension, boolean menor, int limite) {
         Map<String, Long> porCodigo = new LinkedHashMap<>();
         Map<String, Valor> valores = new LinkedHashMap<>();
         hechos.forEach(h -> {
@@ -475,15 +543,15 @@ public class CatalogoMetricasIa {
             valores.putIfAbsent(v.codigo(), v);
         });
         List<String> orden = porCodigo.keySet().stream()
-                .sorted(Comparator.comparing((String c) -> -porCodigo.get(c))
+                .sorted(Comparator.comparing((String c) -> menor ? porCodigo.get(c) : -porCodigo.get(c))
                         .thenComparing(c -> valores.get(c).etiqueta(), String.CASE_INSENSITIVE_ORDER))
                 .toList();
-        int resto = Math.max(orden.size() - FILAS_RANKING, 0);
+        int resto = Math.max(orden.size() - limite, 0);
         Valor otros = new Valor("~~", "OTROS", "Otros (" + resto + ")");
         Map<String, Valor> nuevos = new LinkedHashMap<>();
         for (int i = 0; i < orden.size(); i++) {
             Valor v = valores.get(orden.get(i));
-            nuevos.put(orden.get(i), i < FILAS_RANKING ? new Valor(String.format("%04d", i), v.codigo(), v.etiqueta()) : otros);
+            nuevos.put(orden.get(i), i < limite ? new Valor(String.format("%04d", i), v.codigo(), v.etiqueta()) : otros);
         }
         return hechos.stream().map(h -> {
             Map<String, Valor> copia = new LinkedHashMap<>(h.valores());

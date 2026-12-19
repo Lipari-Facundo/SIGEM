@@ -29,6 +29,17 @@ public class ConsultaMetricaDTO {
     private LocalDate desde;
     private LocalDate hasta;
 
+    /** Solo rankings: "mayor" (por defecto) o "menor". */
+    private String orden;
+    /** Solo rankings: filas antes de "Otros" (1 a 50, por defecto 10). */
+    private Integer limite;
+
+    public String getOrden() { return orden; }
+    public void setOrden(String orden) { this.orden = orden; }
+
+    public Integer getLimite() { return limite; }
+    public void setLimite(Integer limite) { this.limite = limite; }
+
     public String getMetrica() { return metrica; }
     public void setMetrica(String metrica) { this.metrica = metrica; }
 

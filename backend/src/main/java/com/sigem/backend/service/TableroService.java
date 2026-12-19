@@ -11,6 +11,8 @@ import com.sigem.backend.model.CategoriaInsumo;
 import com.sigem.backend.repository.AsignacionEquipoRepository;
 import com.sigem.backend.repository.ConsumoInsumoRepository;
 import com.sigem.backend.repository.GuardiaRepository;
+import com.sigem.backend.repository.UsuarioRepository;
+import com.sigem.backend.model.Rol;
 import com.sigem.backend.model.TipoGuardia;
 import com.sigem.backend.repository.EquipoMedicoRepository;
 import com.sigem.backend.repository.SolicitudReposicionRepository;
@@ -44,19 +46,22 @@ public class TableroService {
     private final AsignacionEquipoRepository asignacionRepository;
     private final ConsumoInsumoRepository consumoRepository;
     private final GuardiaRepository guardiaRepository;
+    private final UsuarioRepository usuarioRepository;
 
     public TableroService(StockDepositoCentralRepository stockRepository,
                           SolicitudReposicionRepository solicitudRepository,
                           EquipoMedicoRepository equipoRepository,
                           AsignacionEquipoRepository asignacionRepository,
                           ConsumoInsumoRepository consumoRepository,
-                          GuardiaRepository guardiaRepository) {
+                          GuardiaRepository guardiaRepository,
+                          UsuarioRepository usuarioRepository) {
         this.stockRepository = stockRepository;
         this.solicitudRepository = solicitudRepository;
         this.equipoRepository = equipoRepository;
         this.asignacionRepository = asignacionRepository;
         this.consumoRepository = consumoRepository;
         this.guardiaRepository = guardiaRepository;
+        this.usuarioRepository = usuarioRepository;
     }
 
     /** {@code desde}/{@code hasta} son días en hora de Argentina; null = sin límite. */
@@ -158,6 +163,33 @@ public class TableroService {
     }
 
     public record ReposicionParaMetricas(LocalDateTime fecha, String estado, boolean interna) {}
+
+    /** Un insumo activo del depósito: para que los rankings muestren también los que no tuvieron consumo. */
+    public record InsumoParaMetricas(String insumo, String categoria) {}
+
+    /** Una persona activa que hace guardias (ENF o JEF): para mostrar también a quien no tuvo guardias. */
+    public record PersonaParaMetricas(String usuario, String persona, String rol) {}
+
+    @Transactional(readOnly = true)
+    public List<InsumoParaMetricas> listarInsumosParaMetricas() {
+        return stockActivo().stream()
+                .filter(s -> s.getInsumo() != null)
+                .map(s -> new InsumoParaMetricas(s.getInsumo().getNombre(),
+                        s.getInsumo().getCategoria() == null ? null : s.getInsumo().getCategoria().name()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<PersonaParaMetricas> listarPersonalParaMetricas() {
+        return java.util.stream.Stream.of(Rol.ENF, Rol.JEF)
+                .flatMap(rol -> usuarioRepository.findByRolOrderByApellidoAscNombreAsc(rol).stream())
+                .filter(u -> u.isActivo())
+                .map(u -> {
+                    String persona = (Objects.toString(u.getNombre(), "") + " " + Objects.toString(u.getApellido(), "")).trim();
+                    return new PersonaParaMetricas(u.getUsername(), persona.isEmpty() ? u.getUsername() : persona, u.getRol().name());
+                })
+                .toList();
+    }
 
     /** Una guardia finalizada: {@code usuario} sirve solo para agrupar y no se le envía a la IA. */
     public record GuardiaParaMetricas(LocalDateTime inicio, String usuario, String persona, String rol, String tipo, long horas) {}

@@ -1,5 +1,7 @@
 package com.sigem.backend.service;
 
+import com.sigem.backend.model.Movil;
+
 import com.sigem.backend.dto.ConsultaMetricaDTO;
 import com.sigem.backend.dto.SeccionInformeDTO;
 import com.sigem.backend.model.EstadoIncidente;
@@ -413,6 +415,78 @@ class CatalogoMetricasIaTest {
         assertTrue(porRol.getColumnas().containsAll(List.of("Persona", "Enfermería", "Jefatura de enfermería")),
                 porRol.getColumnas().toString());
         assertEquals(List.of("Total", 36L, 1L, 37L), porRol.getTotales());
+    }
+
+    // ─── Rankings: los que quedaron en cero, orden de menor a mayor y cantidad de filas ─
+
+    private static ConsultaMetricaDTO ranking(String metrica, Map<String, String> filtros, String orden, Integer limite) {
+        ConsultaMetricaDTO dto = consulta(metrica, null, filtros, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17));
+        dto.setOrden(orden);
+        dto.setLimite(limite);
+        return dto;
+    }
+
+    @Test
+    void consumoPorInsumoIncluyeLosInsumosSinConsumoYOrdenaDeMenorAMayor() {
+        LocalDateTime fecha = LocalDateTime.parse("2026-12-10T15:00");
+        when(tableroService.listarConsumosParaMetricas(any(), any())).thenReturn(List.of(
+                new TableroService.ConsumoParaMetricas(fecha, "CURACION", "Guantes L", 5)));
+        when(tableroService.listarInsumosParaMetricas()).thenReturn(List.of(
+                new TableroService.InsumoParaMetricas("Guantes L", "CURACION"),
+                new TableroService.InsumoParaMetricas("Gasas", "CURACION"),
+                new TableroService.InsumoParaMetricas("Adrenalina", "MEDICACION")));
+
+        SeccionInformeDTO menor = tabla(ranking("consumo_por_insumo", null, "menor", null));
+        assertEquals(List.of(List.of("Adrenalina", 0L), List.of("Gasas", 0L), List.of("Guantes L", 5L)), menor.getFilas());
+        assertEquals(List.of("Total", 5L), menor.getTotales());
+
+        SeccionInformeDTO curacion = tabla(ranking("consumo_por_insumo", Map.of("categoria", "CURACION"), "menor", null));
+        assertEquals(List.of(List.of("Gasas", 0L), List.of("Guantes L", 5L)), curacion.getFilas());
+    }
+
+    @Test
+    void horasDeGuardiaIncluyeAQuienNoHizoGuardiasYRespetaElFiltroDeRol() {
+        when(tableroService.listarGuardiasParaMetricas(any(), any())).thenReturn(List.of(
+                new TableroService.GuardiaParaMetricas(LocalDateTime.parse("2026-12-10T10:00"), "sperez", "Sofía Pérez", "ENF", "MOVIL", 12)));
+        when(tableroService.listarPersonalParaMetricas()).thenReturn(List.of(
+                new TableroService.PersonaParaMetricas("sperez", "Sofía Pérez", "ENF"),
+                new TableroService.PersonaParaMetricas("aruiz", "Ana Ruiz", "ENF"),
+                new TableroService.PersonaParaMetricas("jgomez", "Juan Gómez", "JEF")));
+
+        SeccionInformeDTO tabla = tabla(ranking("horas_guardia_por_persona", Map.of("rol", "ENF"), "menor", null));
+
+        assertEquals(List.of(List.of("Ana Ruiz", 0L), List.of("Sofía Pérez", 12L)), tabla.getFilas());
+        assertEquals(List.of("Total", 12L), tabla.getTotales());
+    }
+
+    @Test
+    void incidentesPorMovilIncluyeLosMovilesSinIncidentes() {
+        when(incidenteService.listarParaMetricas(any(), any())).thenReturn(new ArrayList<>(repetir(4, enMovil("M-01"))));
+        Movil m1 = new Movil();
+        m1.setNumeroInterno("M-01");
+        Movil m2 = new Movil();
+        m2.setNumeroInterno("M-02");
+        when(movilService.listarTodos()).thenReturn(List.of(m1, m2));
+
+        SeccionInformeDTO tabla = tabla(ranking("incidentes_por_movil", null, null, null));
+
+        assertEquals(List.of(List.of("M-01", 4L), List.of("M-02", 0L)), tabla.getFilas());
+    }
+
+    @Test
+    void elLimiteDecideCuantasFilasSeVenAntesDeOtrosYSeValidaElOrden() {
+        LocalDateTime fecha = LocalDateTime.parse("2026-12-10T15:00");
+        List<TableroService.ConsumoParaMetricas> consumos = new ArrayList<>();
+        for (int i = 1; i <= 5; i++) consumos.add(new TableroService.ConsumoParaMetricas(fecha, "CURACION", "Insumo " + i, i));
+        when(tableroService.listarConsumosParaMetricas(any(), any())).thenReturn(consumos);
+
+        SeccionInformeDTO tabla = tabla(ranking("consumo_por_insumo", null, "mayor", 3));
+        assertEquals(List.of(List.of("Insumo 5", 5L), List.of("Insumo 4", 4L), List.of("Insumo 3", 3L),
+                List.of("Otros (2)", 3L)), tabla.getFilas());
+
+        assertThrows(IllegalArgumentException.class, () -> tabla(ranking("consumo_por_insumo", null, "al revés", null)));
+        assertThrows(IllegalArgumentException.class, () -> tabla(ranking("consumo_por_insumo", null, null, 0)));
+        assertThrows(IllegalArgumentException.class, () -> tabla(ranking("flota_por_estado", null, "menor", null)));
     }
 
     // ─── Período por defecto ─────────────────────────────────────────────

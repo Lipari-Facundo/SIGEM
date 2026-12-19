@@ -12,6 +12,7 @@ import com.sigem.backend.model.TipoEquipoMedico;
 import com.sigem.backend.repository.AsignacionEquipoRepository;
 import com.sigem.backend.repository.ConsumoInsumoRepository;
 import com.sigem.backend.repository.GuardiaRepository;
+import com.sigem.backend.repository.UsuarioRepository;
 import com.sigem.backend.repository.EquipoMedicoRepository;
 import com.sigem.backend.repository.SolicitudReposicionRepository;
 import com.sigem.backend.repository.StockDepositoCentralRepository;
@@ -39,12 +40,13 @@ class TableroServiceTest {
     @Mock private AsignacionEquipoRepository asignacionRepository;
     @Mock private ConsumoInsumoRepository consumoRepository;
     @Mock private GuardiaRepository guardiaRepository;
+    @Mock private UsuarioRepository usuarioRepository;
 
     private TableroService service;
 
     @BeforeEach
     void setUp() {
-        service = new TableroService(stockRepository, solicitudRepository, equipoRepository, asignacionRepository, consumoRepository, guardiaRepository);
+        service = new TableroService(stockRepository, solicitudRepository, equipoRepository, asignacionRepository, consumoRepository, guardiaRepository, usuarioRepository);
         lenient().when(stockRepository.findByActivoTrueAndInsumoActivoTrueOrderByInsumoCategoriaAscInsumoNombreAsc())
                 .thenReturn(List.of(stock("Gasas", 0, 10), stock("Guantes", 4, 10), stock("Suero", 50, 10)));
     }
