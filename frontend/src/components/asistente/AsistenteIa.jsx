@@ -65,9 +65,19 @@ export default function AsistenteIa({ desde, hasta, iaHabilitada, onCerrar }) {
   const enviar = (contenido) => {
     const pregunta = contenido.trim();
     if (!pregunta || generando || deshabilitado) return;
-    const conPregunta = [...mensajes, { id: nuevoId(), rol: 'usuario', contenido: pregunta }];
-    setMensajes(conPregunta);
     setTexto('');
+    pedir([...mensajes, { id: nuevoId(), rol: 'usuario', contenido: pregunta }]);
+  };
+
+  // Tras un error se vuelve a mandar la última pregunta (sin el aviso de error).
+  const reintentar = () => {
+    if (generando || deshabilitado) return;
+    const sinErrores = mensajes.filter((m) => !m.error);
+    if (sinErrores[sinErrores.length - 1]?.rol === 'usuario') pedir(sinErrores);
+  };
+
+  const pedir = (conPregunta) => {
+    setMensajes(conPregunta);
     setGenerando(true);
 
     const controlador = new AbortController();
@@ -78,7 +88,8 @@ export default function AsistenteIa({ desde, hasta, iaHabilitada, onCerrar }) {
       })
       .catch((e) => {
         if (controlador.signal.aborted) return;
-        const mensaje = e.response?.data?.message || 'No se pudo obtener la respuesta del asistente.';
+        const mensaje = e.response?.data?.message
+          || (e.response ? 'No se pudo obtener la respuesta del asistente.' : 'No hay conexión con el servidor. Revisá tu conexión y reintentá.');
         setMensajes((actuales) => [...actuales, { id: nuevoId(), rol: 'asistente', error: true, contenido: mensaje }]);
       })
       .finally(() => {
@@ -112,9 +123,16 @@ export default function AsistenteIa({ desde, hasta, iaHabilitada, onCerrar }) {
           </p>
         )}
         {mensajes.map((m) => (
-          <div key={m.id} className={`asistente-ia__mensaje asistente-ia__mensaje--${m.rol}${m.respuesta?.tipo === 'informe' ? ' asistente-ia__mensaje--informe' : ''}`}>
+          <div key={m.id} className={`asistente-ia__mensaje asistente-ia__mensaje--${m.rol}${m.respuesta?.tipo === 'informe' ? ' asistente-ia__mensaje--informe' : ''}${m.error ? ' asistente-ia__mensaje--error' : ''}`}>
             {m.rol === 'usuario' && <p className="asistente-ia__texto">{m.contenido}</p>}
-            {m.rol === 'asistente' && m.error && <p className="asistente-ia__texto">{m.contenido}</p>}
+            {m.rol === 'asistente' && m.error && (
+              <div role="alert">
+                <p className="asistente-ia__texto">{m.contenido}</p>
+                {m.id === mensajes[mensajes.length - 1]?.id && (
+                  <Button variant="ghost" size="sm" onClick={reintentar} disabled={generando}>Reintentar</Button>
+                )}
+              </div>
+            )}
             {m.rol === 'asistente' && !m.error && m.respuesta?.tipo === 'informe' && <MensajeInforme respuesta={m.respuesta} />}
             {m.rol === 'asistente' && !m.error && m.respuesta?.tipo !== 'informe' && <TextoIa texto={m.respuesta?.mensaje} />}
           </div>
