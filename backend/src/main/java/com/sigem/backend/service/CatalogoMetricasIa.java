@@ -497,7 +497,11 @@ public class CatalogoMetricasIa {
 
         public ConsultaMetricaDTO getConsulta() { return consulta; }
         public SeccionInformeDTO getTabla() { return tabla; }
-        public boolean sinDatos() { return totalCasos == 0; }
+        /**
+         * Sin casos en el período. En las métricas del estado actual (sin período) un total en cero es la respuesta
+         * (ningún faltante, ninguna guardia activa), no falta de datos.
+         */
+        public boolean sinDatos() { return totalCasos == 0 && consulta.getDesde() != null; }
     }
 
     /**
@@ -600,6 +604,20 @@ public class CatalogoMetricasIa {
     }
 
     /** Todos los insumos, móviles o personas posibles, en cero, para que el ranking muestre también a los inactivos. */
+    /** Un registro en cero por móvil, con su tipo, para que un filtro por tipo de móvil también lo descarte. */
+    private static List<Hecho> movilesEnCero(List<com.sigem.backend.model.Movil> moviles) {
+        return moviles.stream()
+                .filter(m -> m.getNumeroInterno() != null && !m.getNumeroInterno().isBlank())
+                .map(m -> {
+                    Map<String, Valor> valores = new LinkedHashMap<>();
+                    valores.put("movil", valorLibre(m.getNumeroInterno(), null));
+                    valores.put("tipo_movil", valorDe(m.getTipoMovil() == null ? null : m.getTipoMovil().name(),
+                            ETIQUETA_TIPO_MOVIL));
+                    return new Hecho(valores, 0);
+                })
+                .toList();
+    }
+
     private List<Hecho> universo(String metrica) {
         return switch (metrica) {
             case "consumo_por_insumo" -> tableroService.listarInsumosParaMetricas().stream()
@@ -608,11 +626,16 @@ public class CatalogoMetricasIa {
                             "insumo", valorLibre(i.insumo(), null),
                             "categoria", valorDe(i.categoria(), ETIQUETA_CATEGORIA_INSUMO))), 0))
                     .toList();
-            case "incidentes_por_movil", "consumo_por_movil", "faltantes_en_controles", "faltantes_stock_movil",
-                 "equipos_por_movil" -> movilService.listarTodos().stream()
-                    .filter(m -> m.getNumeroInterno() != null && !m.getNumeroInterno().isBlank())
-                    .map(m -> new Hecho(new LinkedHashMap<>(Map.of("movil", valorLibre(m.getNumeroInterno(), null))), 0))
-                    .toList();
+            case "incidentes_por_movil", "consumo_por_movil", "faltantes_en_controles", "equipos_por_movil" ->
+                    movilesEnCero(movilService.listarTodos());
+            // Solo los móviles cuyo tipo tiene stock estándar: sin estándar no se puede decir que estén completos.
+            case "faltantes_stock_movil" -> {
+                java.util.Set<String> tiposConEstandar = new java.util.HashSet<>();
+                datos.listarStockEstandar().forEach(e -> tiposConEstandar.add(e.tipoMovil()));
+                yield movilesEnCero(movilService.listarTodos().stream()
+                        .filter(m -> m.getTipoMovil() != null && tiposConEstandar.contains(m.getTipoMovil().name()))
+                        .toList());
+            }
             case "horas_guardia_por_persona", "guardias_por_persona" -> tableroService.listarPersonalParaMetricas().stream()
                     .filter(p -> p.usuario() != null)
                     .map(p -> new Hecho(new LinkedHashMap<>(Map.of(

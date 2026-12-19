@@ -818,22 +818,42 @@ class CatalogoMetricasIaTest {
         when(movilService.listarTodos()).thenReturn(List.of(
                 movilConDatos(1, "M-01", TipoMovil.AMBULANCIA_UTIM, 2022, 45000),
                 movilConDatos(2, "M-02", TipoMovil.AMBULANCIA_UTIM, 2020, 90000),
-                movilConDatos(3, "M-03", TipoMovil.VEHICULO_APOYO, 2024, 10000)));
+                movilConDatos(3, "M-03", TipoMovil.VEHICULO_APOYO, 2024, 10000),
+                movilConDatos(4, "M-04", TipoMovil.AMBULANCIA_UTIM, 2024, 10000)));
         when(datos.listarStockEstandar()).thenReturn(List.of(
                 new DatosMetricasIaService.EstandarParaMetricas("AMBULANCIA_UTIM", 10L, "Gasas", "CURACION", 10),
                 new DatosMetricasIaService.EstandarParaMetricas("AMBULANCIA_UTIM", 20L, "Adrenalina", "MEDICACION", 5)));
         when(datos.listarInventarioMoviles()).thenReturn(List.of(
                 new DatosMetricasIaService.InventarioParaMetricas(1L, 10L, 4),
-                new DatosMetricasIaService.InventarioParaMetricas(1L, 20L, 7)));
+                new DatosMetricasIaService.InventarioParaMetricas(1L, 20L, 7),
+                new DatosMetricasIaService.InventarioParaMetricas(4L, 10L, 10),
+                new DatosMetricasIaService.InventarioParaMetricas(4L, 20L, 5)));
 
         SeccionInformeDTO porMovil = tablaDiciembre("faltantes_stock_movil", null, null);
         assertEquals(List.of("Móvil", "Unidades faltantes"), porMovil.getColumnas());
         // M-02 no tiene nada cargado: le faltan 10 gasas y 5 adrenalinas. A M-01 le faltan 6 gasas (sobra adrenalina).
-        assertEquals(List.of(List.of("M-02", 15L), List.of("M-01", 6L), List.of("M-03", 0L)), porMovil.getFilas());
+        // M-04 está completo. M-03 no figura: su tipo no tiene stock estándar, no se puede decir que esté completo.
+        assertEquals(List.of(List.of("M-02", 15L), List.of("M-01", 6L), List.of("M-04", 0L)), porMovil.getFilas());
         assertEquals(List.of("Total", 21L), porMovil.getTotales());
 
+        // Filtrar por tipo no suma, con 0, los móviles de otros tipos.
+        when(datos.listarStockEstandar()).thenReturn(List.of(
+                new DatosMetricasIaService.EstandarParaMetricas("AMBULANCIA_UTIM", 10L, "Gasas", "CURACION", 10),
+                new DatosMetricasIaService.EstandarParaMetricas("VEHICULO_APOYO", 10L, "Gasas", "CURACION", 2)));
+        SeccionInformeDTO soloApoyo = tablaDiciembre("faltantes_stock_movil", null, Map.of("tipo_movil", "VEHICULO_APOYO"));
+        assertEquals(List.of(List.of("M-03", 2L)), soloApoyo.getFilas());
+
         SeccionInformeDTO porInsumo = tablaDiciembre("faltantes_stock_movil", List.of("insumo"), null);
-        assertEquals(List.of(List.of("Adrenalina", 5L), List.of("Gasas", 16L)), porInsumo.getFilas());
+        assertEquals(List.of(List.of("Gasas", 18L)), porInsumo.getFilas());
+    }
+
+    @Test
+    void sinGuardiasActivasNoEsFaltaDeDatosPeroSinIncidentesSi() {
+        when(datos.listarGuardiasActivas()).thenReturn(List.of());
+        when(incidenteService.listarParaMetricas(any(), any())).thenReturn(List.of());
+
+        assertFalse(catalogo.consultar(consulta("guardias_activas", null, null, null, null), null, null).sinDatos());
+        assertTrue(catalogo.consultar(consulta("incidentes_por_prioridad", null, null, null, null), null, null).sinDatos());
     }
 
     @Test
