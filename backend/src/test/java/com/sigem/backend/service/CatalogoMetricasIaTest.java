@@ -314,6 +314,38 @@ class CatalogoMetricasIaTest {
     }
 
     @Test
+    void conSoloDesdeEnElFiltroDelTableroCuentaHastaHoy() {
+        // Code review: antes se cortaba en desde + 29 días mientras a la IA se le decía "hasta hoy".
+        when(incidenteService.listarParaMetricas(any(), any())).thenReturn(List.of());
+
+        ConsultaMetricaDTO usada = catalogo.consultar(consulta("incidentes_por_estado", null, null, null, null),
+                LocalDate.of(2026, 3, 1), null).getConsulta();
+
+        assertEquals(LocalDate.of(2026, 3, 1), usada.getDesde());
+        assertEquals(LocalDate.of(2026, 12, 17), usada.getHasta());
+    }
+
+    @Test
+    void sinDesdeOConUnFiltroDeMasDe366DiasSeTomanLosUltimos366DiasDelFiltro() {
+        assertEquals(new CatalogoMetricasIa.Periodo(LocalDate.of(2025, 11, 30), LocalDate.of(2026, 11, 30)),
+                catalogo.periodoPorDefecto(null, LocalDate.of(2026, 11, 30)));
+        assertEquals(new CatalogoMetricasIa.Periodo(LocalDate.of(2025, 12, 17), LocalDate.of(2026, 12, 17)),
+                catalogo.periodoPorDefecto(LocalDate.of(2024, 1, 1), LocalDate.of(2026, 12, 17)));
+        assertEquals(new CatalogoMetricasIa.Periodo(LocalDate.of(2026, 11, 18), LocalDate.of(2026, 12, 17)),
+                catalogo.periodoPorDefecto(null, null));
+    }
+
+    @Test
+    void unaConsultaConSoloDesdeCuentaHastaHoy() {
+        when(incidenteService.listarParaMetricas(any(), any())).thenReturn(List.of());
+
+        ConsultaMetricaDTO usada = catalogo.consultar(consulta("incidentes_por_estado", null, null,
+                LocalDate.of(2026, 6, 1), null), null, null).getConsulta();
+
+        assertEquals(LocalDate.of(2026, 12, 17), usada.getHasta());
+    }
+
+    @Test
     void sinDatosEnElPeriodoDevuelveLaTablaVaciaConTotalCero() {
         when(incidenteService.listarParaMetricas(any(), any())).thenReturn(List.of());
 

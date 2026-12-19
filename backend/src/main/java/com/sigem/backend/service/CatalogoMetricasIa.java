@@ -49,7 +49,7 @@ public class CatalogoMetricasIa {
     record Hecho(Map<String, Valor> valores, long cantidad) {}
 
     /** Período ya resuelto (días en hora de Argentina, ambos inclusive); null en las métricas de estado actual. */
-    record Periodo(LocalDate desde, LocalDate hasta) {}
+    public record Periodo(LocalDate desde, LocalDate hasta) {}
 
     private static final Map<String, String> NOMBRE_DIMENSION = Map.of(
             "dia", "Día",
@@ -293,13 +293,38 @@ public class CatalogoMetricasIa {
         return filtros;
     }
 
-    private Periodo resolverPeriodo(LocalDate desde, LocalDate hasta, LocalDate desdePorDefecto, LocalDate hastaPorDefecto) {
-        LocalDate hoy = LocalDate.now(clock.withZone(RelojConfig.ZONA_NEGOCIO));
-        if (desde == null && hasta == null) {
-            desde = desdePorDefecto;
-            hasta = hastaPorDefecto;
+    /**
+     * Período que se usa cuando la consulta no trae fechas: el filtro del Tablero tal como se lo
+     * describe a la IA. Sin hasta = hoy; sin desde = los últimos 30 días si tampoco hay hasta, o los
+     * 366 días previos al hasta. Un filtro más largo que el máximo se recorta a sus últimos 366 días.
+     *
+     * @throws IllegalArgumentException si el filtro del Tablero tiene desde posterior a hasta
+     */
+    public Periodo periodoPorDefecto(LocalDate desdeTablero, LocalDate hastaTablero) {
+        LocalDate hasta = hastaTablero != null ? hastaTablero : hoy();
+        LocalDate desde;
+        if (desdeTablero != null) {
+            desde = desdeTablero;
+        } else if (hastaTablero == null) {
+            desde = hasta.minusDays(DIAS_POR_DEFECTO - 1);
+        } else {
+            desde = hasta.minusDays(MAX_DIAS_PERIODO - 1);
         }
-        if (hasta == null) hasta = desde == null || desde.plusDays(DIAS_POR_DEFECTO - 1).isAfter(hoy) ? hoy : desde.plusDays(DIAS_POR_DEFECTO - 1);
+        if (desde.isAfter(hasta)) {
+            throw new IllegalArgumentException("La fecha desde no puede ser posterior a la fecha hasta");
+        }
+        if (ChronoUnit.DAYS.between(desde, hasta) + 1 > MAX_DIAS_PERIODO) {
+            desde = hasta.minusDays(MAX_DIAS_PERIODO - 1);
+        }
+        return new Periodo(desde, hasta);
+    }
+
+    /** Fechas pedidas por la IA: sin hasta = hoy; sin desde = los 30 días previos al hasta. */
+    private Periodo resolverPeriodo(LocalDate desde, LocalDate hasta, LocalDate desdePorDefecto, LocalDate hastaPorDefecto) {
+        if (desde == null && hasta == null) {
+            return periodoPorDefecto(desdePorDefecto, hastaPorDefecto);
+        }
+        if (hasta == null) hasta = hoy();
         if (desde == null) desde = hasta.minusDays(DIAS_POR_DEFECTO - 1);
         if (desde.isAfter(hasta)) {
             throw new IllegalArgumentException("La fecha desde no puede ser posterior a la fecha hasta");
@@ -308,6 +333,10 @@ public class CatalogoMetricasIa {
             throw new IllegalArgumentException("El período puede abarcar hasta " + MAX_DIAS_PERIODO + " días");
         }
         return new Periodo(desde, hasta);
+    }
+
+    private LocalDate hoy() {
+        return LocalDate.now(clock.withZone(RelojConfig.ZONA_NEGOCIO));
     }
 
     // ─── Tablas ──────────────────────────────────────────────────────────
