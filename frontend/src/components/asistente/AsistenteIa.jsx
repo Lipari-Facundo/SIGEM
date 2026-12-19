@@ -33,6 +33,8 @@ const MAS_SUGERENCIAS = [
   '¿Cuántos mantenimientos preventivos y correctivos se hicieron?',
   '¿Cuál es el tiempo de respuesta promedio por prioridad?',
   '¿Qué porcentaje de lo pedido en las reposiciones se entregó?',
+  '¿A qué móviles les faltan más insumos frente al stock estándar?',
+  '¿Cuál es el kilometraje y la antigüedad de cada móvil?',
 ];
 const CANTIDAD_SEGUIR = 3;
 

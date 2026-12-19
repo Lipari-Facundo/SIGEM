@@ -51,4 +51,9 @@ public interface GuardiaRepository extends JpaRepository<Guardia, Long> {
     @Query("SELECT g.fechaInicio, g.estado, g.turnoExcedido, g.cierreAutomatico, g.tipoGuardia, g.turno, u.rol " +
            "FROM Guardia g JOIN g.enfermero u WHERE g.fechaInicio >= :desde AND g.fechaInicio < :hasta")
     List<Object[]> listarCierresParaMetricas(@Param("desde") LocalDateTime desde, @Param("hasta") LocalDateTime hasta);
+
+    /** Guardias activas ahora: tipo, turno y móvil, sin el personal, para el Asistente IA. */
+    @Query("SELECT g.tipoGuardia, g.turno, mv.numeroInterno FROM Guardia g LEFT JOIN g.movil mv " +
+           "WHERE g.estado = com.sigem.backend.model.GuardiaEstado.ACTIVA")
+    List<Object[]> listarActivasParaMetricas();
 }

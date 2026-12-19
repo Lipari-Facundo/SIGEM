@@ -38,4 +38,9 @@ public interface AsignacionEquipoRepository extends JpaRepository<AsignacionEqui
             @Param("movilId") Long movilId, @Param("tipo") String tipo);
 
     List<AsignacionEquipo> findByMovilIdAndActivoTrue(Long movilId);
+
+    /** Equipos asignados hoy a cada móvil: tipo y estado del equipo, para el Asistente IA. */
+    @Query("SELECT mv.numeroInterno, t.codigo, t.nombre, e.estado FROM AsignacionEquipo a JOIN a.movil mv " +
+           "JOIN a.equipo e LEFT JOIN e.tipoEquipo t WHERE a.fechaDesasignacion IS NULL")
+    List<Object[]> listarVigentesParaMetricas();
 }

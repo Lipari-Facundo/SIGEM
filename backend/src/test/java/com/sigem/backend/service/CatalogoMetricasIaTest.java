@@ -87,7 +87,7 @@ class CatalogoMetricasIaTest {
 
     @Test
     void elCatalogoTieneMetricasConNombreYDescripcionEnEspanol() {
-        assertTrue(catalogo.metricas().size() >= 8 && catalogo.metricas().size() <= 25);
+        assertTrue(catalogo.metricas().size() >= 8 && catalogo.metricas().size() <= 30);
         catalogo.metricas().forEach(m -> {
             assertTrue(m.nombre() != null && !m.nombre().isBlank(), m.id());
             assertTrue(m.descripcion() != null && !m.descripcion().isBlank(), m.id());
@@ -311,7 +311,7 @@ class CatalogoMetricasIaTest {
     void soloLasMetricasDeIncidentesOcultanLosGruposChicos() {
         catalogo.metricas().forEach(m -> assertEquals(m.id().startsWith("incidentes_") || m.id().startsWith("asignaciones_"),
                 m.protegeGruposChicos(), m.id()));
-        assertTrue(catalogo.metricas().size() <= 25);
+        assertTrue(catalogo.metricas().size() <= 30);
     }
 
     // ─── incidentes_por_movil ────────────────────────────────────────────
@@ -801,6 +801,87 @@ class CatalogoMetricasIaTest {
         assertEquals(List.of("Tipo de pedido", "Medicación", "Curación", "General"), porEstado.getColumnas());
         assertEquals(List.of(List.of("Pedido de móvil", 50.0, 100.0, 75.0), List.of("Solicitud interna", 0.0, "sin casos", 0.0)),
                 porEstado.getFilas());
+    }
+
+    // ─── Etapa 3: estado actual de los móviles ───────────────────────────
+
+    private static Movil movilConDatos(long id, String numero, TipoMovil tipo, Integer anio, Integer km) {
+        Movil m = movil(numero, EstadoMovil.OPERATIVO, tipo, "Base Norte");
+        m.setId(id);
+        m.setAnio(anio);
+        m.setKilometrajeActual(km);
+        return m;
+    }
+
+    @Test
+    void faltantesFrenteAlStockEstandarPorMovilIncluyeLosCompletos() {
+        when(movilService.listarTodos()).thenReturn(List.of(
+                movilConDatos(1, "M-01", TipoMovil.AMBULANCIA_UTIM, 2022, 45000),
+                movilConDatos(2, "M-02", TipoMovil.AMBULANCIA_UTIM, 2020, 90000),
+                movilConDatos(3, "M-03", TipoMovil.VEHICULO_APOYO, 2024, 10000)));
+        when(datos.listarStockEstandar()).thenReturn(List.of(
+                new DatosMetricasIaService.EstandarParaMetricas("AMBULANCIA_UTIM", 10L, "Gasas", "CURACION", 10),
+                new DatosMetricasIaService.EstandarParaMetricas("AMBULANCIA_UTIM", 20L, "Adrenalina", "MEDICACION", 5)));
+        when(datos.listarInventarioMoviles()).thenReturn(List.of(
+                new DatosMetricasIaService.InventarioParaMetricas(1L, 10L, 4),
+                new DatosMetricasIaService.InventarioParaMetricas(1L, 20L, 7)));
+
+        SeccionInformeDTO porMovil = tablaDiciembre("faltantes_stock_movil", null, null);
+        assertEquals(List.of("Móvil", "Unidades faltantes"), porMovil.getColumnas());
+        // M-02 no tiene nada cargado: le faltan 10 gasas y 5 adrenalinas. A M-01 le faltan 6 gasas (sobra adrenalina).
+        assertEquals(List.of(List.of("M-02", 15L), List.of("M-01", 6L), List.of("M-03", 0L)), porMovil.getFilas());
+        assertEquals(List.of("Total", 21L), porMovil.getTotales());
+
+        SeccionInformeDTO porInsumo = tablaDiciembre("faltantes_stock_movil", List.of("insumo"), null);
+        assertEquals(List.of(List.of("Adrenalina", 5L), List.of("Gasas", 16L)), porInsumo.getFilas());
+    }
+
+    @Test
+    void guardiasActivasPorTipoSinPersonas() {
+        when(datos.listarGuardiasActivas()).thenReturn(List.of(
+                new DatosMetricasIaService.GuardiaActivaParaMetricas("MOVIL", "7-19", "M-01"),
+                new DatosMetricasIaService.GuardiaActivaParaMetricas("MOVIL", "7-19", "M-02"),
+                new DatosMetricasIaService.GuardiaActivaParaMetricas("CENTRAL", "7-19", null)));
+
+        SeccionInformeDTO tabla = tablaDiciembre("guardias_activas", null, null);
+
+        assertEquals(List.of(List.of("Guardia de móvil", 2L), List.of("Guardia central", 1L)), tabla.getFilas());
+        assertThrows(IllegalArgumentException.class, () -> tablaDiciembre("guardias_activas", List.of("persona"), null));
+    }
+
+    @Test
+    void equiposAsignadosPorMovilIncluyeLosQueNoTienen() {
+        when(movilService.listarTodos()).thenReturn(List.of(
+                movilConDatos(1, "M-01", TipoMovil.AMBULANCIA_UTIM, 2022, 45000),
+                movilConDatos(2, "M-02", TipoMovil.AMBULANCIA_UTIM, 2020, 90000)));
+        when(datos.listarEquiposAsignados()).thenReturn(List.of(
+                new DatosMetricasIaService.EquipoAsignadoParaMetricas("M-01", "RESPIRADOR", "Respirador", "OPERATIVO"),
+                new DatosMetricasIaService.EquipoAsignadoParaMetricas("M-01", "CARDIODESFIBRILADOR", "Cardiodesfibrilador", "OPERATIVO")));
+
+        SeccionInformeDTO tabla = tablaDiciembre("equipos_por_movil", null, null);
+
+        assertEquals(List.of("Móvil", "Equipos"), tabla.getColumnas());
+        assertEquals(List.of(List.of("M-01", 2L), List.of("M-02", 0L)), tabla.getFilas());
+    }
+
+    @Test
+    void kilometrajeYAntiguedadPorMovilYPromedioDeLaFlota() {
+        when(movilService.listarTodos()).thenReturn(List.of(
+                movilConDatos(1, "M-01", TipoMovil.AMBULANCIA_UTIM, 2022, 45000),
+                movilConDatos(2, "M-02", TipoMovil.AMBULANCIA_UTIM, 2020, 90000),
+                movilConDatos(3, "M-03", TipoMovil.VEHICULO_APOYO, 2025, 12000)));
+
+        SeccionInformeDTO km = tablaDiciembre("kilometraje_moviles", List.of("tipo_movil"), null);
+        assertEquals(List.of("Tipo de móvil", "Promedio (km)", "Mediana (km)", "Móviles"), km.getColumnas());
+        assertEquals(List.of(List.of("Ambulancia UTIM", 67500.0, 67500.0, 2L), List.of("Vehículo de apoyo", 12000.0, 12000.0, 1L)),
+                km.getFilas());
+        assertEquals(List.of("General", 49000.0, 45000.0, 3L), km.getTotales());
+
+        // El reloj del test está en 2026: 4, 6 y 1 años.
+        SeccionInformeDTO antiguedad = tablaDiciembre("antiguedad_moviles", null, null);
+        assertEquals(List.of(List.of("M-01", 4.0, 4.0, 1L), List.of("M-02", 6.0, 6.0, 1L), List.of("M-03", 1.0, 1.0, 1L)),
+                antiguedad.getFilas());
+        assertEquals(List.of("General", 3.7, 4.0, 3L), antiguedad.getTotales());
     }
 
     @Test

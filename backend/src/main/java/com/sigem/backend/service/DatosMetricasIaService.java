@@ -1,15 +1,18 @@
 package com.sigem.backend.service;
 
 import com.sigem.backend.model.StockDepositoCentral;
+import com.sigem.backend.repository.AsignacionEquipoRepository;
 import com.sigem.backend.repository.ControlMovilRepository;
 import com.sigem.backend.repository.GuardiaRepository;
 import com.sigem.backend.repository.IncidenteHistorialAsignacionRepository;
 import com.sigem.backend.repository.MantenimientoEquipoRepository;
 import com.sigem.backend.repository.IncidenteRepository;
+import com.sigem.backend.repository.MovilInsumoRepository;
 import com.sigem.backend.repository.MovimientoDepositoCentralRepository;
 import com.sigem.backend.repository.SolicitudReposicionItemRepository;
 import com.sigem.backend.repository.SolicitudReposicionRepository;
 import com.sigem.backend.repository.StockDepositoCentralRepository;
+import com.sigem.backend.repository.StockEstandarMovilRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,6 +51,14 @@ public class DatosMetricasIaService {
     public record ItemReposicionParaMetricas(LocalDateTime pedido, String estado, boolean interna, String movil,
                                              String prioridad, String categoria, long solicitada, long entregada) {}
 
+    public record EstandarParaMetricas(String tipoMovil, Long insumoId, String insumo, String categoria, int recomendada) {}
+
+    public record InventarioParaMetricas(Long movilId, Long insumoId, int actual) {}
+
+    public record GuardiaActivaParaMetricas(String tipo, String turno, String movil) {}
+
+    public record EquipoAsignadoParaMetricas(String movil, String tipo, String tipoNombre, String estado) {}
+
     private final GuardiaRepository guardiaRepository;
     private final StockDepositoCentralRepository stockRepository;
     private final MovimientoDepositoCentralRepository movimientoRepository;
@@ -57,6 +68,9 @@ public class DatosMetricasIaService {
     private final IncidenteRepository incidenteRepository;
     private final SolicitudReposicionRepository solicitudRepository;
     private final SolicitudReposicionItemRepository itemRepository;
+    private final StockEstandarMovilRepository estandarRepository;
+    private final MovilInsumoRepository movilInsumoRepository;
+    private final AsignacionEquipoRepository asignacionEquipoRepository;
 
     public DatosMetricasIaService(GuardiaRepository guardiaRepository, StockDepositoCentralRepository stockRepository,
                                   MovimientoDepositoCentralRepository movimientoRepository,
@@ -65,7 +79,13 @@ public class DatosMetricasIaService {
                                   MantenimientoEquipoRepository mantenimientoRepository,
                                   IncidenteRepository incidenteRepository,
                                   SolicitudReposicionRepository solicitudRepository,
-                                  SolicitudReposicionItemRepository itemRepository) {
+                                  SolicitudReposicionItemRepository itemRepository,
+                                  StockEstandarMovilRepository estandarRepository,
+                                  MovilInsumoRepository movilInsumoRepository,
+                                  AsignacionEquipoRepository asignacionEquipoRepository) {
+        this.estandarRepository = estandarRepository;
+        this.movilInsumoRepository = movilInsumoRepository;
+        this.asignacionEquipoRepository = asignacionEquipoRepository;
         this.incidenteRepository = incidenteRepository;
         this.solicitudRepository = solicitudRepository;
         this.itemRepository = itemRepository;
@@ -159,6 +179,38 @@ public class DatosMetricasIaService {
         return itemRepository.listarParaMetricas(desde, hasta).stream()
                 .map(f -> new ItemReposicionParaMetricas((LocalDateTime) f[0], nombre(f[1]), Boolean.TRUE.equals(f[2]),
                         (String) f[3], nombre(f[4]), nombre(f[5]), numero(f[6]), numero(f[7])))
+                .toList();
+    }
+
+    /** Stock estándar vigente de cada tipo de móvil (sin equipos reutilizables). */
+    @Transactional(readOnly = true)
+    public List<EstandarParaMetricas> listarStockEstandar() {
+        return estandarRepository.listarParaMetricas().stream()
+                .map(f -> new EstandarParaMetricas(nombre(f[0]), (Long) f[1], (String) f[2], nombre(f[3]), (int) numero(f[4])))
+                .toList();
+    }
+
+    /** Cantidad actual de cada insumo cargado en cada móvil. */
+    @Transactional(readOnly = true)
+    public List<InventarioParaMetricas> listarInventarioMoviles() {
+        return movilInsumoRepository.listarParaMetricas().stream()
+                .map(f -> new InventarioParaMetricas((Long) f[0], (Long) f[1], (int) numero(f[2])))
+                .toList();
+    }
+
+    /** Guardias activas en este momento, sin datos del personal. */
+    @Transactional(readOnly = true)
+    public List<GuardiaActivaParaMetricas> listarGuardiasActivas() {
+        return guardiaRepository.listarActivasParaMetricas().stream()
+                .map(f -> new GuardiaActivaParaMetricas(nombre(f[0]), (String) f[1], (String) f[2]))
+                .toList();
+    }
+
+    /** Equipos médicos asignados hoy a un móvil. */
+    @Transactional(readOnly = true)
+    public List<EquipoAsignadoParaMetricas> listarEquiposAsignados() {
+        return asignacionEquipoRepository.listarVigentesParaMetricas().stream()
+                .map(f -> new EquipoAsignadoParaMetricas((String) f[0], (String) f[1], (String) f[2], nombre(f[3])))
                 .toList();
     }
 

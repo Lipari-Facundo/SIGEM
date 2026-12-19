@@ -61,11 +61,13 @@ public class CatalogoMetricasIa {
      * Cómo se resume cada grupo: suma (cantidades), promedio y mediana (tiempos, en minutos o en horas) o
      * porcentaje (suma de cantidades sobre suma de bases).
      */
-    public record Medida(String tipo, double divisor, String unidad) {
-        static final Medida SUMA = new Medida("SUMA", 1, null);
-        static final Medida MINUTOS = new Medida("PROMEDIO", 1, "minutos");
-        static final Medida HORAS = new Medida("PROMEDIO", 60, "horas");
-        static final Medida PORCENTAJE = new Medida("PORCENTAJE", 1, null);
+    public record Medida(String tipo, double divisor, String unidad, String casos) {
+        static final Medida SUMA = new Medida("SUMA", 1, null, null);
+        static final Medida MINUTOS = new Medida("PROMEDIO", 1, "minutos", "Casos");
+        static final Medida HORAS = new Medida("PROMEDIO", 60, "horas", "Casos");
+        static final Medida KILOMETROS = new Medida("PROMEDIO", 1, "km", "Móviles");
+        static final Medida ANIOS = new Medida("PROMEDIO", 1, "años", "Móviles");
+        static final Medida PORCENTAJE = new Medida("PORCENTAJE", 1, null, null);
 
         boolean esSuma() { return "SUMA".equals(tipo); }
         boolean esPromedio() { return "PROMEDIO".equals(tipo); }
@@ -416,7 +418,43 @@ public class CatalogoMetricasIa {
                     List.of("tipo_solicitud", "categoria", "estado", "mes"),
                     filtros("estado", ETIQUETA_ESTADO_REPOSICION, "tipo_solicitud", ETIQUETA_TIPO_SOLICITUD,
                             "categoria", ETIQUETA_CATEGORIA_INSUMO, "prioridad", ETIQUETA_PRIORIDAD_REPOSICION),
-                    true, CatalogoMetricasIa::hechosCumplimiento).conUnidad("Cumplimiento (%)").conMedida(Medida.PORCENTAJE)
+                    true, CatalogoMetricasIa::hechosCumplimiento).conUnidad("Cumplimiento (%)").conMedida(Medida.PORCENTAJE),
+            new DefinicionMetrica("faltantes_stock_movil", "Faltantes de insumos frente al stock estándar",
+                    "Unidades que le faltan hoy a cada móvil para llegar al stock estándar de su tipo (lo recomendado "
+                            + "menos lo cargado, sin contar lo que sobra ni los equipos reutilizables). Ranking por móvil, "
+                            + "incluidos los que están completos; agrupado por insumo o categoría muestra qué falta en toda "
+                            + "la flota. Se puede desglosar por categoría y filtrar por categoría o tipo de móvil. No "
+                            + "depende del período.",
+                    List.of("movil", "insumo", "categoria"), List.of("categoria"),
+                    filtros("categoria", ETIQUETA_CATEGORIA_INSUMO, "tipo_movil", ETIQUETA_TIPO_MOVIL),
+                    false, (catalogo, periodo) -> catalogo.hechosFaltantesStock()).conUnidad("Unidades faltantes").enRanking(),
+            new DefinicionMetrica("guardias_activas", "Guardias activas ahora",
+                    "Cantidad de guardias activas en este momento, por tipo (de móvil o central), móvil o turno. No "
+                            + "muestra personas. Se puede desglosar por turno o tipo y filtrar por tipo. No depende del período.",
+                    List.of("tipo_guardia", "movil", "turno"), List.of("turno", "tipo_guardia"),
+                    filtros("tipo_guardia", ETIQUETA_TIPO_GUARDIA),
+                    false, (catalogo, periodo) -> catalogo.hechosGuardiasActivas()),
+            new DefinicionMetrica("equipos_por_movil", "Equipos médicos asignados por móvil",
+                    "Cantidad de equipos médicos asignados hoy a cada móvil, incluidos los que no tienen ninguno. Se "
+                            + "puede agrupar por tipo de equipo, desglosar por tipo o estado del equipo y filtrar por tipo. "
+                            + "No depende del período.",
+                    List.of("movil", "tipo_equipo"), List.of("tipo_equipo", "estado"),
+                    filtros("tipo_equipo", ETIQUETA_TIPO_EQUIPO),
+                    false, (catalogo, periodo) -> catalogo.hechosEquiposAsignados()).conUnidad("Equipos").enRanking(),
+            new DefinicionMetrica("kilometraje_moviles", "Kilometraje de los móviles",
+                    "Kilometraje actual de cada móvil (agrupado por móvil) o promedio y mediana de la flota por tipo de "
+                            + "móvil, base o estado. Se puede desglosar por tipo o estado y filtrar por tipo o estado. No "
+                            + "depende del período.",
+                    List.of("movil", "tipo_movil", "base", "estado"), List.of("tipo_movil", "estado"),
+                    filtros("tipo_movil", ETIQUETA_TIPO_MOVIL, "estado", ETIQUETA_ESTADO_MOVIL),
+                    false, (catalogo, periodo) -> catalogo.hechosMoviles(true)).conMedida(Medida.KILOMETROS),
+            new DefinicionMetrica("antiguedad_moviles", "Antigüedad de los móviles",
+                    "Años de antigüedad de cada móvil según su año de fabricación (agrupado por móvil) o promedio y "
+                            + "mediana de la flota por tipo de móvil, base o estado. Se puede desglosar por tipo o estado y "
+                            + "filtrar por tipo o estado. No depende del período.",
+                    List.of("movil", "tipo_movil", "base", "estado"), List.of("tipo_movil", "estado"),
+                    filtros("tipo_movil", ETIQUETA_TIPO_MOVIL, "estado", ETIQUETA_ESTADO_MOVIL),
+                    false, (catalogo, periodo) -> catalogo.hechosMoviles(false)).conMedida(Medida.ANIOS)
     );
 
     private final IncidenteService incidenteService;
@@ -570,7 +608,8 @@ public class CatalogoMetricasIa {
                             "insumo", valorLibre(i.insumo(), null),
                             "categoria", valorDe(i.categoria(), ETIQUETA_CATEGORIA_INSUMO))), 0))
                     .toList();
-            case "incidentes_por_movil", "consumo_por_movil", "faltantes_en_controles" -> movilService.listarTodos().stream()
+            case "incidentes_por_movil", "consumo_por_movil", "faltantes_en_controles", "faltantes_stock_movil",
+                 "equipos_por_movil" -> movilService.listarTodos().stream()
                     .filter(m -> m.getNumeroInterno() != null && !m.getNumeroInterno().isBlank())
                     .map(m -> new Hecho(new LinkedHashMap<>(Map.of("movil", valorLibre(m.getNumeroInterno(), null))), 0))
                     .toList();
@@ -847,7 +886,8 @@ public class CatalogoMetricasIa {
         SeccionInformeDTO tabla = new SeccionInformeDTO();
         tabla.setTitulo(metrica.nombre());
         tabla.setColumnas(metrica.medida().esPromedio()
-                ? List.of(nombreDimension(dimension), "Promedio (" + unidad + ")", "Mediana (" + unidad + ")", "Casos")
+                ? List.of(nombreDimension(dimension), "Promedio (" + unidad + ")", "Mediana (" + unidad + ")",
+                        metrica.medida().casos())
                 : List.of(nombreDimension(dimension), metrica.unidad(), "Unidades pedidas", "Unidades entregadas"));
         tabla.setFilas(filas);
         tabla.setTotales(filaMedida(metrica, "General", acumularTodo(hechos)));
@@ -1088,6 +1128,73 @@ public class CatalogoMetricasIa {
         valores.put("tipo_solicitud", valorDe(interna ? "INTERNA" : "MOVIL", ETIQUETA_TIPO_SOLICITUD));
         valores.put("prioridad", valorDe(prioridad, ETIQUETA_PRIORIDAD_REPOSICION));
         if (movil != null && !movil.isBlank()) valores.put("movil", valorLibre(movil, null));
+    }
+
+    /** Por cada móvil e insumo de su stock estándar, las unidades que faltan (0 si está completo o sobra). */
+    private List<Hecho> hechosFaltantesStock() {
+        Map<String, Integer> actual = new LinkedHashMap<>();
+        datos.listarInventarioMoviles().forEach(i -> actual.merge(i.movilId() + "|" + i.insumoId(), i.actual(), Integer::sum));
+        List<DatosMetricasIaService.EstandarParaMetricas> estandar = datos.listarStockEstandar();
+        List<Hecho> hechos = new ArrayList<>();
+        for (com.sigem.backend.model.Movil m : movilService.listarTodos()) {
+            if (m.getTipoMovil() == null || m.getNumeroInterno() == null) continue;
+            for (DatosMetricasIaService.EstandarParaMetricas e : estandar) {
+                if (!m.getTipoMovil().name().equals(e.tipoMovil())) continue;
+                int falta = Math.max(e.recomendada() - actual.getOrDefault(m.getId() + "|" + e.insumoId(), 0), 0);
+                if (falta == 0) continue;
+                Map<String, Valor> valores = new LinkedHashMap<>();
+                valores.put("movil", valorLibre(m.getNumeroInterno(), null));
+                valores.put("insumo", valorLibre(e.insumo(), "Sin dato"));
+                valores.put("categoria", valorDe(e.categoria(), ETIQUETA_CATEGORIA_INSUMO));
+                valores.put("tipo_movil", valorDe(e.tipoMovil(), ETIQUETA_TIPO_MOVIL));
+                hechos.add(new Hecho(valores, falta));
+            }
+        }
+        return hechos;
+    }
+
+    private List<Hecho> hechosGuardiasActivas() {
+        return datos.listarGuardiasActivas().stream()
+                .map(g -> {
+                    Map<String, Valor> valores = new LinkedHashMap<>();
+                    valores.put("tipo_guardia", valorDe(g.tipo(), ETIQUETA_TIPO_GUARDIA));
+                    valores.put("turno", valorDe(g.turno(), ETIQUETA_TURNO));
+                    if (g.movil() != null && !g.movil().isBlank()) valores.put("movil", valorLibre(g.movil(), null));
+                    return new Hecho(valores, 1);
+                })
+                .toList();
+    }
+
+    private List<Hecho> hechosEquiposAsignados() {
+        return datos.listarEquiposAsignados().stream()
+                .filter(e -> e.movil() != null && !e.movil().isBlank())
+                .map(e -> {
+                    Map<String, Valor> valores = new LinkedHashMap<>();
+                    valores.put("movil", valorLibre(e.movil(), null));
+                    valores.put("tipo_equipo", ETIQUETA_TIPO_EQUIPO.containsKey(e.tipo())
+                            ? valorDe(e.tipo(), ETIQUETA_TIPO_EQUIPO) : valorLibre(e.tipoNombre(), "Sin dato"));
+                    valores.put("estado", valorDe(e.estado(), ETIQUETA_ESTADO_EQUIPO));
+                    return new Hecho(valores, 1);
+                })
+                .toList();
+    }
+
+    /** Un hecho por móvil con su kilometraje actual o sus años de antigüedad (para promediar). */
+    private List<Hecho> hechosMoviles(boolean kilometraje) {
+        int anioActual = LocalDate.now(clock.withZone(RelojConfig.ZONA_NEGOCIO)).getYear();
+        List<Hecho> hechos = new ArrayList<>();
+        for (com.sigem.backend.model.Movil m : movilService.listarTodos()) {
+            Integer km = m.getKilometrajeActual() != null ? m.getKilometrajeActual() : m.getKilometraje();
+            Integer valor = kilometraje ? km : (m.getAnio() == null ? null : Math.max(anioActual - m.getAnio(), 0));
+            if (valor == null || m.getNumeroInterno() == null) continue;
+            Map<String, Valor> valores = new LinkedHashMap<>();
+            valores.put("movil", valorLibre(m.getNumeroInterno(), null));
+            valores.put("tipo_movil", valorDe(m.getTipoMovil() == null ? null : m.getTipoMovil().name(), ETIQUETA_TIPO_MOVIL));
+            valores.put("base", valorLibre(m.getBaseOperativa(), "Sin base asignada"));
+            valores.put("estado", valorDe(m.getEstadoMovil() == null ? null : m.getEstadoMovil().name(), ETIQUETA_ESTADO_MOVIL));
+            hechos.add(new Hecho(valores, valor));
+        }
+        return hechos;
     }
 
     private List<Hecho> hechosConsumoConMovil(Periodo periodo) {
