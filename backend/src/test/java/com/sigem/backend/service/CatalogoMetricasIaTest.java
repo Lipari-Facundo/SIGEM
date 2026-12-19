@@ -87,7 +87,7 @@ class CatalogoMetricasIaTest {
 
     @Test
     void elCatalogoTieneMetricasConNombreYDescripcionEnEspanol() {
-        assertTrue(catalogo.metricas().size() >= 8 && catalogo.metricas().size() <= 21);
+        assertTrue(catalogo.metricas().size() >= 8 && catalogo.metricas().size() <= 25);
         catalogo.metricas().forEach(m -> {
             assertTrue(m.nombre() != null && !m.nombre().isBlank(), m.id());
             assertTrue(m.descripcion() != null && !m.descripcion().isBlank(), m.id());
@@ -311,7 +311,7 @@ class CatalogoMetricasIaTest {
     void soloLasMetricasDeIncidentesOcultanLosGruposChicos() {
         catalogo.metricas().forEach(m -> assertEquals(m.id().startsWith("incidentes_") || m.id().startsWith("asignaciones_"),
                 m.protegeGruposChicos(), m.id()));
-        assertTrue(catalogo.metricas().size() <= 21);
+        assertTrue(catalogo.metricas().size() <= 25);
     }
 
     // ─── incidentes_por_movil ────────────────────────────────────────────
@@ -717,6 +717,87 @@ class CatalogoMetricasIaTest {
 
         assertEquals(List.of("Tipo de mantenimiento", "Cardiodesfibrilador", "Respirador", "Total"), tabla.getColumnas());
         assertEquals(List.of(List.of("Preventivo", 1L, 1L, 2L), List.of("Correctivo", 0L, 1L, 1L)), tabla.getFilas());
+    }
+
+    // ─── Etapa 2: tiempos ────────────────────────────────────────────────
+
+    private static DatosMetricasIaService.TiempoIncidenteParaMetricas incidente(String prioridad, String estado,
+                                                                               Integer minutosLlegada, Integer minutosCierre) {
+        LocalDateTime asignacion = LocalDateTime.parse("2026-12-10T15:00");
+        return new DatosMetricasIaService.TiempoIncidenteParaMetricas(asignacion,
+                minutosLlegada == null ? null : asignacion.plusMinutes(minutosLlegada),
+                minutosCierre == null ? null : asignacion.plusMinutes(minutosCierre),
+                prioridad, estado, "M-01", "Base Norte");
+    }
+
+    @Test
+    void tiempoDeRespuestaDaPromedioMedianaYCasosYOcultaLosGruposChicos() {
+        when(datos.listarTiemposIncidentes(any(), any())).thenReturn(List.of(
+                incidente("ALTA", "FINALIZADO", 10, 60),
+                incidente("ALTA", "FINALIZADO", 12, 70),
+                incidente("ALTA", "FINALIZADO", 20, 90),
+                incidente("BAJA", "FINALIZADO", 30, 100),
+                incidente("BAJA", "FINALIZADO", 40, 110),
+                incidente("MEDIA", "CANCELADO", null, 5)));
+
+        SeccionInformeDTO tabla = tablaDiciembre("incidentes_tiempo_respuesta", List.of("prioridad"), null);
+
+        assertEquals(List.of("Prioridad", "Promedio (minutos)", "Mediana (minutos)", "Casos"), tabla.getColumnas());
+        // Alta: 3 casos, promedio 14, mediana 12. Baja: 2 casos, no se muestra.
+        assertEquals(List.of(List.of("Alta", 14.0, 12.0, 3L),
+                List.of("Baja", CatalogoMetricasIa.MENOS_DE_3, CatalogoMetricasIa.MENOS_DE_3, CatalogoMetricasIa.MENOS_DE_3)),
+                tabla.getFilas());
+        assertEquals(List.of("General", 22.4, 20.0, 5L), tabla.getTotales());
+    }
+
+    @Test
+    void duracionDeLosIncidentesSoloCuentaLosFinalizados() {
+        when(datos.listarTiemposIncidentes(any(), any())).thenReturn(List.of(
+                incidente("ALTA", "FINALIZADO", 10, 60),
+                incidente("ALTA", "FINALIZADO", 12, 90),
+                incidente("ALTA", "FINALIZADO", 20, 121),
+                incidente("ALTA", "CANCELADO", null, 5)));
+
+        SeccionInformeDTO tabla = tablaDiciembre("incidentes_duracion", List.of("prioridad"), null);
+
+        assertEquals(List.of(List.of("Alta", 90.3, 90.0, 3L)), tabla.getFilas());
+    }
+
+    @Test
+    void tiempoDeAtencionDeLasReposicionesEnHorasSoloLasGestionadas() {
+        LocalDateTime pedido = LocalDateTime.parse("2026-12-10T12:00");
+        when(datos.listarGestionReposiciones(any(), any())).thenReturn(List.of(
+                new DatosMetricasIaService.GestionReposicionParaMetricas(pedido, pedido.plusHours(2), "COMPLETADA", false, "M-01", "URGENTE"),
+                new DatosMetricasIaService.GestionReposicionParaMetricas(pedido, pedido.plusHours(4), "PARCIAL", false, "M-02", "NORMAL"),
+                new DatosMetricasIaService.GestionReposicionParaMetricas(pedido, pedido.plusMinutes(90), "COMPLETADA", true, null, "NORMAL"),
+                new DatosMetricasIaService.GestionReposicionParaMetricas(pedido, null, "PENDIENTE", false, "M-01", "NORMAL")));
+
+        SeccionInformeDTO tabla = tablaDiciembre("tiempo_atencion_reposiciones", List.of("tipo_solicitud"), null);
+
+        assertEquals(List.of("Tipo de pedido", "Promedio (horas)", "Mediana (horas)", "Casos"), tabla.getColumnas());
+        assertEquals(List.of(List.of("Pedido de móvil", 3.0, 3.0, 2L), List.of("Solicitud interna", 1.5, 1.5, 1L)), tabla.getFilas());
+        assertEquals(List.of("General", 2.5, 2.0, 3L), tabla.getTotales());
+    }
+
+    @Test
+    void cumplimientoDeLasReposicionesEsElPorcentajeEntregadoDeLoPedido() {
+        LocalDateTime pedido = LocalDateTime.parse("2026-12-10T12:00");
+        when(datos.listarItemsReposicion(any(), any())).thenReturn(List.of(
+                new DatosMetricasIaService.ItemReposicionParaMetricas(pedido, "COMPLETADA", false, "M-01", "NORMAL", "CURACION", 10, 10),
+                new DatosMetricasIaService.ItemReposicionParaMetricas(pedido, "PARCIAL", false, "M-01", "NORMAL", "MEDICACION", 10, 5),
+                new DatosMetricasIaService.ItemReposicionParaMetricas(pedido, "RECHAZADA", true, null, "NORMAL", "MEDICACION", 5, 0),
+                new DatosMetricasIaService.ItemReposicionParaMetricas(pedido, "PENDIENTE", false, "M-02", "NORMAL", "CURACION", 8, 0)));
+
+        SeccionInformeDTO tabla = tablaDiciembre("cumplimiento_reposiciones", List.of("categoria"), null);
+
+        assertEquals(List.of("Categoría", "Cumplimiento (%)", "Unidades pedidas", "Unidades entregadas"), tabla.getColumnas());
+        assertEquals(List.of(List.of("Medicación", 33.3, 15L, 5L), List.of("Curación", 100.0, 10L, 10L)), tabla.getFilas());
+        assertEquals(List.of("General", 60.0, 25L, 15L), tabla.getTotales());
+
+        SeccionInformeDTO porEstado = tablaDiciembre("cumplimiento_reposiciones", List.of("tipo_solicitud", "categoria"), null);
+        assertEquals(List.of("Tipo de pedido", "Medicación", "Curación", "General"), porEstado.getColumnas());
+        assertEquals(List.of(List.of("Pedido de móvil", 50.0, 100.0, 75.0), List.of("Solicitud interna", 0.0, "sin casos", 0.0)),
+                porEstado.getFilas());
     }
 
     @Test

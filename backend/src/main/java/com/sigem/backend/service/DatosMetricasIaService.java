@@ -5,7 +5,10 @@ import com.sigem.backend.repository.ControlMovilRepository;
 import com.sigem.backend.repository.GuardiaRepository;
 import com.sigem.backend.repository.IncidenteHistorialAsignacionRepository;
 import com.sigem.backend.repository.MantenimientoEquipoRepository;
+import com.sigem.backend.repository.IncidenteRepository;
 import com.sigem.backend.repository.MovimientoDepositoCentralRepository;
+import com.sigem.backend.repository.SolicitudReposicionItemRepository;
+import com.sigem.backend.repository.SolicitudReposicionRepository;
 import com.sigem.backend.repository.StockDepositoCentralRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,18 +39,36 @@ public class DatosMetricasIaService {
 
     public record MantenimientoParaMetricas(LocalDate fecha, String tipo, String tipoEquipo) {}
 
+    public record TiempoIncidenteParaMetricas(LocalDateTime asignacion, LocalDateTime llegada, LocalDateTime cierre,
+                                              String prioridad, String estado, String movil, String base) {}
+
+    public record GestionReposicionParaMetricas(LocalDateTime pedido, LocalDateTime gestion, String estado,
+                                                boolean interna, String movil, String prioridad) {}
+
+    public record ItemReposicionParaMetricas(LocalDateTime pedido, String estado, boolean interna, String movil,
+                                             String prioridad, String categoria, long solicitada, long entregada) {}
+
     private final GuardiaRepository guardiaRepository;
     private final StockDepositoCentralRepository stockRepository;
     private final MovimientoDepositoCentralRepository movimientoRepository;
     private final IncidenteHistorialAsignacionRepository asignacionRepository;
     private final ControlMovilRepository controlRepository;
     private final MantenimientoEquipoRepository mantenimientoRepository;
+    private final IncidenteRepository incidenteRepository;
+    private final SolicitudReposicionRepository solicitudRepository;
+    private final SolicitudReposicionItemRepository itemRepository;
 
     public DatosMetricasIaService(GuardiaRepository guardiaRepository, StockDepositoCentralRepository stockRepository,
                                   MovimientoDepositoCentralRepository movimientoRepository,
                                   IncidenteHistorialAsignacionRepository asignacionRepository,
                                   ControlMovilRepository controlRepository,
-                                  MantenimientoEquipoRepository mantenimientoRepository) {
+                                  MantenimientoEquipoRepository mantenimientoRepository,
+                                  IncidenteRepository incidenteRepository,
+                                  SolicitudReposicionRepository solicitudRepository,
+                                  SolicitudReposicionItemRepository itemRepository) {
+        this.incidenteRepository = incidenteRepository;
+        this.solicitudRepository = solicitudRepository;
+        this.itemRepository = itemRepository;
         this.guardiaRepository = guardiaRepository;
         this.stockRepository = stockRepository;
         this.movimientoRepository = movimientoRepository;
@@ -112,6 +133,37 @@ public class DatosMetricasIaService {
         return mantenimientoRepository.listarParaMetricas(desde, hasta).stream()
                 .map(f -> new MantenimientoParaMetricas((LocalDate) f[0], nombre(f[1]), (String) f[2]))
                 .toList();
+    }
+
+    /** Tiempos de los incidentes asignados en [desde, hasta) (UTC). */
+    @Transactional(readOnly = true)
+    public List<TiempoIncidenteParaMetricas> listarTiemposIncidentes(LocalDateTime desde, LocalDateTime hasta) {
+        return incidenteRepository.listarTiemposParaMetricas(desde, hasta).stream()
+                .map(f -> new TiempoIncidenteParaMetricas((LocalDateTime) f[0], (LocalDateTime) f[1], (LocalDateTime) f[2],
+                        nombre(f[3]), nombre(f[4]), (String) f[5], (String) f[6]))
+                .toList();
+    }
+
+    /** Solicitudes de reposición pedidas en [desde, hasta) (UTC), con su última gestión. */
+    @Transactional(readOnly = true)
+    public List<GestionReposicionParaMetricas> listarGestionReposiciones(LocalDateTime desde, LocalDateTime hasta) {
+        return solicitudRepository.listarGestionParaMetricas(desde, hasta).stream()
+                .map(f -> new GestionReposicionParaMetricas((LocalDateTime) f[0], (LocalDateTime) f[1], nombre(f[2]),
+                        Boolean.TRUE.equals(f[3]), (String) f[4], nombre(f[5])))
+                .toList();
+    }
+
+    /** Ítems de las solicitudes pedidas en [desde, hasta) (UTC): unidades pedidas y entregadas. */
+    @Transactional(readOnly = true)
+    public List<ItemReposicionParaMetricas> listarItemsReposicion(LocalDateTime desde, LocalDateTime hasta) {
+        return itemRepository.listarParaMetricas(desde, hasta).stream()
+                .map(f -> new ItemReposicionParaMetricas((LocalDateTime) f[0], nombre(f[1]), Boolean.TRUE.equals(f[2]),
+                        (String) f[3], nombre(f[4]), nombre(f[5]), numero(f[6]), numero(f[7])))
+                .toList();
+    }
+
+    private static long numero(Object valor) {
+        return valor == null ? 0 : ((Number) valor).longValue();
     }
 
     private static String nombre(Object valor) {

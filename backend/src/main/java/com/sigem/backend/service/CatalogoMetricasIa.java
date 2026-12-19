@@ -47,7 +47,33 @@ public class CatalogoMetricasIa {
     record Valor(String orden, String codigo, String etiqueta) {}
 
     /** Un hecho a contar: sus valores por dimensión y cuántos casos representa. */
-    record Hecho(Map<String, Valor> valores, long cantidad) {}
+    /**
+     * Un registro de origen. {@code cantidad} se suma (o, en los tiempos, son los minutos de un caso) y {@code base}
+     * es el denominador de los porcentajes (unidades pedidas); en las demás métricas vale 1.
+     */
+    record Hecho(Map<String, Valor> valores, long cantidad, long base) {
+        Hecho(Map<String, Valor> valores, long cantidad) {
+            this(valores, cantidad, 1);
+        }
+    }
+
+    /**
+     * Cómo se resume cada grupo: suma (cantidades), promedio y mediana (tiempos, en minutos o en horas) o
+     * porcentaje (suma de cantidades sobre suma de bases).
+     */
+    public record Medida(String tipo, double divisor, String unidad) {
+        static final Medida SUMA = new Medida("SUMA", 1, null);
+        static final Medida MINUTOS = new Medida("PROMEDIO", 1, "minutos");
+        static final Medida HORAS = new Medida("PROMEDIO", 60, "horas");
+        static final Medida PORCENTAJE = new Medida("PORCENTAJE", 1, null);
+
+        boolean esSuma() { return "SUMA".equals(tipo); }
+        boolean esPromedio() { return "PROMEDIO".equals(tipo); }
+    }
+
+    /** Un grupo sin casos en una métrica de tiempo o de porcentaje (no hay promedio que mostrar). */
+    public static final String SIN_CASOS = "sin casos";
+    private static final List<String> REPOSICIONES_GESTIONADAS = List.of("COMPLETADA", "PARCIAL", "RECHAZADA");
 
     /** Período ya resuelto (días en hora de Argentina, ambos inclusive); null en las métricas de estado actual. */
     public record Periodo(LocalDate desde, LocalDate hasta) {}
@@ -161,29 +187,36 @@ public class CatalogoMetricasIa {
     public record DefinicionMetrica(String id, String nombre, String descripcion, List<String> principales,
                                     List<String> desgloses, Map<String, Map<String, String>> filtros,
                                     boolean usaPeriodo, BiFunction<CatalogoMetricasIa, Periodo, List<Hecho>> hechos,
-                                    String unidad, boolean protegeGruposChicos, boolean ranking) {
+                                    String unidad, boolean protegeGruposChicos, boolean ranking, Medida medida) {
 
         DefinicionMetrica(String id, String nombre, String descripcion, List<String> principales,
                           List<String> desgloses, Map<String, Map<String, String>> filtros,
                           boolean usaPeriodo, BiFunction<CatalogoMetricasIa, Periodo, List<Hecho>> hechos) {
-            this(id, nombre, descripcion, principales, desgloses, filtros, usaPeriodo, hechos, "Cantidad", false, false);
+            this(id, nombre, descripcion, principales, desgloses, filtros, usaPeriodo, hechos, "Cantidad", false, false,
+                    Medida.SUMA);
         }
 
         DefinicionMetrica conUnidad(String otraUnidad) {
             return new DefinicionMetrica(id, nombre, descripcion, principales, desgloses, filtros, usaPeriodo, hechos,
-                    otraUnidad, protegeGruposChicos, ranking);
+                    otraUnidad, protegeGruposChicos, ranking, medida);
+        }
+
+        /** Promedio y mediana (tiempos) o porcentaje en lugar de la suma. */
+        DefinicionMetrica conMedida(Medida otraMedida) {
+            return new DefinicionMetrica(id, nombre, descripcion, principales, desgloses, filtros, usaPeriodo, hechos,
+                    unidad, protegeGruposChicos, ranking, otraMedida);
         }
 
         /** Métricas de incidentes: detrás de cada caso hay un paciente, así que los grupos de 1 o 2 se ocultan. */
         DefinicionMetrica protegida() {
             return new DefinicionMetrica(id, nombre, descripcion, principales, desgloses, filtros, usaPeriodo, hechos,
-                    unidad, true, ranking);
+                    unidad, true, ranking, medida);
         }
 
         /** Filas ordenadas de mayor a menor, las primeras {@link #FILAS_RANKING} y el resto en "Otros (n)". */
         DefinicionMetrica enRanking() {
             return new DefinicionMetrica(id, nombre, descripcion, principales, desgloses, filtros, usaPeriodo, hechos,
-                    unidad, protegeGruposChicos, true);
+                    unidad, protegeGruposChicos, true, medida);
         }
     }
 
@@ -342,7 +375,45 @@ public class CatalogoMetricasIa {
                             + "mantenimiento y filtrar por tipo de mantenimiento o de equipo.",
                     List.of("tipo_mantenimiento", "tipo_equipo", "mes"), List.of("tipo_equipo", "mes", "tipo_mantenimiento"),
                     filtros("tipo_mantenimiento", ETIQUETA_TIPO_MANTENIMIENTO, "tipo_equipo", ETIQUETA_TIPO_EQUIPO),
-                    true, CatalogoMetricasIa::hechosMantenimientos)
+                    true, CatalogoMetricasIa::hechosMantenimientos),
+            new DefinicionMetrica("incidentes_tiempo_respuesta", "Tiempo de respuesta de los incidentes",
+                    "Minutos desde la asignación del incidente hasta que el móvil llegó al lugar: promedio, mediana y "
+                            + "cantidad de casos. Solo incidentes con llegada registrada. Se puede agrupar por prioridad, "
+                            + "móvil, base, franja horaria, día de la semana, semana o mes, desglosar por prioridad, franja "
+                            + "horaria o mes y filtrar por prioridad. Los grupos de menos de 3 casos no muestran el promedio.",
+                    List.of("prioridad", "movil", "base", "franja_horaria", "dia_semana", "semana", "mes"),
+                    List.of("prioridad", "franja_horaria", "mes"),
+                    filtros("prioridad", ETIQUETA_PRIORIDAD),
+                    true, CatalogoMetricasIa::hechosTiempoRespuesta).protegida().conMedida(Medida.MINUTOS),
+            new DefinicionMetrica("incidentes_duracion", "Duración de los incidentes",
+                    "Minutos desde la asignación hasta el cierre de los incidentes finalizados (cuánto tiempo estuvo "
+                            + "ocupado el móvil): promedio, mediana y cantidad de casos. Se puede agrupar por prioridad, "
+                            + "móvil, base, franja horaria, día de la semana, semana o mes, desglosar por prioridad, franja "
+                            + "horaria o mes y filtrar por prioridad. Los grupos de menos de 3 casos no muestran el promedio.",
+                    List.of("prioridad", "movil", "base", "franja_horaria", "dia_semana", "semana", "mes"),
+                    List.of("prioridad", "franja_horaria", "mes"),
+                    filtros("prioridad", ETIQUETA_PRIORIDAD),
+                    true, CatalogoMetricasIa::hechosDuracion).protegida().conMedida(Medida.MINUTOS),
+            new DefinicionMetrica("tiempo_atencion_reposiciones", "Tiempo de atención de las reposiciones",
+                    "Horas desde que se pidió una reposición hasta su última gestión (completada, parcial o rechazada): "
+                            + "promedio, mediana y cantidad de pedidos. Las pendientes no cuentan. Se puede agrupar por "
+                            + "tipo de pedido, estado, prioridad, móvil o mes, desglosar por tipo, estado, prioridad o mes "
+                            + "y filtrar por estado, tipo o prioridad.",
+                    List.of("tipo_solicitud", "estado", "prioridad", "movil", "mes"),
+                    List.of("tipo_solicitud", "estado", "prioridad", "mes"),
+                    filtros("estado", ETIQUETA_ESTADO_REPOSICION, "tipo_solicitud", ETIQUETA_TIPO_SOLICITUD,
+                            "prioridad", ETIQUETA_PRIORIDAD_REPOSICION),
+                    true, CatalogoMetricasIa::hechosAtencionReposiciones).conMedida(Medida.HORAS),
+            new DefinicionMetrica("cumplimiento_reposiciones", "Cumplimiento de las reposiciones",
+                    "Porcentaje de las unidades pedidas que se entregaron, en los pedidos ya gestionados (completados, "
+                            + "parciales o rechazados), con las unidades pedidas y entregadas. Se puede agrupar por tipo de "
+                            + "pedido, categoría de insumo, móvil, prioridad, estado o mes, desglosar por tipo, categoría, "
+                            + "estado o mes y filtrar por estado, tipo, categoría o prioridad.",
+                    List.of("tipo_solicitud", "categoria", "movil", "prioridad", "estado", "mes"),
+                    List.of("tipo_solicitud", "categoria", "estado", "mes"),
+                    filtros("estado", ETIQUETA_ESTADO_REPOSICION, "tipo_solicitud", ETIQUETA_TIPO_SOLICITUD,
+                            "categoria", ETIQUETA_CATEGORIA_INSUMO, "prioridad", ETIQUETA_PRIORIDAD_REPOSICION),
+                    true, CatalogoMetricasIa::hechosCumplimiento).conUnidad("Cumplimiento (%)").conMedida(Medida.PORCENTAJE)
     );
 
     private final IncidenteService incidenteService;
@@ -444,6 +515,13 @@ public class CatalogoMetricasIa {
         if (metrica.ranking()) {
             normalizada.setOrden(menor ? "menor" : "mayor");
             normalizada.setLimite(limite);
+        }
+
+        if (!metrica.medida().esSuma()) {
+            SeccionInformeDTO tabla = agrupacion.size() == 1
+                    ? tablaMedidaSimple(metrica, agrupacion.get(0), hechos)
+                    : tablaMedidaCruzada(metrica, agrupacion.get(0), agrupacion.get(1), hechos);
+            return new ResultadoMetrica(normalizada, tabla, hechos.size());
         }
 
         long total = hechos.stream().mapToLong(Hecho::cantidad).sum();
@@ -692,8 +770,122 @@ public class CatalogoMetricasIa {
         return hechos.stream().map(h -> {
             Map<String, Valor> copia = new LinkedHashMap<>(h.valores());
             copia.put(dimension, nuevos.get(h.valores().get(dimension).codigo()));
-            return new Hecho(copia, h.cantidad());
+            return new Hecho(copia, h.cantidad(), h.base());
         }).toList();
+    }
+
+    // ─── Tablas de tiempos y porcentajes ─────────────────────────────────
+
+    /** Lo acumulado de un grupo: suma de cantidades y de bases, y el valor de cada caso (para la mediana). */
+    private static final class Acumulado {
+        private long cantidad;
+        private long base;
+        private final List<Long> valores = new ArrayList<>();
+
+        void sumar(Hecho h) {
+            cantidad += h.cantidad();
+            base += h.base();
+            valores.add(h.cantidad());
+        }
+
+        long casos() { return valores.size(); }
+    }
+
+    private static Map<Valor, Acumulado> acumular(List<Hecho> hechos, String dimension) {
+        Map<Valor, Acumulado> grupos = new TreeMap<>(Comparator.comparing(Valor::orden));
+        hechos.forEach(h -> {
+            Valor v = h.valores().get(dimension);
+            if (v != null) grupos.computeIfAbsent(v, k -> new Acumulado()).sumar(h);
+        });
+        return grupos;
+    }
+
+    private static Acumulado acumularTodo(List<Hecho> hechos) {
+        Acumulado todo = new Acumulado();
+        hechos.forEach(todo::sumar);
+        return todo;
+    }
+
+    /** Promedio (tiempos) o porcentaje del grupo con un decimal. En incidentes, 1 o 2 casos no se muestran. */
+    private static Object valorMedido(DefinicionMetrica metrica, Acumulado grupo) {
+        if (grupo == null || grupo.casos() == 0) return SIN_CASOS;
+        if (!metrica.medida().esPromedio()) {
+            return grupo.base == 0 ? SIN_CASOS : redondear(100.0 * grupo.cantidad / grupo.base);
+        }
+        if (metrica.protegeGruposChicos() && grupo.casos() < 3) return MENOS_DE_3;
+        return redondear((double) grupo.cantidad / grupo.casos() / metrica.medida().divisor());
+    }
+
+    private static Object mediana(DefinicionMetrica metrica, Acumulado grupo) {
+        if (grupo.casos() == 0) return SIN_CASOS;
+        if (metrica.protegeGruposChicos() && grupo.casos() < 3) return MENOS_DE_3;
+        List<Long> orden = grupo.valores.stream().sorted().toList();
+        int n = orden.size();
+        double medio = n % 2 == 1 ? orden.get(n / 2) : (orden.get(n / 2 - 1) + orden.get(n / 2)) / 2.0;
+        return redondear(medio / metrica.medida().divisor());
+    }
+
+    private static double redondear(double valor) {
+        return Math.round(valor * 10) / 10.0;
+    }
+
+    private static List<Object> filaMedida(DefinicionMetrica metrica, String etiqueta, Acumulado grupo) {
+        if (metrica.medida().esPromedio()) {
+            return List.of(etiqueta, valorMedido(metrica, grupo), mediana(metrica, grupo), cifra(metrica, grupo.casos()));
+        }
+        return List.of(etiqueta, valorMedido(metrica, grupo), grupo.base, grupo.cantidad);
+    }
+
+    private static SeccionInformeDTO tablaMedidaSimple(DefinicionMetrica metrica, String dimension, List<Hecho> hechos) {
+        List<List<Object>> filas = new ArrayList<>();
+        acumular(hechos, dimension).forEach((valor, grupo) -> filas.add(filaMedida(metrica, valor.etiqueta(), grupo)));
+
+        String unidad = metrica.medida().unidad();
+        SeccionInformeDTO tabla = new SeccionInformeDTO();
+        tabla.setTitulo(metrica.nombre());
+        tabla.setColumnas(metrica.medida().esPromedio()
+                ? List.of(nombreDimension(dimension), "Promedio (" + unidad + ")", "Mediana (" + unidad + ")", "Casos")
+                : List.of(nombreDimension(dimension), metrica.unidad(), "Unidades pedidas", "Unidades entregadas"));
+        tabla.setFilas(filas);
+        tabla.setTotales(filaMedida(metrica, "General", acumularTodo(hechos)));
+        return tabla;
+    }
+
+    /** Cada celda es el promedio (o el porcentaje) del cruce; la última columna y la última fila, el del total. */
+    private static SeccionInformeDTO tablaMedidaCruzada(DefinicionMetrica metrica, String filasDim, String columnasDim,
+                                                        List<Hecho> hechos) {
+        List<Valor> columnas = new ArrayList<>(acumular(hechos, columnasDim).keySet());
+        Map<Valor, List<Hecho>> porFila = new TreeMap<>(Comparator.comparing(Valor::orden));
+        hechos.forEach(h -> porFila.computeIfAbsent(h.valores().get(filasDim), k -> new ArrayList<>()).add(h));
+
+        List<List<Object>> filas = new ArrayList<>();
+        porFila.forEach((valorFila, hechosFila) -> {
+            Map<Valor, Acumulado> grupos = acumular(hechosFila, columnasDim);
+            List<Object> fila = new ArrayList<>();
+            fila.add(valorFila.etiqueta());
+            columnas.forEach(c -> fila.add(valorMedido(metrica, grupos.get(c))));
+            fila.add(valorMedido(metrica, acumularTodo(hechosFila)));
+            filas.add(fila);
+        });
+
+        Map<Valor, Acumulado> porColumna = acumular(hechos, columnasDim);
+        List<Object> totales = new ArrayList<>();
+        totales.add("General");
+        columnas.forEach(c -> totales.add(valorMedido(metrica, porColumna.get(c))));
+        totales.add(valorMedido(metrica, acumularTodo(hechos)));
+
+        List<String> encabezados = new ArrayList<>();
+        encabezados.add(nombreDimension(filasDim));
+        columnas.forEach(c -> encabezados.add(c.etiqueta()));
+        encabezados.add("General");
+
+        SeccionInformeDTO tabla = new SeccionInformeDTO();
+        tabla.setTitulo(metrica.nombre() + ", por " + nombreDimension(filasDim).toLowerCase(Locale.ROOT)
+                + " y " + nombreDimension(columnasDim).toLowerCase(Locale.ROOT));
+        tabla.setColumnas(encabezados);
+        tabla.setFilas(filas);
+        tabla.setTotales(totales);
+        return tabla;
     }
 
     static Object protegido(long cantidad) {
@@ -830,6 +1022,68 @@ public class CatalogoMetricasIa {
             hechos.add(new Hecho(valores, 1));
         }
         return hechos;
+    }
+
+    private List<Hecho> hechosTiempoRespuesta(Periodo periodo) {
+        return hechosTiemposIncidentes(periodo, false);
+    }
+
+    private List<Hecho> hechosDuracion(Periodo periodo) {
+        return hechosTiemposIncidentes(periodo, true);
+    }
+
+    /** Un hecho por incidente con los minutos de respuesta (asignación a llegada) o de duración (a cierre). */
+    private List<Hecho> hechosTiemposIncidentes(Periodo periodo, boolean duracion) {
+        List<Hecho> hechos = new ArrayList<>();
+        for (DatosMetricasIaService.TiempoIncidenteParaMetricas t
+                : datos.listarTiemposIncidentes(inicioUtc(periodo), finExclusivoUtc(periodo))) {
+            LocalDateTime fin = duracion ? ("FINALIZADO".equals(t.estado()) ? t.cierre() : null) : t.llegada();
+            if (t.asignacion() == null || fin == null || fin.isBefore(t.asignacion())) continue;
+            Map<String, Valor> valores = valoresDeFecha(t.asignacion());
+            valores.put("prioridad", valorDe(t.prioridad(), ETIQUETA_PRIORIDAD));
+            if (t.movil() != null && !t.movil().isBlank()) {
+                valores.put("movil", valorLibre(t.movil(), null));
+                valores.put("base", valorLibre(t.base(), "Sin base asignada"));
+            }
+            hechos.add(new Hecho(valores, java.time.Duration.between(t.asignacion(), fin).toMinutes()));
+        }
+        return hechos;
+    }
+
+    /** Un hecho por pedido gestionado con los minutos hasta su última gestión (se muestran en horas). */
+    private List<Hecho> hechosAtencionReposiciones(Periodo periodo) {
+        List<Hecho> hechos = new ArrayList<>();
+        for (DatosMetricasIaService.GestionReposicionParaMetricas r
+                : datos.listarGestionReposiciones(inicioUtc(periodo), finExclusivoUtc(periodo))) {
+            if (r.pedido() == null || r.gestion() == null || !REPOSICIONES_GESTIONADAS.contains(r.estado())
+                    || r.gestion().isBefore(r.pedido())) continue;
+            Map<String, Valor> valores = valoresDeFecha(r.pedido());
+            valoresDeReposicion(valores, r.estado(), r.interna(), r.movil(), r.prioridad());
+            hechos.add(new Hecho(valores, java.time.Duration.between(r.pedido(), r.gestion()).toMinutes()));
+        }
+        return hechos;
+    }
+
+    /** Un hecho por ítem de un pedido gestionado: unidades entregadas sobre unidades pedidas. */
+    private List<Hecho> hechosCumplimiento(Periodo periodo) {
+        List<Hecho> hechos = new ArrayList<>();
+        for (DatosMetricasIaService.ItemReposicionParaMetricas i
+                : datos.listarItemsReposicion(inicioUtc(periodo), finExclusivoUtc(periodo))) {
+            if (i.pedido() == null || i.solicitada() <= 0 || !REPOSICIONES_GESTIONADAS.contains(i.estado())) continue;
+            Map<String, Valor> valores = valoresDeFecha(i.pedido());
+            valoresDeReposicion(valores, i.estado(), i.interna(), i.movil(), i.prioridad());
+            valores.put("categoria", valorDe(i.categoria(), ETIQUETA_CATEGORIA_INSUMO));
+            hechos.add(new Hecho(valores, Math.max(i.entregada(), 0), i.solicitada()));
+        }
+        return hechos;
+    }
+
+    private static void valoresDeReposicion(Map<String, Valor> valores, String estado, boolean interna, String movil,
+                                            String prioridad) {
+        valores.put("estado", valorDe(estado, ETIQUETA_ESTADO_REPOSICION));
+        valores.put("tipo_solicitud", valorDe(interna ? "INTERNA" : "MOVIL", ETIQUETA_TIPO_SOLICITUD));
+        valores.put("prioridad", valorDe(prioridad, ETIQUETA_PRIORIDAD_REPOSICION));
+        if (movil != null && !movil.isBlank()) valores.put("movil", valorLibre(movil, null));
     }
 
     private List<Hecho> hechosConsumoConMovil(Periodo periodo) {
