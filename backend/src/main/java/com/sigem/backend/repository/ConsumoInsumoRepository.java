@@ -15,8 +15,8 @@ public interface ConsumoInsumoRepository extends JpaRepository<ConsumoInsumo, Lo
     List<ConsumoInsumo> findByMovilIdAndFechaBetweenOrderByFechaDesc(
             Long movilId, LocalDateTime desde, LocalDateTime hasta);
 
-    /** Solo fecha, categoría del insumo y unidades (sin móvil, personal ni incidente), para el Asistente IA. */
-    @Query("SELECT c.fecha, i.categoria, c.cantidad FROM ConsumoInsumo c JOIN c.insumo i " +
+    /** Fecha, categoría y nombre del insumo y unidades (sin móvil, personal ni incidente), para el Asistente IA. */
+    @Query("SELECT c.fecha, i.categoria, i.nombre, c.cantidad FROM ConsumoInsumo c JOIN c.insumo i " +
            "WHERE c.fecha >= :desde AND c.fecha < :hasta")
     List<Object[]> listarParaMetricas(@Param("desde") LocalDateTime desde, @Param("hasta") LocalDateTime hasta);
 }

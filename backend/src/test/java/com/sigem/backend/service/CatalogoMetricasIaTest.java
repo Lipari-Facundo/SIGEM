@@ -57,6 +57,11 @@ class CatalogoMetricasIaTest {
         return dto;
     }
 
+    private static IncidenteService.IncidenteParaMetricas enMovil(String movil) {
+        return new IncidenteService.IncidenteParaMetricas(LocalDateTime.parse("2026-12-10T15:00"),
+                PrioridadIncidente.ALTA, EstadoIncidente.FINALIZADO, movil);
+    }
+
     private static IncidenteService.IncidenteParaMetricas incidente(String fechaUtc, PrioridadIncidente prioridad,
                                                                     EstadoIncidente estado) {
         return new IncidenteService.IncidenteParaMetricas(LocalDateTime.parse(fechaUtc), prioridad, estado);
@@ -192,7 +197,7 @@ class CatalogoMetricasIaTest {
 
         assertEquals(List.of(
                 List.of("Operativo", 6L),
-                List.of("En servicio", CatalogoMetricasIa.MENOS_DE_3),
+                List.of("En servicio", 2L),
                 List.of("En traslado", 0L),
                 List.of("En mantenimiento", 3L),
                 List.of("Fuera de servicio", 0L)), resultado.getTabla().getFilas());
@@ -217,8 +222,8 @@ class CatalogoMetricasIaTest {
         assertEquals(List.of("Tipo de equipo", "Operativo (en un móvil)", "Disponible", "Averiado", "Total"), tabla.getColumnas());
         assertEquals(List.of(
                 List.of("Electrocardiógrafo", 0L, 3L, 0L, 3L),
-                List.of("Respirador", 4L, 0L, CatalogoMetricasIa.MENOS_DE_3, 5L)), tabla.getFilas());
-        assertEquals(List.of("Total", 4L, 3L, CatalogoMetricasIa.MENOS_DE_3, 8L), tabla.getTotales());
+                List.of("Respirador", 4L, 0L, 1L, 5L)), tabla.getFilas());
+        assertEquals(List.of("Total", 4L, 3L, 1L, 8L), tabla.getTotales());
     }
 
     // ─── insumos_por_situacion_stock ─────────────────────────────────────
@@ -238,7 +243,7 @@ class CatalogoMetricasIaTest {
         assertNull(resultado.getConsulta().getDesde());
         assertEquals(List.of("Situación de stock", "Cantidad"), resultado.getTabla().getColumnas());
         assertEquals(List.of(
-                List.of("Sin stock", CatalogoMetricasIa.MENOS_DE_3),
+                List.of("Sin stock", 1L),
                 List.of("Bajo mínimo", 3L),
                 List.of("Stock suficiente", 9L)), resultado.getTabla().getFilas());
 
@@ -288,12 +293,76 @@ class CatalogoMetricasIaTest {
 
         assertEquals(List.of("Estado", "Pedido de móvil", "Solicitud interna", "Total"), tabla.getColumnas());
         assertEquals(List.of(
-                List.of("Pendiente", CatalogoMetricasIa.MENOS_DE_3, 3L, 4L),
+                List.of("Pendiente", 1L, 3L, 4L),
                 List.of("Completada", 4L, 0L, 4L)), tabla.getFilas());
 
         SeccionInformeDTO internas = tabla(consulta("reposiciones_por_estado", null, Map.of("tipo_solicitud", "interna"),
                 LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
         assertEquals(List.of("Total", 3L), internas.getTotales());
+    }
+
+    // ─── Bug 2026-12-19: "menos de 3" solo donde hay personas ───────────
+
+    @Test
+    void soloLasMetricasDeIncidentesOcultanLosGruposChicos() {
+        catalogo.metricas().forEach(m -> assertEquals(m.id().startsWith("incidentes_"), m.protegeGruposChicos(), m.id()));
+    }
+
+    // ─── incidentes_por_movil ────────────────────────────────────────────
+
+    @Test
+    void incidentesPorMovilRankeaLosDiezConMasIncidentesYSumaElRestoEnOtros() {
+        List<IncidenteService.IncidenteParaMetricas> incidentes = new ArrayList<>();
+        for (int m = 1; m <= 12; m++) incidentes.addAll(repetir(m + 2, enMovil(String.format("M-%03d", m))));
+        incidentes.add(enMovil(null));
+        when(incidenteService.listarParaMetricas(any(), any())).thenReturn(incidentes);
+
+        SeccionInformeDTO tabla = tabla(consulta("incidentes_por_movil", null, null,
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
+
+        assertEquals(List.of("Móvil", "Cantidad"), tabla.getColumnas());
+        assertEquals(11, tabla.getFilas().size());
+        assertEquals(List.of("M-012", 14L), tabla.getFilas().get(0));
+        assertEquals(List.of("M-003", 5L), tabla.getFilas().get(9));
+        // M-001 (3), M-002 (4) y el incidente sin móvil (1) van juntos: 8
+        assertEquals(List.of("Otros (3)", 8L), tabla.getFilas().get(10));
+        assertEquals(List.of("Total", 103L), tabla.getTotales());
+    }
+
+    @Test
+    void incidentesPorMovilSigueOcultandoLosGruposChicos() {
+        List<IncidenteService.IncidenteParaMetricas> incidentes = new ArrayList<>(repetir(5, enMovil("M-101")));
+        incidentes.add(enMovil("M-102"));
+        when(incidenteService.listarParaMetricas(any(), any())).thenReturn(incidentes);
+
+        SeccionInformeDTO tabla = tabla(consulta("incidentes_por_movil", null, null,
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
+
+        assertEquals(List.of(List.of("M-101", 5L), List.of("M-102", CatalogoMetricasIa.MENOS_DE_3)), tabla.getFilas());
+        assertEquals(List.of("Total", 6L), tabla.getTotales());
+    }
+
+    // ─── consumo_por_insumo ──────────────────────────────────────────────
+
+    @Test
+    void consumoPorInsumoOrdenaDeMayorAMenorConUnidadesExactasYFiltraPorCategoria() {
+        LocalDateTime fecha = LocalDateTime.parse("2026-12-10T15:00");
+        when(tableroService.listarConsumosParaMetricas(any(), any())).thenReturn(List.of(
+                new TableroService.ConsumoParaMetricas(fecha, "DESCARTABLE", "Guantes", 40),
+                new TableroService.ConsumoParaMetricas(fecha, "DESCARTABLE", "Gasas", 15),
+                new TableroService.ConsumoParaMetricas(fecha, "DESCARTABLE", "Guantes", 20),
+                new TableroService.ConsumoParaMetricas(fecha, "MEDICACION", "Adrenalina", 1)));
+
+        SeccionInformeDTO tabla = tabla(consulta("consumo_por_insumo", null, null,
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
+
+        assertEquals(List.of("Insumo", "Unidades"), tabla.getColumnas());
+        assertEquals(List.of(List.of("Guantes", 60L), List.of("Gasas", 15L), List.of("Adrenalina", 1L)), tabla.getFilas());
+        assertEquals(List.of("Total", 76L), tabla.getTotales());
+
+        SeccionInformeDTO medicacion = tabla(consulta("consumo_por_insumo", null, Map.of("categoria", "Medicación"),
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
+        assertEquals(List.of(List.of("Adrenalina", 1L)), medicacion.getFilas());
     }
 
     // ─── Período por defecto ─────────────────────────────────────────────

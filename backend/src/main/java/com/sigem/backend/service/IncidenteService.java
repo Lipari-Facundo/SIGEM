@@ -460,15 +460,23 @@ public class IncidenteService {
                 usuario.getUsername(), inicioDia, finDia);
     }
 
-    /** Fecha (UTC), prioridad y estado de un incidente: lo único que usan las métricas del Asistente IA. */
-    public record IncidenteParaMetricas(LocalDateTime fecha, PrioridadIncidente prioridad, EstadoIncidente estado) {}
+    /**
+     * Fecha (UTC), prioridad, estado y número interno del móvil de un incidente: lo único que usan las
+     * métricas del Asistente IA. {@code movil} es null si el incidente no tiene móvil.
+     */
+    public record IncidenteParaMetricas(LocalDateTime fecha, PrioridadIncidente prioridad, EstadoIncidente estado,
+                                        String movil) {
+        public IncidenteParaMetricas(LocalDateTime fecha, PrioridadIncidente prioridad, EstadoIncidente estado) {
+            this(fecha, prioridad, estado, null);
+        }
+    }
 
     /** Incidentes con fecha de asignación en [desde, hasta) — fechas en UTC. */
     @Transactional(readOnly = true)
     public List<IncidenteParaMetricas> listarParaMetricas(LocalDateTime desde, LocalDateTime hasta) {
         return incidenteRepository.listarParaMetricas(desde, hasta).stream()
                 .map(fila -> new IncidenteParaMetricas((LocalDateTime) fila[0], (PrioridadIncidente) fila[1],
-                        (EstadoIncidente) fila[2]))
+                        (EstadoIncidente) fila[2], (String) fila[3]))
                 .toList();
     }
 

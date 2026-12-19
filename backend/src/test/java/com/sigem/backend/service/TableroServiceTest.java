@@ -192,13 +192,13 @@ class TableroServiceTest {
         LocalDateTime desde = LocalDateTime.of(2026, 12, 1, 3, 0);
         LocalDateTime hasta = LocalDateTime.of(2026, 12, 8, 3, 0);
         List<Object[]> filas = new java.util.ArrayList<>();
-        filas.add(new Object[]{fecha, CategoriaInsumo.MEDICACION, 3});
-        filas.add(new Object[]{fecha, null, null});
+        filas.add(new Object[]{fecha, CategoriaInsumo.MEDICACION, "Adrenalina", 3});
+        filas.add(new Object[]{fecha, null, null, null});
         when(consumoRepository.listarParaMetricas(desde, hasta)).thenReturn(filas);
 
         assertEquals(List.of(
-                new TableroService.ConsumoParaMetricas(fecha, "MEDICACION", 3),
-                new TableroService.ConsumoParaMetricas(fecha, null, 0)),
+                new TableroService.ConsumoParaMetricas(fecha, "MEDICACION", "Adrenalina", 3),
+                new TableroService.ConsumoParaMetricas(fecha, null, null, 0)),
                 service.listarConsumosParaMetricas(desde, hasta));
     }
 }

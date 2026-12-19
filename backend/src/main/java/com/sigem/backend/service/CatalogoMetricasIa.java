@@ -51,7 +51,7 @@ public class CatalogoMetricasIa {
     /** Período ya resuelto (días en hora de Argentina, ambos inclusive); null en las métricas de estado actual. */
     public record Periodo(LocalDate desde, LocalDate hasta) {}
 
-    private static final Map<String, String> NOMBRE_DIMENSION = Map.of(
+    private static final Map<String, String> NOMBRE_DIMENSION = mapa(
             "dia", "Día",
             "semana", "Semana",
             "mes", "Mes",
@@ -60,7 +60,12 @@ public class CatalogoMetricasIa {
             "tipo_equipo", "Tipo de equipo",
             "categoria", "Categoría",
             "situacion_stock", "Situación de stock",
-            "tipo_solicitud", "Tipo de pedido");
+            "tipo_solicitud", "Tipo de pedido",
+            "movil", "Móvil",
+            "insumo", "Insumo");
+
+    /** Cuántas filas muestran las métricas de ranking; el resto se suma en "Otros (n)". */
+    static final int FILAS_RANKING = 10;
 
     static final Map<String, String> ETIQUETA_PRIORIDAD = mapa(
             "ALTA", "Alta", "MEDIA", "Media", "BAJA", "Baja");
@@ -98,12 +103,29 @@ public class CatalogoMetricasIa {
     public record DefinicionMetrica(String id, String nombre, String descripcion, List<String> principales,
                                     List<String> desgloses, Map<String, Map<String, String>> filtros,
                                     boolean usaPeriodo, BiFunction<CatalogoMetricasIa, Periodo, List<Hecho>> hechos,
-                                    String unidad) {
+                                    String unidad, boolean protegeGruposChicos, boolean ranking) {
 
         DefinicionMetrica(String id, String nombre, String descripcion, List<String> principales,
                           List<String> desgloses, Map<String, Map<String, String>> filtros,
                           boolean usaPeriodo, BiFunction<CatalogoMetricasIa, Periodo, List<Hecho>> hechos) {
-            this(id, nombre, descripcion, principales, desgloses, filtros, usaPeriodo, hechos, "Cantidad");
+            this(id, nombre, descripcion, principales, desgloses, filtros, usaPeriodo, hechos, "Cantidad", false, false);
+        }
+
+        DefinicionMetrica conUnidad(String otraUnidad) {
+            return new DefinicionMetrica(id, nombre, descripcion, principales, desgloses, filtros, usaPeriodo, hechos,
+                    otraUnidad, protegeGruposChicos, ranking);
+        }
+
+        /** Métricas de incidentes: detrás de cada caso hay un paciente, así que los grupos de 1 o 2 se ocultan. */
+        DefinicionMetrica protegida() {
+            return new DefinicionMetrica(id, nombre, descripcion, principales, desgloses, filtros, usaPeriodo, hechos,
+                    unidad, true, ranking);
+        }
+
+        /** Filas ordenadas de mayor a menor, las primeras {@link #FILAS_RANKING} y el resto en "Otros (n)". */
+        DefinicionMetrica enRanking() {
+            return new DefinicionMetrica(id, nombre, descripcion, principales, desgloses, filtros, usaPeriodo, hechos,
+                    unidad, protegeGruposChicos, true);
         }
     }
 
@@ -113,19 +135,19 @@ public class CatalogoMetricasIa {
                             + "Se puede desglosar por prioridad o estado y filtrar por prioridad o estado.",
                     List.of("dia", "semana", "mes"), List.of("prioridad", "estado"),
                     filtros("prioridad", ETIQUETA_PRIORIDAD, "estado", ETIQUETA_ESTADO_INCIDENTE),
-                    true, CatalogoMetricasIa::hechosIncidentes),
+                    true, CatalogoMetricasIa::hechosIncidentes).protegida(),
             new DefinicionMetrica("incidentes_por_prioridad", "Incidentes por prioridad",
                     "Cantidad de incidentes del período por prioridad (alta, media, baja). "
                             + "Se puede desglosar por estado o mes y filtrar por estado.",
                     List.of("prioridad"), List.of("estado", "mes"),
                     filtros("estado", ETIQUETA_ESTADO_INCIDENTE, null, null),
-                    true, CatalogoMetricasIa::hechosIncidentes),
+                    true, CatalogoMetricasIa::hechosIncidentes).protegida(),
             new DefinicionMetrica("incidentes_por_estado", "Incidentes por estado",
                     "Cantidad de incidentes del período por estado (pendiente, en proceso, finalizado, cancelado, etc.). "
                             + "Se puede desglosar por prioridad o mes y filtrar por prioridad.",
                     List.of("estado"), List.of("prioridad", "mes"),
                     filtros("prioridad", ETIQUETA_PRIORIDAD, null, null),
-                    true, CatalogoMetricasIa::hechosIncidentes),
+                    true, CatalogoMetricasIa::hechosIncidentes).protegida(),
             new DefinicionMetrica("flota_por_estado", "Flota por estado",
                     "Cantidad de móviles (ambulancias) por estado en este momento. No depende del período.",
                     List.of("estado"), List.of(), Map.of(),
@@ -150,14 +172,29 @@ public class CatalogoMetricasIa {
                             + "Se puede agrupar por mes o semana, desglosar por mes o categoría y filtrar por categoría.",
                     List.of("categoria", "mes", "semana"), List.of("mes", "categoria"),
                     filtros("categoria", ETIQUETA_CATEGORIA_INSUMO, null, null),
-                    true, CatalogoMetricasIa::hechosConsumo, "Unidades"),
+                    true, CatalogoMetricasIa::hechosConsumo).conUnidad("Unidades"),
             new DefinicionMetrica("reposiciones_por_estado", "Pedidos de reposición por estado",
                     "Cantidad de pedidos de reposición del período por estado (pendiente, en proceso, parcial, "
                             + "completada, rechazada, cancelada). Incluye pedidos de móviles y solicitudes internas: se puede "
                             + "agrupar o desglosar por tipo de pedido o mes y filtrar por estado o tipo.",
                     List.of("estado", "tipo_solicitud", "mes"), List.of("tipo_solicitud", "mes", "estado"),
                     filtros("estado", ETIQUETA_ESTADO_REPOSICION, "tipo_solicitud", ETIQUETA_TIPO_SOLICITUD),
-                    true, CatalogoMetricasIa::hechosReposiciones)
+                    true, CatalogoMetricasIa::hechosReposiciones),
+            new DefinicionMetrica("incidentes_por_movil", "Incidentes por móvil",
+                    "Ranking de móviles (por número interno) según la cantidad de incidentes del período, de mayor a "
+                            + "menor: los " + FILAS_RANKING + " primeros y el resto sumado en \"Otros\". Sirve para saber qué "
+                            + "móvil atendió más incidentes. Se puede desglosar por prioridad, estado o mes y filtrar "
+                            + "por prioridad o estado.",
+                    List.of("movil"), List.of("prioridad", "estado", "mes"),
+                    filtros("prioridad", ETIQUETA_PRIORIDAD, "estado", ETIQUETA_ESTADO_INCIDENTE),
+                    true, CatalogoMetricasIa::hechosIncidentes).protegida().enRanking(),
+            new DefinicionMetrica("consumo_por_insumo", "Consumo por insumo",
+                    "Ranking de insumos según las unidades consumidas en los móviles durante el período, de mayor a "
+                            + "menor: los " + FILAS_RANKING + " primeros y el resto sumado en \"Otros\". Sirve para saber cuál "
+                            + "fue el insumo más consumido. Se puede desglosar por mes y filtrar por categoría.",
+                    List.of("insumo"), List.of("mes"),
+                    filtros("categoria", ETIQUETA_CATEGORIA_INSUMO, null, null),
+                    true, CatalogoMetricasIa::hechosConsumo).conUnidad("Unidades").enRanking()
     );
 
     private final IncidenteService incidenteService;
@@ -227,6 +264,10 @@ public class CatalogoMetricasIa {
                 .filter(h -> filtros.entrySet().stream()
                         .allMatch(f -> f.getValue().equals(h.valores().get(f.getKey()).codigo())))
                 .toList();
+
+        if (metrica.ranking() && agrupacion.get(0).equals(metrica.principales().get(0))) {
+            hechos = rankear(hechos, agrupacion.get(0));
+        }
 
         ConsultaMetricaDTO normalizada = new ConsultaMetricaDTO();
         normalizada.setMetrica(metrica.id());
@@ -344,13 +385,13 @@ public class CatalogoMetricasIa {
     private static SeccionInformeDTO tablaSimple(DefinicionMetrica metrica, String dimension, List<Hecho> hechos, long total) {
         Map<Valor, Long> conteo = contar(hechos, dimension);
         List<List<Object>> filas = new ArrayList<>();
-        conteo.forEach((valor, cantidad) -> filas.add(List.of(valor.etiqueta(), protegido(cantidad))));
+        conteo.forEach((valor, cantidad) -> filas.add(List.of(valor.etiqueta(), cifra(metrica, cantidad))));
 
         SeccionInformeDTO tabla = new SeccionInformeDTO();
         tabla.setTitulo(metrica.nombre());
         tabla.setColumnas(List.of(nombreDimension(dimension), metrica.unidad()));
         tabla.setFilas(filas);
-        tabla.setTotales(List.of("Total", protegido(total)));
+        tabla.setTotales(List.of("Total", cifra(metrica, total)));
         return tabla;
     }
 
@@ -365,16 +406,16 @@ public class CatalogoMetricasIa {
             Map<Valor, Long> conteo = contar(hechosFila, columnasDim);
             List<Object> fila = new ArrayList<>();
             fila.add(valorFila.etiqueta());
-            columnas.forEach(c -> fila.add(protegido(conteo.getOrDefault(c, 0L))));
-            fila.add(protegido(hechosFila.stream().mapToLong(Hecho::cantidad).sum()));
+            columnas.forEach(c -> fila.add(cifra(metrica, conteo.getOrDefault(c, 0L))));
+            fila.add(cifra(metrica, hechosFila.stream().mapToLong(Hecho::cantidad).sum()));
             filas.add(fila);
         });
 
         Map<Valor, Long> totalesColumna = contar(hechos, columnasDim);
         List<Object> totales = new ArrayList<>();
         totales.add("Total");
-        columnas.forEach(c -> totales.add(protegido(totalesColumna.get(c))));
-        totales.add(protegido(total));
+        columnas.forEach(c -> totales.add(cifra(metrica, totalesColumna.get(c))));
+        totales.add(cifra(metrica, total));
 
         List<String> encabezados = new ArrayList<>();
         encabezados.add(nombreDimension(filasDim));
@@ -397,6 +438,40 @@ public class CatalogoMetricasIa {
     }
 
     /** Los grupos de 1 o 2 casos se muestran como "menos de 3", para que nadie sea identificable. */
+    private static Object cifra(DefinicionMetrica metrica, long cantidad) {
+        return metrica.protegeGruposChicos() ? protegido(cantidad) : cantidad;
+    }
+
+    /**
+     * Ordena los valores de {@code dimension} por cantidad (de mayor a menor) y junta los que pasan de
+     * {@link #FILAS_RANKING} en una sola fila "Otros (n)". Los totales no cambian.
+     */
+    private static List<Hecho> rankear(List<Hecho> hechos, String dimension) {
+        Map<String, Long> porCodigo = new LinkedHashMap<>();
+        Map<String, Valor> valores = new LinkedHashMap<>();
+        hechos.forEach(h -> {
+            Valor v = h.valores().get(dimension);
+            porCodigo.merge(v.codigo(), h.cantidad(), Long::sum);
+            valores.putIfAbsent(v.codigo(), v);
+        });
+        List<String> orden = porCodigo.keySet().stream()
+                .sorted(Comparator.comparing((String c) -> -porCodigo.get(c))
+                        .thenComparing(c -> valores.get(c).etiqueta(), String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        int resto = Math.max(orden.size() - FILAS_RANKING, 0);
+        Valor otros = new Valor("~~", "OTROS", "Otros (" + resto + ")");
+        Map<String, Valor> nuevos = new LinkedHashMap<>();
+        for (int i = 0; i < orden.size(); i++) {
+            Valor v = valores.get(orden.get(i));
+            nuevos.put(orden.get(i), i < FILAS_RANKING ? new Valor(String.format("%04d", i), v.codigo(), v.etiqueta()) : otros);
+        }
+        return hechos.stream().map(h -> {
+            Map<String, Valor> copia = new LinkedHashMap<>(h.valores());
+            copia.put(dimension, nuevos.get(h.valores().get(dimension).codigo()));
+            return new Hecho(copia, h.cantidad());
+        }).toList();
+    }
+
     static Object protegido(long cantidad) {
         return cantidad > 0 && cantidad < 3 ? MENOS_DE_3 : cantidad;
     }
@@ -410,6 +485,7 @@ public class CatalogoMetricasIa {
                     Map<String, Valor> valores = valoresDeFecha(i.fecha());
                     valores.put("prioridad", valorDe(i.prioridad() == null ? null : i.prioridad().name(), ETIQUETA_PRIORIDAD));
                     valores.put("estado", valorDe(i.estado() == null ? null : i.estado().name(), ETIQUETA_ESTADO_INCIDENTE));
+                    valores.put("movil", valorLibre(i.movil(), "Sin móvil asignado"));
                     return new Hecho(valores, 1);
                 })
                 .toList();
@@ -448,6 +524,7 @@ public class CatalogoMetricasIa {
                 .map(c -> {
                     Map<String, Valor> valores = valoresDeFecha(c.fecha());
                     valores.put("categoria", valorDe(c.categoria(), ETIQUETA_CATEGORIA_INSUMO));
+                    valores.put("insumo", valorLibre(c.insumo(), "Sin dato"));
                     return new Hecho(valores, c.unidades());
                 })
                 .toList();
@@ -478,6 +555,12 @@ public class CatalogoMetricasIa {
                         "estado", valorDe(e.estado(), ETIQUETA_ESTADO_EQUIPO),
                         "tipo_equipo", valorDe(e.tipo(), ETIQUETA_TIPO_EQUIPO)), 1))
                 .toList();
+    }
+
+    /** Valor de una dimensión abierta (número de móvil, nombre de insumo): se muestra tal cual. */
+    private static Valor valorLibre(String texto, String sinDato) {
+        if (texto == null || texto.isBlank()) return new Valor("~", "SIN_DATO", sinDato);
+        return new Valor(texto.trim(), texto.trim(), texto.trim());
     }
 
     /** Valor de una dimensión con código conocido: se ordena según el orden de las etiquetas. */

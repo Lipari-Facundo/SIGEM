@@ -146,7 +146,11 @@ public class TableroService {
     /** Situación de stock de un insumo del depósito: SIN_STOCK, BAJO_MINIMO o SUFICIENTE. */
     public record StockParaMetricas(String categoria, String situacion) {}
 
-    public record ConsumoParaMetricas(LocalDateTime fecha, String categoria, long unidades) {}
+    public record ConsumoParaMetricas(LocalDateTime fecha, String categoria, String insumo, long unidades) {
+        public ConsumoParaMetricas(LocalDateTime fecha, String categoria, long unidades) {
+            this(fecha, categoria, null, unidades);
+        }
+    }
 
     public record ReposicionParaMetricas(LocalDateTime fecha, String estado, boolean interna) {}
 
@@ -168,7 +172,8 @@ public class TableroService {
         return consumoRepository.listarParaMetricas(desde, hasta).stream()
                 .map(fila -> new ConsumoParaMetricas((LocalDateTime) fila[0],
                         fila[1] == null ? null : ((CategoriaInsumo) fila[1]).name(),
-                        fila[2] == null ? 0 : ((Number) fila[2]).longValue()))
+                        (String) fila[2],
+                        fila[3] == null ? 0 : ((Number) fila[3]).longValue()))
                 .toList();
     }
 

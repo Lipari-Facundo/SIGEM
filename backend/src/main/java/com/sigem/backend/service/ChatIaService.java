@@ -63,6 +63,9 @@ public class ChatIaService {
             - Si te piden un informe, una tabla o algo para descargar, consultá las métricas necesarias y
               llamá a entregar_informe con un título, las secciones (cada una apunta al id de una consulta)
               y un análisis breve. Si solo conversan o preguntan algo puntual, contestá con texto.
+            - Si el pedido tiene varias partes, respondé cada una: las que se pueden, con datos del catálogo; las
+              que no, diciendo por qué. Si pidieron un informe o reporte, entregá el informe con las partes que sí se pueden
+              y aclará en el análisis lo que quedó afuera.
             - Si falta un dato imprescindible, preguntalo. Si no se indicó período, usá el filtro del
               Tablero (o los últimos 30 días) y decilo en la respuesta.
             - Si interpretaste algo de una forma particular (por ejemplo "este mes" como del 1 a hoy), aclaralo.
@@ -76,8 +79,9 @@ public class ChatIaService {
             - No inventes cifras: todo número nuevo que menciones tiene que estar en una tabla que
               consultaste en este turno.
               Las tablas del informe las arma el sistema con esas consultas; vos no escribís filas.
-            - "menos de 3" significa que el grupo tiene 1 o 2 casos y se oculta para proteger a las
-              personas: no intentes deducir el valor.
+            - En las métricas de incidentes, "menos de 3" significa que el grupo tiene 1 o 2 casos y se oculta
+              para proteger a los pacientes: no intentes deducir el valor. Las demás métricas (flota, equipos,
+              insumos, consumo, reposiciones) traen cifras exactas.
             - Solo existen datos agregados. No tenés ni podés obtener datos de pacientes, direcciones,
               motivos de incidentes ni datos de personas del personal. Si te piden algo así, o algo fuera
               del catálogo, decí con claridad que no podés y ofrecé las métricas que sí existen.

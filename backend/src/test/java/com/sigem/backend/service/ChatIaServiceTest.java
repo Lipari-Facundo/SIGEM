@@ -414,6 +414,15 @@ class ChatIaServiceTest {
     }
 
     @Test
+    void lasInstruccionesPidenResponderCadaParteDeUnPedidoCompuesto() {
+        // Bug 2026-12-19: con un pedido de tres partes la IA contestaba solo una, y en texto aunque pidieran un reporte.
+        assertTrue(ChatIaService.INSTRUCCIONES.contains("Si el pedido tiene varias partes, respondé cada una"),
+                ChatIaService.INSTRUCCIONES);
+        assertTrue(ChatIaService.INSTRUCCIONES.contains("entregá el informe con las partes que sí se pueden"),
+                ChatIaService.INSTRUCCIONES);
+    }
+
+    @Test
     void lasInstruccionesPidenTextoSinTablasMarkdown() {
         // El chat muestra el texto sin formato de tablas: las tablas van siempre en entregar_informe.
         assertTrue(ChatIaService.INSTRUCCIONES.contains("no uses tablas en Markdown"), ChatIaService.INSTRUCCIONES);

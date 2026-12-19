@@ -11,6 +11,8 @@ const DIMENSIONES = {
   categoria: 'categoría',
   situacion_stock: 'situación de stock',
   tipo_solicitud: 'tipo de pedido',
+  movil: 'móvil',
+  insumo: 'insumo',
 };
 
 const legible = (codigo) => {
@@ -44,4 +46,4 @@ export const textoCalculadoEn = (calculadoEn) => (calculadoEn ? formatearFechaHo
 
 /** Aviso que acompaña a todo informe, en pantalla, en el PDF y en el Excel. */
 export const AVISO_INFORME = 'Las tablas salen de la base de SIGEM; el análisis lo escribió la IA. Verificá las cifras antes de decidir. '
-  + 'Los grupos de 1 o 2 casos se muestran como "menos de 3".';
+  + 'En las métricas de incidentes, los grupos de 1 o 2 casos se muestran como "menos de 3".';
