@@ -142,6 +142,75 @@
   outline-offset: 1px;
 }
 
+.asistente-ia__texto p,
+.asistente-ia__texto ul { margin: 0 0 var(--spacing-2); }
+.asistente-ia__texto > :last-child { margin-bottom: 0; }
+.asistente-ia__texto ul { padding-left: var(--spacing-5); }
+
+/* Informe: ocupa todo el ancho del panel */
+.asistente-ia__mensaje--informe { max-width: 100%; width: 100%; }
+
+.asistente-informe header h3 {
+  margin: var(--spacing-1) 0 0;
+  font-size: var(--font-size-lg);
+}
+
+.asistente-informe__marca {
+  display: inline-block;
+  padding: 0 var(--spacing-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-info-soft);
+  color: var(--color-info-strong);
+  font-size: var(--font-size-xxs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.asistente-informe__periodo {
+  margin: var(--spacing-1) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.asistente-informe__seccion,
+.asistente-informe__analisis { margin-top: var(--spacing-4); }
+
+.asistente-informe h4 {
+  margin: 0 0 var(--spacing-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+}
+
+.asistente-informe__tabla { overflow-x: auto; }
+
+.asistente-informe table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.asistente-informe th,
+.asistente-informe td {
+  padding: var(--spacing-1) var(--spacing-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.asistente-informe th[scope="row"],
+.asistente-informe thead th:first-child { text-align: left; }
+.asistente-informe thead th { background: var(--color-surface-muted); font-weight: 600; }
+.asistente-informe tfoot th,
+.asistente-informe tfoot td { font-weight: 700; border-top: 2px solid var(--color-border-strong); }
+
+.asistente-informe__aviso {
+  margin: var(--spacing-3) 0 0;
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-muted);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .asistente-ia { animation: none; }
   .asistente-ia__puntos span { animation: none; }

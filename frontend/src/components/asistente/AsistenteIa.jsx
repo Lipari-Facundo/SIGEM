@@ -3,6 +3,8 @@ import Button from '../ui/Button';
 import Icono from '../ui/Icono';
 import useConfirm from '../../hooks/useConfirm';
 import { tableroService } from '../../services/api';
+import MensajeInforme from './MensajeInforme';
+import TextoIa from './TextoIa';
 import { MAX_LARGO, nuevoId, pedidoDesdeConversacion } from './conversacion';
 import './AsistenteIa.css';
 
@@ -110,10 +112,11 @@ export default function AsistenteIa({ desde, hasta, iaHabilitada, onCerrar }) {
           </p>
         )}
         {mensajes.map((m) => (
-          <div key={m.id} className={`asistente-ia__mensaje asistente-ia__mensaje--${m.rol}`}>
+          <div key={m.id} className={`asistente-ia__mensaje asistente-ia__mensaje--${m.rol}${m.respuesta?.tipo === 'informe' ? ' asistente-ia__mensaje--informe' : ''}`}>
             {m.rol === 'usuario' && <p className="asistente-ia__texto">{m.contenido}</p>}
             {m.rol === 'asistente' && m.error && <p className="asistente-ia__texto">{m.contenido}</p>}
-            {m.rol === 'asistente' && !m.error && <p className="asistente-ia__texto">{m.respuesta?.mensaje}</p>}
+            {m.rol === 'asistente' && !m.error && m.respuesta?.tipo === 'informe' && <MensajeInforme respuesta={m.respuesta} />}
+            {m.rol === 'asistente' && !m.error && m.respuesta?.tipo !== 'informe' && <TextoIa texto={m.respuesta?.mensaje} />}
           </div>
         ))}
         {generando && (

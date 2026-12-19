@@ -1,0 +1,60 @@
+import TextoIa from './TextoIa';
+
+const formatoNumero = new Intl.NumberFormat('es-AR');
+
+/** Las cifras llegan como números; los grupos chicos, como el texto "menos de 3". */
+const celda = (valor) => (typeof valor === 'number' ? formatoNumero.format(valor) : String(valor ?? ''));
+
+/** Informe del Asistente IA: título, período, tablas armadas por el backend y análisis. Sin gráficos. */
+export default function MensajeInforme({ respuesta }) {
+  return (
+    <article className="asistente-informe" aria-label={`Informe: ${respuesta.titulo}`}>
+      <header>
+        <span className="asistente-informe__marca">Generado con IA</span>
+        <h3>{respuesta.titulo}</h3>
+        {respuesta.periodo && <p className="asistente-informe__periodo">Período: {respuesta.periodo}</p>}
+      </header>
+
+      {(respuesta.secciones || []).map((seccion, i) => (
+        <section key={i} className="asistente-informe__seccion">
+          <h4>{seccion.titulo}</h4>
+          <div className="asistente-informe__tabla">
+            <table>
+              <thead>
+                <tr>{seccion.columnas.map((columna, c) => <th key={c} scope="col">{columna}</th>)}</tr>
+              </thead>
+              <tbody>
+                {seccion.filas.length === 0 && (
+                  <tr><td colSpan={seccion.columnas.length}>Sin datos en el período.</td></tr>
+                )}
+                {seccion.filas.map((fila, f) => (
+                  <tr key={f}>{fila.map((valor, c) => (c === 0
+                    ? <th key={c} scope="row">{celda(valor)}</th>
+                    : <td key={c}>{celda(valor)}</td>))}</tr>
+                ))}
+              </tbody>
+              {seccion.totales && (
+                <tfoot>
+                  <tr>{seccion.totales.map((valor, c) => (c === 0
+                    ? <th key={c} scope="row">{celda(valor)}</th>
+                    : <td key={c}>{celda(valor)}</td>))}</tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+        </section>
+      ))}
+
+      {respuesta.analisis && (
+        <section className="asistente-informe__analisis">
+          <h4>Análisis</h4>
+          <TextoIa texto={respuesta.analisis} />
+        </section>
+      )}
+      <p className="asistente-informe__aviso">
+        Las tablas salen de la base de SIGEM; el análisis lo escribió la IA. Verificá las cifras antes de decidir.
+        Los grupos de 1 o 2 casos se muestran como "menos de 3".
+      </p>
+    </article>
+  );
+}
