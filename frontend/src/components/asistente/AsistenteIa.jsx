@@ -18,6 +18,22 @@ const SUGERENCIAS = [
   'Informe de equipos médicos por tipo y estado',
 ];
 
+// Para seguir consultando después de cada respuesta (también solo métricas del catálogo).
+const MAS_SUGERENCIAS = [
+  '¿Qué móviles atendieron más incidentes en el período?',
+  '¿Cuáles fueron los insumos más consumidos en los últimos 30 días?',
+  'Informe de pedidos de reposición por estado, móviles e internos',
+  '¿Qué categorías de insumos se consumieron más en el período?',
+  '¿Cuántos incidentes hubo por día en el período?',
+];
+const CANTIDAD_SEGUIR = 3;
+
+/** Las sugerencias que todavía no se preguntaron, para ofrecer debajo de la última respuesta. */
+const sugerenciasParaSeguir = (mensajes) => {
+  const hechas = new Set(mensajes.filter((m) => m.rol === 'usuario').map((m) => m.contenido));
+  return [...MAS_SUGERENCIAS, ...SUGERENCIAS].filter((s) => !hechas.has(s)).slice(0, CANTIDAD_SEGUIR);
+};
+
 /**
  * Asistente IA del Tablero gerencial (solo DIR). La conversación vive solo en el estado de este
  * componente: al cerrarlo, salir del Tablero o recargar, se pierde. El servidor no guarda nada.
@@ -161,6 +177,19 @@ export default function AsistenteIa({ desde, hasta, iaHabilitada, onCerrar }) {
             {m.rol === 'asistente' && !m.error && <DetalleMetricas respuesta={m.respuesta} />}
           </div>
         ))}
+        {!generando && !deshabilitado && mensajes.length > 0 && mensajes[mensajes.length - 1].rol === 'asistente'
+          && !mensajes[mensajes.length - 1].error && (
+          <div className="asistente-ia__sugerencias asistente-ia__sugerencias--seguir">
+            <p>Seguí consultando:</p>
+            <ul>
+              {sugerenciasParaSeguir(mensajes).map((sugerencia) => (
+                <li key={sugerencia}>
+                  <button type="button" onClick={() => enviar(sugerencia)}>{sugerencia}</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {generando && (
           <div className="asistente-ia__mensaje asistente-ia__mensaje--asistente asistente-ia__generando" role="status">
             <span className="asistente-ia__puntos" aria-hidden="true"><span /><span /><span /></span>

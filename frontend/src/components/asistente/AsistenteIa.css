@@ -307,3 +307,8 @@
   font-size: var(--font-size-xs);
   color: var(--color-danger);
 }
+
+/* Bug 2026-12-19: opciones para seguir consultando después de cada respuesta */
+.asistente-ia__sugerencias--seguir {
+  margin-top: var(--spacing-2);
+}
