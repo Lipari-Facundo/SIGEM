@@ -16,6 +16,18 @@ const DIMENSIONES = {
   persona: 'persona',
   tipo_guardia: 'tipo de guardia',
   rol: 'rol',
+  dia_semana: 'día de la semana',
+  franja_horaria: 'franja horaria',
+  hora: 'hora',
+  asignacion: 'asignación',
+  base: 'base operativa',
+  tipo_movil: 'tipo de móvil',
+  turno: 'turno',
+  cierre: 'cierre de la guardia',
+  tipo_movimiento: 'tipo de movimiento',
+  tipo_asignacion: 'tipo de evento',
+  resultado: 'resultado',
+  tipo_mantenimiento: 'tipo de mantenimiento',
 };
 
 const legible = (codigo) => {

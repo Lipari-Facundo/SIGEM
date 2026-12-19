@@ -26,6 +26,11 @@ const MAS_SUGERENCIAS = [
   'Informe de pedidos de reposición por estado, móviles e internos',
   '¿Qué categorías de insumos se consumieron más en el período?',
   '¿Cuántos incidentes hubo por día en el período?',
+  '¿Qué días de la semana y franjas horarias tienen más incidentes?',
+  '¿Cuántas guardias excedieron el turno o se cerraron solas?',
+  '¿Qué insumos tienen menos stock en el depósito?',
+  '¿Cuántos controles de móvil dieron con novedades y qué móviles tuvieron más faltantes?',
+  '¿Cuántos mantenimientos preventivos y correctivos se hicieron?',
 ];
 const CANTIDAD_SEGUIR = 3;
 
