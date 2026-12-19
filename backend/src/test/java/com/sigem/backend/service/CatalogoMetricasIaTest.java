@@ -76,7 +76,7 @@ class CatalogoMetricasIaTest {
 
     @Test
     void elCatalogoTieneMetricasConNombreYDescripcionEnEspanol() {
-        assertTrue(catalogo.metricas().size() >= 5);
+        assertTrue(catalogo.metricas().size() >= 8 && catalogo.metricas().size() <= 10);
         catalogo.metricas().forEach(m -> {
             assertTrue(m.nombre() != null && !m.nombre().isBlank(), m.id());
             assertTrue(m.descripcion() != null && !m.descripcion().isBlank(), m.id());
@@ -93,6 +93,12 @@ class CatalogoMetricasIaTest {
         }
         assertEquals(java.util.Set.copyOf(TableroService.ESTADOS_EQUIPO), CatalogoMetricasIa.ETIQUETA_ESTADO_EQUIPO.keySet());
         assertEquals(TableroService.TIPOS_EQUIPO, CatalogoMetricasIa.ETIQUETA_TIPO_EQUIPO.keySet());
+        for (com.sigem.backend.model.CategoriaInsumo c : com.sigem.backend.model.CategoriaInsumo.values()) {
+            assertTrue(CatalogoMetricasIa.ETIQUETA_CATEGORIA_INSUMO.containsKey(c.name()), c.name());
+        }
+        for (com.sigem.backend.model.EstadoReposicion e : com.sigem.backend.model.EstadoReposicion.values()) {
+            assertTrue(CatalogoMetricasIa.ETIQUETA_ESTADO_REPOSICION.containsKey(e.name()), e.name());
+        }
     }
 
     // ─── incidentes_por_periodo ──────────────────────────────────────────
@@ -213,6 +219,81 @@ class CatalogoMetricasIaTest {
                 List.of("Electrocardiógrafo", 0L, 3L, 0L, 3L),
                 List.of("Respirador", 4L, 0L, CatalogoMetricasIa.MENOS_DE_3, 5L)), tabla.getFilas());
         assertEquals(List.of("Total", 4L, 3L, CatalogoMetricasIa.MENOS_DE_3, 8L), tabla.getTotales());
+    }
+
+    // ─── insumos_por_situacion_stock ─────────────────────────────────────
+
+    @Test
+    void insumosPorSituacionDeStockEsElEstadoActualYSeFiltraPorCategoria() {
+        List<TableroService.StockParaMetricas> stock = new ArrayList<>();
+        stock.add(new TableroService.StockParaMetricas("MEDICACION", "SIN_STOCK"));
+        for (int i = 0; i < 3; i++) stock.add(new TableroService.StockParaMetricas("MEDICACION", "BAJO_MINIMO"));
+        for (int i = 0; i < 5; i++) stock.add(new TableroService.StockParaMetricas("DESCARTABLE", "SUFICIENTE"));
+        for (int i = 0; i < 4; i++) stock.add(new TableroService.StockParaMetricas("MEDICACION", "SUFICIENTE"));
+        when(tableroService.listarStockParaMetricas()).thenReturn(stock);
+
+        CatalogoMetricasIa.ResultadoMetrica resultado = catalogo.consultar(
+                consulta("insumos_por_situacion_stock", null, null, LocalDate.of(2026, 1, 1), null), null, null);
+
+        assertNull(resultado.getConsulta().getDesde());
+        assertEquals(List.of("Situación de stock", "Cantidad"), resultado.getTabla().getColumnas());
+        assertEquals(List.of(
+                List.of("Sin stock", CatalogoMetricasIa.MENOS_DE_3),
+                List.of("Bajo mínimo", 3L),
+                List.of("Stock suficiente", 9L)), resultado.getTabla().getFilas());
+
+        SeccionInformeDTO medicacion = tabla(consulta("insumos_por_situacion_stock", List.of("situacion_stock"),
+                Map.of("categoria", "medicación"), null, null));
+        assertEquals(List.of("Total", 8L), medicacion.getTotales());
+    }
+
+    // ─── consumo_por_categoria ───────────────────────────────────────────
+
+    @Test
+    void consumoPorCategoriaSumaUnidadesDelPeriodoYSeDesglosaPorMes() {
+        when(tableroService.listarConsumosParaMetricas(any(), any())).thenReturn(List.of(
+                new TableroService.ConsumoParaMetricas(LocalDateTime.parse("2026-11-10T15:00"), "MEDICACION", 6),
+                new TableroService.ConsumoParaMetricas(LocalDateTime.parse("2026-12-02T15:00"), "MEDICACION", 4),
+                new TableroService.ConsumoParaMetricas(LocalDateTime.parse("2026-12-03T15:00"), "CURACION", 10)));
+
+        SeccionInformeDTO tabla = tabla(consulta("consumo_por_categoria", List.of("categoria", "mes"), null,
+                LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 17)));
+
+        assertEquals(List.of("Categoría", "11/2026", "12/2026", "Total"), tabla.getColumnas());
+        assertEquals(List.of(
+                List.of("Medicación", 6L, 4L, 10L),
+                List.of("Curación", 0L, 10L, 10L)), tabla.getFilas());
+        assertEquals(List.of("Total", 6L, 14L, 20L), tabla.getTotales());
+        verify(tableroService).listarConsumosParaMetricas(
+                LocalDateTime.parse("2026-11-01T03:00"), LocalDateTime.parse("2026-12-18T03:00"));
+
+        SeccionInformeDTO simple = tabla(consulta("consumo_por_categoria", null, Map.of("categoria", "CURACION"),
+                LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 17)));
+        assertEquals(List.of("Categoría", "Unidades"), simple.getColumnas());
+        assertEquals(List.of("Total", 10L), simple.getTotales());
+    }
+
+    // ─── reposiciones_por_estado ─────────────────────────────────────────
+
+    @Test
+    void reposicionesPorEstadoSeparaPedidosDeMovilesYSolicitudesInternas() {
+        List<TableroService.ReposicionParaMetricas> pedidos = new ArrayList<>();
+        for (int i = 0; i < 4; i++) pedidos.add(new TableroService.ReposicionParaMetricas(LocalDateTime.parse("2026-12-10T15:00"), "COMPLETADA", false));
+        for (int i = 0; i < 3; i++) pedidos.add(new TableroService.ReposicionParaMetricas(LocalDateTime.parse("2026-12-11T15:00"), "PENDIENTE", true));
+        pedidos.add(new TableroService.ReposicionParaMetricas(LocalDateTime.parse("2026-12-12T15:00"), "PENDIENTE", false));
+        when(tableroService.listarReposicionesParaMetricas(any(), any())).thenReturn(pedidos);
+
+        SeccionInformeDTO tabla = tabla(consulta("reposiciones_por_estado", List.of("estado", "tipo_solicitud"), null,
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
+
+        assertEquals(List.of("Estado", "Pedido de móvil", "Solicitud interna", "Total"), tabla.getColumnas());
+        assertEquals(List.of(
+                List.of("Pendiente", CatalogoMetricasIa.MENOS_DE_3, 3L, 4L),
+                List.of("Completada", 4L, 0L, 4L)), tabla.getFilas());
+
+        SeccionInformeDTO internas = tabla(consulta("reposiciones_por_estado", null, Map.of("tipo_solicitud", "interna"),
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
+        assertEquals(List.of("Total", 3L), internas.getTotales());
     }
 
     // ─── Período por defecto ─────────────────────────────────────────────

@@ -11,7 +11,7 @@ import './AsistenteIa.css';
 
 // HU-08: solo usan métricas del catálogo (CatalogoMetricasIa).
 const SUGERENCIAS = [
-  '¿Cuántos incidentes hubo por día en el período?',
+  '¿Cuántos insumos del depósito están bajo mínimo o sin stock?',
   'Armá un informe de incidentes por prioridad y estado',
   '¿Cómo evolucionaron los incidentes de prioridad alta por semana?',
   '¿En qué estado está la flota de móviles hoy?',
@@ -118,7 +118,7 @@ export default function AsistenteIa({ desde, hasta, iaHabilitada, onCerrar }) {
       <header className="asistente-ia__encabezado">
         <div>
           <h2 id="asistente-ia-titulo"><Icono nombre="chispa" tamano={18} /> Asistente IA</h2>
-          <p>Preguntá por incidentes, flota o equipos médicos. La conversación no se guarda.</p>
+          <p>Preguntá por incidentes, flota, equipos médicos, insumos o reposiciones. La conversación no se guarda.</p>
         </div>
         <Button variant="ghost" size="sm" onClick={cerrar} aria-label="Cerrar el asistente">
           <Icono nombre="cerrar" tamano={18} /> Cerrar

@@ -7,7 +7,9 @@ import com.sigem.backend.model.EstadoEquipoMedico;
 import com.sigem.backend.model.EstadoReposicion;
 import com.sigem.backend.model.SolicitudReposicion;
 import com.sigem.backend.model.StockDepositoCentral;
+import com.sigem.backend.model.CategoriaInsumo;
 import com.sigem.backend.repository.AsignacionEquipoRepository;
+import com.sigem.backend.repository.ConsumoInsumoRepository;
 import com.sigem.backend.repository.EquipoMedicoRepository;
 import com.sigem.backend.repository.SolicitudReposicionRepository;
 import com.sigem.backend.repository.StockDepositoCentralRepository;
@@ -38,15 +40,18 @@ public class TableroService {
     private final SolicitudReposicionRepository solicitudRepository;
     private final EquipoMedicoRepository equipoRepository;
     private final AsignacionEquipoRepository asignacionRepository;
+    private final ConsumoInsumoRepository consumoRepository;
 
     public TableroService(StockDepositoCentralRepository stockRepository,
                           SolicitudReposicionRepository solicitudRepository,
                           EquipoMedicoRepository equipoRepository,
-                          AsignacionEquipoRepository asignacionRepository) {
+                          AsignacionEquipoRepository asignacionRepository,
+                          ConsumoInsumoRepository consumoRepository) {
         this.stockRepository = stockRepository;
         this.solicitudRepository = solicitudRepository;
         this.equipoRepository = equipoRepository;
         this.asignacionRepository = asignacionRepository;
+        this.consumoRepository = consumoRepository;
     }
 
     /** {@code desde}/{@code hasta} son días en hora de Argentina; null = sin límite. */
@@ -65,7 +70,7 @@ public class TableroService {
     // ─── Insumos del depósito central (estado actual) ────────────────────
 
     private Map<String, Object> resumenInsumos() {
-        List<StockDepositoCentral> stock = stockRepository.findByActivoTrueAndInsumoActivoTrueOrderByInsumoCategoriaAscInsumoNombreAsc();
+        List<StockDepositoCentral> stock = stockActivo();
         List<StockDepositoCentral> bajos = stock.stream()
                 .filter(s -> valor(s.getCantidadActual()) <= valor(s.getCantidadMinima()))
                 .sorted(Comparator.comparingInt((StockDepositoCentral s) -> valor(s.getCantidadActual()) - valor(s.getCantidadMinima()))
@@ -93,11 +98,7 @@ public class TableroService {
     // ─── Pedidos de reposición (en el rango) ──────────────────────────────
 
     private Map<String, Object> resumenReposiciones(LocalDateTime desde, LocalDateTime hasta) {
-        List<SolicitudReposicion> enRango = solicitudRepository.findAll().stream()
-                .filter(s -> s.getFecha() != null)
-                .filter(s -> desde == null || !s.getFecha().isBefore(desde))
-                .filter(s -> hasta == null || s.getFecha().isBefore(hasta))
-                .toList();
+        List<SolicitudReposicion> enRango = solicitudesEnRango(desde, hasta);
         List<SolicitudReposicion> moviles = enRango.stream().filter(s -> !s.isEsInterna()).toList();
         List<SolicitudReposicion> internas = enRango.stream().filter(SolicitudReposicion::isEsInterna).toList();
 
@@ -126,6 +127,57 @@ public class TableroService {
             if (cantidad > 0) conteo.put(estado.name(), cantidad);
         }
         return conteo;
+    }
+
+    private List<StockDepositoCentral> stockActivo() {
+        return stockRepository.findByActivoTrueAndInsumoActivoTrueOrderByInsumoCategoriaAscInsumoNombreAsc();
+    }
+
+    private List<SolicitudReposicion> solicitudesEnRango(LocalDateTime desde, LocalDateTime hasta) {
+        return solicitudRepository.findAll().stream()
+                .filter(s -> s.getFecha() != null)
+                .filter(s -> desde == null || !s.getFecha().isBefore(desde))
+                .filter(s -> hasta == null || s.getFecha().isBefore(hasta))
+                .toList();
+    }
+
+    // ─── Fuentes de las métricas del Asistente IA (solo agregables, sin nombres) ─
+
+    /** Situación de stock de un insumo del depósito: SIN_STOCK, BAJO_MINIMO o SUFICIENTE. */
+    public record StockParaMetricas(String categoria, String situacion) {}
+
+    public record ConsumoParaMetricas(LocalDateTime fecha, String categoria, long unidades) {}
+
+    public record ReposicionParaMetricas(LocalDateTime fecha, String estado, boolean interna) {}
+
+    /** Mismo criterio que el Tablero: bajo mínimo incluye lo que está justo en el mínimo. */
+    @Transactional(readOnly = true)
+    public List<StockParaMetricas> listarStockParaMetricas() {
+        return stockActivo().stream().map(s -> {
+            int actual = valor(s.getCantidadActual());
+            String situacion = actual <= 0 ? "SIN_STOCK"
+                    : actual <= valor(s.getCantidadMinima()) ? "BAJO_MINIMO" : "SUFICIENTE";
+            CategoriaInsumo categoria = s.getInsumo() == null ? null : s.getInsumo().getCategoria();
+            return new StockParaMetricas(categoria == null ? null : categoria.name(), situacion);
+        }).toList();
+    }
+
+    /** {@code desde}/{@code hasta} en UTC, hasta exclusivo. */
+    @Transactional(readOnly = true)
+    public List<ConsumoParaMetricas> listarConsumosParaMetricas(LocalDateTime desde, LocalDateTime hasta) {
+        return consumoRepository.listarParaMetricas(desde, hasta).stream()
+                .map(fila -> new ConsumoParaMetricas((LocalDateTime) fila[0],
+                        fila[1] == null ? null : ((CategoriaInsumo) fila[1]).name(),
+                        fila[2] == null ? 0 : ((Number) fila[2]).longValue()))
+                .toList();
+    }
+
+    /** {@code desde}/{@code hasta} en UTC, hasta exclusivo. */
+    @Transactional(readOnly = true)
+    public List<ReposicionParaMetricas> listarReposicionesParaMetricas(LocalDateTime desde, LocalDateTime hasta) {
+        return solicitudesEnRango(desde, hasta).stream()
+                .map(s -> new ReposicionParaMetricas(s.getFecha(), s.getEstado() == null ? null : s.getEstado().name(), s.isEsInterna()))
+                .toList();
     }
 
     // ─── Equipos médicos (estado actual) ─────────────────────────────────

@@ -57,7 +57,10 @@ public class CatalogoMetricasIa {
             "mes", "Mes",
             "prioridad", "Prioridad",
             "estado", "Estado",
-            "tipo_equipo", "Tipo de equipo");
+            "tipo_equipo", "Tipo de equipo",
+            "categoria", "Categoría",
+            "situacion_stock", "Situación de stock",
+            "tipo_solicitud", "Tipo de pedido");
 
     static final Map<String, String> ETIQUETA_PRIORIDAD = mapa(
             "ALTA", "Alta", "MEDIA", "Media", "BAJA", "Baja");
@@ -73,6 +76,17 @@ public class CatalogoMetricasIa {
     static final Map<String, String> ETIQUETA_TIPO_EQUIPO = mapa(
             "ELECTROCARDIOGRAFO", "Electrocardiógrafo", "CARDIODESFIBRILADOR", "Cardiodesfibrilador",
             "RESPIRADOR", "Respirador");
+    static final Map<String, String> ETIQUETA_CATEGORIA_INSUMO = mapa(
+            "MEDICACION", "Medicación", "DESCARTABLE", "Descartable", "TRAUMA", "Trauma", "VIA_AEREA", "Vía aérea",
+            "EQUIPO_MEDICO", "Equipo médico", "OXIGENO", "Oxígeno", "ANTISEPTICO", "Antiséptico", "KIT", "Kit",
+            "MONITOREO", "Monitoreo", "CURACION", "Curación", "SOLUCION", "Solución");
+    static final Map<String, String> ETIQUETA_SITUACION_STOCK = mapa(
+            "SIN_STOCK", "Sin stock", "BAJO_MINIMO", "Bajo mínimo", "SUFICIENTE", "Stock suficiente");
+    static final Map<String, String> ETIQUETA_ESTADO_REPOSICION = mapa(
+            "PENDIENTE", "Pendiente", "EN_PROCESO", "En proceso", "PARCIAL", "Parcial", "COMPLETADA", "Completada",
+            "RECHAZADA", "Rechazada", "CANCELADA", "Cancelada");
+    static final Map<String, String> ETIQUETA_TIPO_SOLICITUD = mapa(
+            "MOVIL", "Pedido de móvil", "INTERNA", "Solicitud interna");
 
     // ─── Métricas ────────────────────────────────────────────────────────
 
@@ -83,7 +97,14 @@ public class CatalogoMetricasIa {
      */
     public record DefinicionMetrica(String id, String nombre, String descripcion, List<String> principales,
                                     List<String> desgloses, Map<String, Map<String, String>> filtros,
-                                    boolean usaPeriodo, BiFunction<CatalogoMetricasIa, Periodo, List<Hecho>> hechos) {
+                                    boolean usaPeriodo, BiFunction<CatalogoMetricasIa, Periodo, List<Hecho>> hechos,
+                                    String unidad) {
+
+        DefinicionMetrica(String id, String nombre, String descripcion, List<String> principales,
+                          List<String> desgloses, Map<String, Map<String, String>> filtros,
+                          boolean usaPeriodo, BiFunction<CatalogoMetricasIa, Periodo, List<Hecho>> hechos) {
+            this(id, nombre, descripcion, principales, desgloses, filtros, usaPeriodo, hechos, "Cantidad");
+        }
     }
 
     private static final List<DefinicionMetrica> METRICAS = List.of(
@@ -115,7 +136,28 @@ public class CatalogoMetricasIa {
                             + "Se puede agrupar o desglosar por tipo de equipo y filtrar por tipo o estado. No depende del período.",
                     List.of("estado", "tipo_equipo"), List.of("tipo_equipo", "estado"),
                     filtros("tipo_equipo", ETIQUETA_TIPO_EQUIPO, "estado", ETIQUETA_ESTADO_EQUIPO),
-                    false, (catalogo, periodo) -> catalogo.hechosEquipos())
+                    false, (catalogo, periodo) -> catalogo.hechosEquipos()),
+            new DefinicionMetrica("insumos_por_situacion_stock", "Insumos del depósito por situación de stock",
+                    "Cantidad de insumos del depósito central según su stock en este momento: sin stock, bajo mínimo "
+                            + "(igual o por debajo del mínimo) o suficiente. Sirve para saber cuántos insumos están bajo "
+                            + "mínimo. Se puede agrupar o desglosar por categoría y filtrar por situación o categoría. "
+                            + "No depende del período.",
+                    List.of("situacion_stock", "categoria"), List.of("categoria", "situacion_stock"),
+                    filtros("situacion_stock", ETIQUETA_SITUACION_STOCK, "categoria", ETIQUETA_CATEGORIA_INSUMO),
+                    false, (catalogo, periodo) -> catalogo.hechosStock()),
+            new DefinicionMetrica("consumo_por_categoria", "Consumo de insumos por categoría",
+                    "Unidades de insumos consumidas en los móviles durante el período, por categoría de insumo. "
+                            + "Se puede agrupar por mes o semana, desglosar por mes o categoría y filtrar por categoría.",
+                    List.of("categoria", "mes", "semana"), List.of("mes", "categoria"),
+                    filtros("categoria", ETIQUETA_CATEGORIA_INSUMO, null, null),
+                    true, CatalogoMetricasIa::hechosConsumo, "Unidades"),
+            new DefinicionMetrica("reposiciones_por_estado", "Pedidos de reposición por estado",
+                    "Cantidad de pedidos de reposición del período por estado (pendiente, en proceso, parcial, "
+                            + "completada, rechazada, cancelada). Incluye pedidos de móviles y solicitudes internas: se puede "
+                            + "agrupar o desglosar por tipo de pedido o mes y filtrar por estado o tipo.",
+                    List.of("estado", "tipo_solicitud", "mes"), List.of("tipo_solicitud", "mes", "estado"),
+                    filtros("estado", ETIQUETA_ESTADO_REPOSICION, "tipo_solicitud", ETIQUETA_TIPO_SOLICITUD),
+                    true, CatalogoMetricasIa::hechosReposiciones)
     );
 
     private final IncidenteService incidenteService;
@@ -277,7 +319,7 @@ public class CatalogoMetricasIa {
 
         SeccionInformeDTO tabla = new SeccionInformeDTO();
         tabla.setTitulo(metrica.nombre());
-        tabla.setColumnas(List.of(nombreDimension(dimension), "Cantidad"));
+        tabla.setColumnas(List.of(nombreDimension(dimension), metrica.unidad()));
         tabla.setFilas(filas);
         tabla.setTotales(List.of("Total", protegido(total)));
         return tabla;
@@ -333,21 +375,62 @@ public class CatalogoMetricasIa {
     // ─── Fuentes de datos (solo agregados) ───────────────────────────────
 
     private List<Hecho> hechosIncidentes(Periodo periodo) {
-        LocalDateTime desdeUtc = TableroService.inicioUtc(periodo.desde());
-        LocalDateTime hastaUtc = TableroService.inicioUtc(periodo.hasta().plusDays(1));
-        return incidenteService.listarParaMetricas(desdeUtc, hastaUtc).stream()
+        return incidenteService.listarParaMetricas(inicioUtc(periodo), finExclusivoUtc(periodo)).stream()
                 .filter(i -> i.fecha() != null)
                 .map(i -> {
-                    LocalDate dia = i.fecha().atOffset(ZoneOffset.UTC)
-                            .atZoneSameInstant(RelojConfig.ZONA_NEGOCIO).toLocalDate();
-                    LocalDate lunes = dia.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-                    Map<String, Valor> valores = new LinkedHashMap<>();
-                    valores.put("dia", new Valor(dia.toString(), dia.toString(), dia.format(DD_MM_YYYY)));
-                    valores.put("semana", new Valor(lunes.toString(), lunes.toString(), "Semana del " + lunes.format(DD_MM_YYYY)));
-                    valores.put("mes", new Valor(dia.withDayOfMonth(1).toString(), dia.withDayOfMonth(1).toString(),
-                            dia.format(MM_YYYY)));
+                    Map<String, Valor> valores = valoresDeFecha(i.fecha());
                     valores.put("prioridad", valorDe(i.prioridad() == null ? null : i.prioridad().name(), ETIQUETA_PRIORIDAD));
                     valores.put("estado", valorDe(i.estado() == null ? null : i.estado().name(), ETIQUETA_ESTADO_INCIDENTE));
+                    return new Hecho(valores, 1);
+                })
+                .toList();
+    }
+
+    /** Día, semana y mes (en hora de Argentina) de una fecha guardada en UTC. */
+    private static Map<String, Valor> valoresDeFecha(LocalDateTime fechaUtc) {
+        LocalDate dia = fechaUtc.atOffset(ZoneOffset.UTC).atZoneSameInstant(RelojConfig.ZONA_NEGOCIO).toLocalDate();
+        LocalDate lunes = dia.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        Map<String, Valor> valores = new LinkedHashMap<>();
+        valores.put("dia", new Valor(dia.toString(), dia.toString(), dia.format(DD_MM_YYYY)));
+        valores.put("semana", new Valor(lunes.toString(), lunes.toString(), "Semana del " + lunes.format(DD_MM_YYYY)));
+        valores.put("mes", new Valor(dia.withDayOfMonth(1).toString(), dia.withDayOfMonth(1).toString(), dia.format(MM_YYYY)));
+        return valores;
+    }
+
+    private static LocalDateTime inicioUtc(Periodo periodo) {
+        return TableroService.inicioUtc(periodo.desde());
+    }
+
+    private static LocalDateTime finExclusivoUtc(Periodo periodo) {
+        return TableroService.inicioUtc(periodo.hasta().plusDays(1));
+    }
+
+    private List<Hecho> hechosStock() {
+        return tableroService.listarStockParaMetricas().stream()
+                .map(s -> new Hecho(Map.of(
+                        "situacion_stock", valorDe(s.situacion(), ETIQUETA_SITUACION_STOCK),
+                        "categoria", valorDe(s.categoria(), ETIQUETA_CATEGORIA_INSUMO)), 1))
+                .toList();
+    }
+
+    private List<Hecho> hechosConsumo(Periodo periodo) {
+        return tableroService.listarConsumosParaMetricas(inicioUtc(periodo), finExclusivoUtc(periodo)).stream()
+                .filter(c -> c.fecha() != null && c.unidades() > 0)
+                .map(c -> {
+                    Map<String, Valor> valores = valoresDeFecha(c.fecha());
+                    valores.put("categoria", valorDe(c.categoria(), ETIQUETA_CATEGORIA_INSUMO));
+                    return new Hecho(valores, c.unidades());
+                })
+                .toList();
+    }
+
+    private List<Hecho> hechosReposiciones(Periodo periodo) {
+        return tableroService.listarReposicionesParaMetricas(inicioUtc(periodo), finExclusivoUtc(periodo)).stream()
+                .filter(r -> r.fecha() != null)
+                .map(r -> {
+                    Map<String, Valor> valores = valoresDeFecha(r.fecha());
+                    valores.put("estado", valorDe(r.estado(), ETIQUETA_ESTADO_REPOSICION));
+                    valores.put("tipo_solicitud", valorDe(r.interna() ? "INTERNA" : "MOVIL", ETIQUETA_TIPO_SOLICITUD));
                     return new Hecho(valores, 1);
                 })
                 .toList();

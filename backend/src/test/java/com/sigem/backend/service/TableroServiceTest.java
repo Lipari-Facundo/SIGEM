@@ -10,6 +10,7 @@ import com.sigem.backend.model.SolicitudReposicion;
 import com.sigem.backend.model.StockDepositoCentral;
 import com.sigem.backend.model.TipoEquipoMedico;
 import com.sigem.backend.repository.AsignacionEquipoRepository;
+import com.sigem.backend.repository.ConsumoInsumoRepository;
 import com.sigem.backend.repository.EquipoMedicoRepository;
 import com.sigem.backend.repository.SolicitudReposicionRepository;
 import com.sigem.backend.repository.StockDepositoCentralRepository;
@@ -26,6 +27,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class TableroServiceTest {
@@ -34,12 +36,13 @@ class TableroServiceTest {
     @Mock private SolicitudReposicionRepository solicitudRepository;
     @Mock private EquipoMedicoRepository equipoRepository;
     @Mock private AsignacionEquipoRepository asignacionRepository;
+    @Mock private ConsumoInsumoRepository consumoRepository;
 
     private TableroService service;
 
     @BeforeEach
     void setUp() {
-        service = new TableroService(stockRepository, solicitudRepository, equipoRepository, asignacionRepository);
+        service = new TableroService(stockRepository, solicitudRepository, equipoRepository, asignacionRepository, consumoRepository);
         lenient().when(stockRepository.findByActivoTrueAndInsumoActivoTrueOrderByInsumoCategoriaAscInsumoNombreAsc())
                 .thenReturn(List.of(stock("Gasas", 0, 10), stock("Guantes", 4, 10), stock("Suero", 50, 10)));
     }
@@ -155,5 +158,47 @@ class TableroServiceTest {
         assertEquals(1, equipos.get("total"));
         assertEquals(1, fuera.size());
         assertEquals("ECG-2024-0011", fuera.get(0).get("numeroSerie"));
+    }
+
+    // ─── Fuentes de las métricas del Asistente IA ────────────────────────
+
+    @Test
+    void elStockParaMetricasClasificaCadaInsumoSinNombres() {
+        List<TableroService.StockParaMetricas> stock = service.listarStockParaMetricas();
+
+        String categoria = CategoriaInsumo.values()[0].name();
+        assertEquals(List.of(
+                new TableroService.StockParaMetricas(categoria, "SIN_STOCK"),
+                new TableroService.StockParaMetricas(categoria, "BAJO_MINIMO"),
+                new TableroService.StockParaMetricas(categoria, "SUFICIENTE")), stock);
+    }
+
+    @Test
+    void lasReposicionesParaMetricasSoloTraenLasDelRango() {
+        LocalDateTime dentro = LocalDateTime.of(2026, 12, 5, 10, 0);
+        when(solicitudRepository.findAll()).thenReturn(List.of(
+                solicitud(true, EstadoReposicion.PARCIAL, dentro, null),
+                solicitud(false, EstadoReposicion.COMPLETADA, LocalDateTime.of(2026, 10, 1, 10, 0), null)));
+
+        List<TableroService.ReposicionParaMetricas> enRango = service.listarReposicionesParaMetricas(
+                LocalDateTime.of(2026, 12, 1, 3, 0), LocalDateTime.of(2026, 12, 8, 3, 0));
+
+        assertEquals(List.of(new TableroService.ReposicionParaMetricas(dentro, "PARCIAL", true)), enRango);
+    }
+
+    @Test
+    void losConsumosParaMetricasTraenFechaCategoriaYUnidades() {
+        LocalDateTime fecha = LocalDateTime.of(2026, 12, 5, 10, 0);
+        LocalDateTime desde = LocalDateTime.of(2026, 12, 1, 3, 0);
+        LocalDateTime hasta = LocalDateTime.of(2026, 12, 8, 3, 0);
+        List<Object[]> filas = new java.util.ArrayList<>();
+        filas.add(new Object[]{fecha, CategoriaInsumo.MEDICACION, 3});
+        filas.add(new Object[]{fecha, null, null});
+        when(consumoRepository.listarParaMetricas(desde, hasta)).thenReturn(filas);
+
+        assertEquals(List.of(
+                new TableroService.ConsumoParaMetricas(fecha, "MEDICACION", 3),
+                new TableroService.ConsumoParaMetricas(fecha, null, 0)),
+                service.listarConsumosParaMetricas(desde, hasta));
     }
 }

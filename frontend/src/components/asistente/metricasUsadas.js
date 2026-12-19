@@ -8,6 +8,9 @@ const DIMENSIONES = {
   prioridad: 'prioridad',
   estado: 'estado',
   tipo_equipo: 'tipo de equipo',
+  categoria: 'categoría',
+  situacion_stock: 'situación de stock',
+  tipo_solicitud: 'tipo de pedido',
 };
 
 const legible = (codigo) => {
