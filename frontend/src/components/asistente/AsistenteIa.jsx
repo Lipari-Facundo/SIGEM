@@ -9,6 +9,14 @@ import TextoIa from './TextoIa';
 import { MAX_LARGO, nuevoId, pedidoDesdeConversacion } from './conversacion';
 import './AsistenteIa.css';
 
+// HU-08: solo usan métricas del catálogo (CatalogoMetricasIa).
+const SUGERENCIAS = [
+  '¿Cuántos incidentes hubo por día en el período?',
+  'Armá un informe de incidentes por prioridad y estado',
+  '¿Cómo evolucionaron los incidentes de prioridad alta por semana?',
+  '¿En qué estado está la flota de móviles hoy?',
+  'Informe de equipos médicos por tipo y estado',
+];
 
 /**
  * Asistente IA del Tablero gerencial (solo DIR). La conversación vive solo en el estado de este
@@ -122,6 +130,18 @@ export default function AsistenteIa({ desde, hasta, iaHabilitada, onCerrar }) {
           <p className="asistente-ia__aviso" role="status">
             La IA no está configurada en este servidor. El resto del Tablero funciona normalmente.
           </p>
+        )}
+        {mensajes.length === 0 && !deshabilitado && (
+          <div className="asistente-ia__sugerencias">
+            <p>Probá con alguna de estas preguntas:</p>
+            <ul>
+              {SUGERENCIAS.map((sugerencia) => (
+                <li key={sugerencia}>
+                  <button type="button" onClick={() => enviar(sugerencia)} disabled={generando}>{sugerencia}</button>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         {mensajes.map((m) => (
           <div key={m.id} className={`asistente-ia__mensaje asistente-ia__mensaje--${m.rol}${m.respuesta?.tipo === 'informe' ? ' asistente-ia__mensaje--informe' : ''}${m.error ? ' asistente-ia__mensaje--error' : ''}`}>
