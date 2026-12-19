@@ -294,3 +294,10 @@
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
+
+/* HU-05 / HU-06: descargas del informe */
+.asistente-informe__acciones {
+  display: flex;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-2);
+}

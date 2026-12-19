@@ -1,3 +1,7 @@
+import Button from '../ui/Button';
+import { useAuth } from '../../context/AuthContext';
+import { exportarPdf } from './exportarInforme';
+import { AVISO_INFORME } from './metricasUsadas';
 import TextoIa from './TextoIa';
 
 const formatoNumero = new Intl.NumberFormat('es-AR');
@@ -7,12 +11,17 @@ const celda = (valor) => (typeof valor === 'number' ? formatoNumero.format(valor
 
 /** Informe del Asistente IA: título, período, tablas armadas por el backend y análisis. Sin gráficos. */
 export default function MensajeInforme({ respuesta }) {
+  const { user } = useAuth();
+  const emitidoPor = `${`${user?.nombre || ''} ${user?.apellido || ''}`.trim() || user?.username || ''} (${user?.rol || ''})`;
   return (
     <article className="asistente-informe" aria-label={`Informe: ${respuesta.titulo}`}>
       <header>
         <span className="asistente-informe__marca">Generado con IA</span>
         <h3>{respuesta.titulo}</h3>
         {respuesta.periodo && <p className="asistente-informe__periodo">Período: {respuesta.periodo}</p>}
+        <div className="asistente-informe__acciones">
+          <Button variant="secondary" size="sm" onClick={() => exportarPdf(respuesta, emitidoPor)}>PDF</Button>
+        </div>
       </header>
 
       {(respuesta.secciones || []).map((seccion, i) => (
@@ -51,10 +60,7 @@ export default function MensajeInforme({ respuesta }) {
           <TextoIa texto={respuesta.analisis} />
         </section>
       )}
-      <p className="asistente-informe__aviso">
-        Las tablas salen de la base de SIGEM; el análisis lo escribió la IA. Verificá las cifras antes de decidir.
-        Los grupos de 1 o 2 casos se muestran como "menos de 3".
-      </p>
+      <p className="asistente-informe__aviso">{AVISO_INFORME}</p>
     </article>
   );
 }
