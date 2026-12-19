@@ -386,7 +386,7 @@ class ChatIaServiceTest {
     @Test
     void deLasGuardiasALaIaLeLleganNombreYHorasPeroNingunOtroDatoDelPersonal() throws Exception {
         lenient().when(tableroService.listarGuardiasParaMetricas(any(), any())).thenReturn(List.of(
-                new TableroService.GuardiaParaMetricas(LocalDateTime.parse("2026-12-10T10:00"), "sperez", "Sofía Pérez", "MOVIL", 12)));
+                new TableroService.GuardiaParaMetricas(LocalDateTime.parse("2026-12-10T10:00"), "sperez", "Sofía Pérez", "ENF", "MOVIL", 12)));
         clienteIa.guion(consultar("u1", mapa("metrica", "horas_guardia_por_persona")), texto("Sofía Pérez hizo 12 horas."));
 
         service.responder(pregunta("¿Quién hizo más horas de guardia?"));

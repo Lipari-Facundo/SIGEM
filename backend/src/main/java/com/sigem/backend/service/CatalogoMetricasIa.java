@@ -65,7 +65,8 @@ public class CatalogoMetricasIa {
             "movil", "Móvil",
             "insumo", "Insumo",
             "persona", "Persona",
-            "tipo_guardia", "Tipo de guardia");
+            "tipo_guardia", "Tipo de guardia",
+            "rol", "Rol");
 
     /** Cuántas filas muestran las métricas de ranking; el resto se suma en "Otros (n)". */
     static final int FILAS_RANKING = 10;
@@ -93,6 +94,9 @@ public class CatalogoMetricasIa {
     static final Map<String, String> ETIQUETA_ESTADO_REPOSICION = mapa(
             "PENDIENTE", "Pendiente", "EN_PROCESO", "En proceso", "PARCIAL", "Parcial", "COMPLETADA", "Completada",
             "RECHAZADA", "Rechazada", "CANCELADA", "Cancelada");
+    static final Map<String, String> ETIQUETA_ROL_PERSONAL = mapa(
+            "ENF", "Enfermería", "JEF", "Jefatura de enfermería", "DES", "Despacho",
+            "ADM", "Administración", "DIR", "Dirección");
     static final Map<String, String> ETIQUETA_TIPO_GUARDIA = mapa(
             "MOVIL", "Guardia de móvil", "CENTRAL", "Guardia central");
     static final Map<String, String> ETIQUETA_TIPO_SOLICITUD = mapa(
@@ -205,9 +209,11 @@ public class CatalogoMetricasIa {
                     "Ranking del personal (nombre y apellido) según las horas de guardia finalizadas que empezaron "
                             + "en el período, de mayor a menor: los " + FILAS_RANKING + " primeros y el resto sumado en "
                             + "\"Otros\". Sirve para saber quién hizo más horas de guardia. Horas redondeadas por guardia. "
-                            + "Se puede desglosar por tipo de guardia (móvil o central) o mes y filtrar por tipo.",
-                    List.of("persona"), List.of("tipo_guardia", "mes"),
-                    filtros("tipo_guardia", ETIQUETA_TIPO_GUARDIA, null, null),
+                            + "Para \"el enfermero con más horas\" filtrá por rol ENF (Enfermería); JEF es Jefatura de "
+                            + "enfermería. Se puede desglosar por rol, tipo de guardia (móvil o central) o mes y filtrar "
+                            + "por rol o tipo de guardia.",
+                    List.of("persona"), List.of("rol", "tipo_guardia", "mes"),
+                    filtros("rol", ETIQUETA_ROL_PERSONAL, "tipo_guardia", ETIQUETA_TIPO_GUARDIA),
                     true, CatalogoMetricasIa::hechosGuardias).conUnidad("Horas").enRanking()
     );
 
@@ -558,6 +564,7 @@ public class CatalogoMetricasIa {
                     valores.put("persona", g.usuario() == null ? new Valor("~", "SIN_DATO", "Sin dato")
                             : new Valor(g.persona(), g.usuario(), g.persona()));
                     valores.put("tipo_guardia", valorDe(g.tipo(), ETIQUETA_TIPO_GUARDIA));
+                    valores.put("rol", valorDe(g.rol(), ETIQUETA_ROL_PERSONAL));
                     return new Hecho(valores, g.horas());
                 })
                 .toList();

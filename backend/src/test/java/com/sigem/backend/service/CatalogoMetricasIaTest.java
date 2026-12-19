@@ -389,9 +389,9 @@ class CatalogoMetricasIaTest {
     void horasDeGuardiaPorPersonaRankeaConNombreYHorasExactas() {
         LocalDateTime inicio = LocalDateTime.parse("2026-12-10T10:00");
         when(tableroService.listarGuardiasParaMetricas(any(), any())).thenReturn(List.of(
-                new TableroService.GuardiaParaMetricas(inicio, "sperez", "Sofía Pérez", "MOVIL", 12),
-                new TableroService.GuardiaParaMetricas(inicio, "sperez", "Sofía Pérez", "CENTRAL", 24),
-                new TableroService.GuardiaParaMetricas(inicio, "dfernandez", "Diego Fernández", "MOVIL", 1)));
+                new TableroService.GuardiaParaMetricas(inicio, "sperez", "Sofía Pérez", "ENF", "MOVIL", 12),
+                new TableroService.GuardiaParaMetricas(inicio, "sperez", "Sofía Pérez", "ENF", "CENTRAL", 24),
+                new TableroService.GuardiaParaMetricas(inicio, "dfernandez", "Diego Fernández", "JEF", "MOVIL", 1)));
 
         SeccionInformeDTO tabla = tabla(consulta("horas_guardia_por_persona", null, null,
                 LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
@@ -403,6 +403,16 @@ class CatalogoMetricasIaTest {
         SeccionInformeDTO central = tabla(consulta("horas_guardia_por_persona", List.of("persona", "tipo_guardia"),
                 Map.of("tipo_guardia", "central"), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
         assertEquals(List.of(List.of("Sofía Pérez", 24L, 24L)), central.getFilas());
+
+        // El rol responde "qué enfermero hizo más horas": como filtro y como desglose.
+        SeccionInformeDTO enfermeria = tabla(consulta("horas_guardia_por_persona", null,
+                Map.of("rol", "ENF"), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
+        assertEquals(List.of(List.of("Sofía Pérez", 36L)), enfermeria.getFilas());
+        SeccionInformeDTO porRol = tabla(consulta("horas_guardia_por_persona", List.of("persona", "rol"), null,
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
+        assertTrue(porRol.getColumnas().containsAll(List.of("Persona", "Enfermería", "Jefatura de enfermería")),
+                porRol.getColumnas().toString());
+        assertEquals(List.of("Total", 36L, 1L, 37L), porRol.getTotales());
     }
 
     // ─── Período por defecto ─────────────────────────────────────────────

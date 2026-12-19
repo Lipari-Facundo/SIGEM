@@ -160,7 +160,7 @@ public class TableroService {
     public record ReposicionParaMetricas(LocalDateTime fecha, String estado, boolean interna) {}
 
     /** Una guardia finalizada: {@code usuario} sirve solo para agrupar y no se le envía a la IA. */
-    public record GuardiaParaMetricas(LocalDateTime inicio, String usuario, String persona, String tipo, long horas) {}
+    public record GuardiaParaMetricas(LocalDateTime inicio, String usuario, String persona, String rol, String tipo, long horas) {}
 
     /**
      * Guardias finalizadas que empezaron en [desde, hasta) (UTC), con sus horas redondeadas. Las activas no
@@ -175,6 +175,7 @@ public class TableroService {
                     long minutos = Duration.between(inicio, (LocalDateTime) fila[1]).toMinutes();
                     String persona = (Objects.toString(fila[4], "") + " " + Objects.toString(fila[5], "")).trim();
                     return new GuardiaParaMetricas(inicio, (String) fila[3], persona.isEmpty() ? (String) fila[3] : persona,
+                            fila[6] == null ? null : ((com.sigem.backend.model.Rol) fila[6]).name(),
                             fila[2] == null ? null : ((TipoGuardia) fila[2]).name(), Math.round(minutos / 60.0));
                 })
                 .toList();

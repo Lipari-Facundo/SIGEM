@@ -210,11 +210,11 @@ class TableroServiceTest {
         LocalDateTime hasta = LocalDateTime.of(2026, 12, 8, 3, 0);
         LocalDateTime inicio = LocalDateTime.of(2026, 12, 5, 10, 0);
         List<Object[]> filas = new java.util.ArrayList<>();
-        filas.add(new Object[]{inicio, inicio.plusHours(11).plusMinutes(50), com.sigem.backend.model.TipoGuardia.MOVIL, "sperez", "Sofía", "Pérez"});
-        filas.add(new Object[]{inicio, null, com.sigem.backend.model.TipoGuardia.CENTRAL, "lgomez", "Laura", "Gómez"});
+        filas.add(new Object[]{inicio, inicio.plusHours(11).plusMinutes(50), com.sigem.backend.model.TipoGuardia.MOVIL, "sperez", "Sofía", "Pérez", com.sigem.backend.model.Rol.ENF});
+        filas.add(new Object[]{inicio, null, com.sigem.backend.model.TipoGuardia.CENTRAL, "lgomez", "Laura", "Gómez", com.sigem.backend.model.Rol.JEF});
         when(guardiaRepository.listarParaMetricas(desde, hasta)).thenReturn(filas);
 
-        assertEquals(List.of(new TableroService.GuardiaParaMetricas(inicio, "sperez", "Sofía Pérez", "MOVIL", 12)),
+        assertEquals(List.of(new TableroService.GuardiaParaMetricas(inicio, "sperez", "Sofía Pérez", "ENF", "MOVIL", 12)),
                 service.listarGuardiasParaMetricas(desde, hasta));
     }
 }

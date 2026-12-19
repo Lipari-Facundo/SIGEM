@@ -15,6 +15,7 @@ const DIMENSIONES = {
   insumo: 'insumo',
   persona: 'persona',
   tipo_guardia: 'tipo de guardia',
+  rol: 'rol',
 };
 
 const legible = (codigo) => {

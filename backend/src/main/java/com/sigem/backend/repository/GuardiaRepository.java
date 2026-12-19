@@ -40,10 +40,10 @@ public interface GuardiaRepository extends JpaRepository<Guardia, Long> {
     Optional<Guardia> findByIdAndEstadoAndTipoGuardia(Long id, GuardiaEstado estado, TipoGuardia tipoGuardia);
 
     /**
-     * Inicio, fin, tipo y quién hizo cada guardia que empezó en [desde, hasta) (UTC), para la métrica de
-     * horas de guardia del Asistente IA. Solo usuario, nombre y apellido: ningún otro dato de la persona.
+     * Inicio, fin, tipo, quién hizo cada guardia y su rol que empezó en [desde, hasta) (UTC), para la métrica de
+     * horas de guardia del Asistente IA. Solo usuario, nombre, apellido y rol: ningún otro dato de la persona.
      */
-    @Query("SELECT g.fechaInicio, g.fechaFin, g.tipoGuardia, u.username, u.nombre, u.apellido " +
+    @Query("SELECT g.fechaInicio, g.fechaFin, g.tipoGuardia, u.username, u.nombre, u.apellido, u.rol " +
            "FROM Guardia g JOIN g.enfermero u WHERE g.fechaInicio >= :desde AND g.fechaInicio < :hasta")
     List<Object[]> listarParaMetricas(@Param("desde") LocalDateTime desde, @Param("hasta") LocalDateTime hasta);
 }
