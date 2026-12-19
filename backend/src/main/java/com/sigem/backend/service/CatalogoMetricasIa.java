@@ -66,7 +66,19 @@ public class CatalogoMetricasIa {
             "insumo", "Insumo",
             "persona", "Persona",
             "tipo_guardia", "Tipo de guardia",
-            "rol", "Rol");
+            "rol", "Rol",
+            "dia_semana", "Día de la semana",
+            "franja_horaria", "Franja horaria",
+            "hora", "Hora",
+            "asignacion", "Asignación",
+            "base", "Base operativa",
+            "tipo_movil", "Tipo de móvil",
+            "turno", "Turno",
+            "cierre", "Cierre de la guardia",
+            "tipo_movimiento", "Tipo de movimiento",
+            "tipo_asignacion", "Tipo de evento",
+            "resultado", "Resultado",
+            "tipo_mantenimiento", "Tipo de mantenimiento");
 
     /** Cuántas filas muestran las métricas de ranking; el resto se suma en "Otros (n)". */
     static final int FILAS_RANKING = 10;
@@ -102,6 +114,40 @@ public class CatalogoMetricasIa {
             "MOVIL", "Guardia de móvil", "CENTRAL", "Guardia central");
     static final Map<String, String> ETIQUETA_TIPO_SOLICITUD = mapa(
             "MOVIL", "Pedido de móvil", "INTERNA", "Solicitud interna");
+    static final Map<String, String> ETIQUETA_ASIGNACION = mapa(
+            "CON_MOVIL", "Con móvil asignado", "SIN_MOVIL", "Sin móvil asignado");
+    static final Map<String, String> ETIQUETA_TIPO_MOVIL = mapa(
+            "AMBULANCIA_UTIM", "Ambulancia UTIM", "AMBULANCIA_TRASLADO", "Ambulancia de traslado",
+            "VEHICULO_APOYO", "Vehículo de apoyo", "OTRO", "Otro");
+    static final Map<String, String> ETIQUETA_PRIORIDAD_REPOSICION = mapa(
+            "URGENTE", "Urgente", "NORMAL", "Normal", "PROGRAMADA", "Programada");
+    static final Map<String, String> ETIQUETA_TURNO = turnos();
+    static final Map<String, String> ETIQUETA_CIERRE_GUARDIA = mapa(
+            "NORMAL", "Cerrada a tiempo", "EXCEDIDA", "Cerrada después del turno",
+            "AUTOMATICA", "Cerrada automáticamente", "EN_CURSO", "En curso");
+    static final Map<String, String> ETIQUETA_TIPO_MOVIMIENTO = mapa(
+            "ALTA", "Alta inicial", "INGRESO", "Ingreso", "AJUSTE_POSITIVO", "Ajuste positivo",
+            "AJUSTE_NEGATIVO", "Ajuste negativo", "ENTREGA_REPOSICION", "Entrega por reposición");
+    static final Map<String, String> ETIQUETA_TIPO_ASIGNACION = mapa(
+            "ASIGNACION_INICIAL", "Asignación inicial", "RECHAZO", "Rechazo",
+            "REASIGNACION_DESPACHADOR", "Reasignación del despacho", "CANCELACION", "Cancelación",
+            "FIN_DE_TURNO", "Fin de turno");
+    static final Map<String, String> ETIQUETA_RESULTADO_CONTROL = mapa(
+            "CONFORME", "Conforme", "CON_NOVEDADES", "Con novedades");
+    static final Map<String, String> ETIQUETA_TIPO_MANTENIMIENTO = mapa(
+            "PREVENTIVO", "Preventivo", "CORRECTIVO", "Correctivo");
+    private static final String[] DIAS_SEMANA = {"Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"};
+    static final Map<String, String> ETIQUETA_FRANJA = mapa(
+            "MADRUGADA", "Madrugada (0 a 6 h)", "MANANA", "Mañana (6 a 12 h)", "TARDE", "Tarde (12 a 18 h)",
+            "NOCHE", "Noche (18 a 24 h)");
+
+    private static Map<String, String> turnos() {
+        Map<String, String> turnos = new LinkedHashMap<>();
+        for (com.sigem.backend.model.TurnoGuardia t : com.sigem.backend.model.TurnoGuardia.values()) {
+            turnos.put(t.getCodigo(), t.getEtiqueta());
+        }
+        return turnos;
+    }
 
     // ─── Métricas ────────────────────────────────────────────────────────
 
@@ -141,26 +187,34 @@ public class CatalogoMetricasIa {
 
     private static final List<DefinicionMetrica> METRICAS = List.of(
             new DefinicionMetrica("incidentes_por_periodo", "Incidentes por período",
-                    "Cantidad de incidentes registrados (por fecha de asignación) agrupados por día, semana o mes. "
-                            + "Se puede desglosar por prioridad o estado y filtrar por prioridad o estado.",
-                    List.of("dia", "semana", "mes"), List.of("prioridad", "estado"),
+                    "Cantidad de incidentes registrados (por fecha de asignación) agrupados por día, semana, mes, día "
+                            + "de la semana, franja horaria (madrugada, mañana, tarde, noche) u hora, en hora de Argentina. "
+                            + "Sirve para saber qué días y horarios concentran más incidentes. Se puede desglosar por "
+                            + "prioridad, estado, día de la semana o franja horaria y filtrar por prioridad o estado.",
+                    List.of("dia", "semana", "mes", "dia_semana", "franja_horaria", "hora"),
+                    List.of("prioridad", "estado", "dia_semana", "franja_horaria"),
                     filtros("prioridad", ETIQUETA_PRIORIDAD, "estado", ETIQUETA_ESTADO_INCIDENTE),
                     true, CatalogoMetricasIa::hechosIncidentes).protegida(),
             new DefinicionMetrica("incidentes_por_prioridad", "Incidentes por prioridad",
                     "Cantidad de incidentes del período por prioridad (alta, media, baja). "
                             + "Se puede desglosar por estado o mes y filtrar por estado.",
-                    List.of("prioridad"), List.of("estado", "mes"),
+                    List.of("prioridad"), List.of("estado", "mes", "dia_semana", "franja_horaria"),
                     filtros("estado", ETIQUETA_ESTADO_INCIDENTE, null, null),
                     true, CatalogoMetricasIa::hechosIncidentes).protegida(),
             new DefinicionMetrica("incidentes_por_estado", "Incidentes por estado",
                     "Cantidad de incidentes del período por estado (pendiente, en proceso, finalizado, cancelado, etc.). "
-                            + "Se puede desglosar por prioridad o mes y filtrar por prioridad.",
-                    List.of("estado"), List.of("prioridad", "mes"),
-                    filtros("prioridad", ETIQUETA_PRIORIDAD, null, null),
+                            + "El desglose asignacion separa los que tuvieron móvil de los que no (por ejemplo, cancelados "
+                            + "antes de asignar uno). Se puede desglosar por prioridad, mes, asignación, día de la semana o "
+                            + "franja horaria y filtrar por prioridad, estado o asignación.",
+                    List.of("estado"), List.of("prioridad", "mes", "asignacion", "dia_semana", "franja_horaria"),
+                    filtros("prioridad", ETIQUETA_PRIORIDAD, "estado", ETIQUETA_ESTADO_INCIDENTE, "asignacion", ETIQUETA_ASIGNACION),
                     true, CatalogoMetricasIa::hechosIncidentes).protegida(),
             new DefinicionMetrica("flota_por_estado", "Flota por estado",
-                    "Cantidad de móviles (ambulancias) por estado en este momento. No depende del período.",
-                    List.of("estado"), List.of(), Map.of(),
+                    "Cantidad de móviles (ambulancias) por estado en este momento. Se puede agrupar o desglosar por "
+                            + "tipo de móvil (UTIM, traslado, apoyo) o base operativa y filtrar por estado o tipo. "
+                            + "No depende del período.",
+                    List.of("estado", "tipo_movil", "base"), List.of("estado", "tipo_movil", "base"),
+                    filtros("estado", ETIQUETA_ESTADO_MOVIL, "tipo_movil", ETIQUETA_TIPO_MOVIL),
                     false, (catalogo, periodo) -> catalogo.hechosFlota()),
             new DefinicionMetrica("equipos_medicos_por_estado", "Equipos médicos por estado",
                     "Cantidad de equipos médicos (electrocardiógrafos, cardiodesfibriladores, respiradores) por estado "
@@ -186,17 +240,19 @@ public class CatalogoMetricasIa {
             new DefinicionMetrica("reposiciones_por_estado", "Pedidos de reposición por estado",
                     "Cantidad de pedidos de reposición del período por estado (pendiente, en proceso, parcial, "
                             + "completada, rechazada, cancelada). Incluye pedidos de móviles y solicitudes internas: se puede "
-                            + "agrupar o desglosar por tipo de pedido o mes y filtrar por estado o tipo.",
-                    List.of("estado", "tipo_solicitud", "mes"), List.of("tipo_solicitud", "mes", "estado"),
-                    filtros("estado", ETIQUETA_ESTADO_REPOSICION, "tipo_solicitud", ETIQUETA_TIPO_SOLICITUD),
+                            + "agrupar o desglosar por tipo de pedido o mes, agrupar por móvil (qué móviles piden más), "
+                            + "desglosar por prioridad (urgente, normal, programada) y filtrar por estado, tipo o prioridad.",
+                    List.of("estado", "tipo_solicitud", "mes", "movil"), List.of("tipo_solicitud", "mes", "estado", "prioridad"),
+                    filtros("estado", ETIQUETA_ESTADO_REPOSICION, "tipo_solicitud", ETIQUETA_TIPO_SOLICITUD,
+                            "prioridad", ETIQUETA_PRIORIDAD_REPOSICION),
                     true, CatalogoMetricasIa::hechosReposiciones),
             new DefinicionMetrica("incidentes_por_movil", "Incidentes por móvil",
                     "Ranking de móviles (por número interno) según la cantidad de incidentes del período, de mayor a "
                             + "menor: los " + FILAS_RANKING + " primeros y el resto sumado en \"Otros\". Sirve para saber qué "
                             + "móvil atendió más incidentes. Solo cuenta incidentes con móvil asignado: los cancelados "
-                            + "antes de asignar uno no figuran. Se puede desglosar por prioridad, estado o mes y filtrar "
-                            + "por prioridad o estado.",
-                    List.of("movil"), List.of("prioridad", "estado", "mes"),
+                            + "antes de asignar uno no figuran. Agrupado por base da los incidentes de cada base operativa. "
+                            + "Se puede desglosar por prioridad, estado o mes y filtrar por prioridad o estado.",
+                    List.of("movil", "base"), List.of("prioridad", "estado", "mes"),
                     filtros("prioridad", ETIQUETA_PRIORIDAD, "estado", ETIQUETA_ESTADO_INCIDENTE),
                     true, CatalogoMetricasIa::hechosIncidentesConMovil).protegida().enRanking(),
             new DefinicionMetrica("consumo_por_insumo", "Consumo por insumo",
@@ -211,23 +267,81 @@ public class CatalogoMetricasIa {
                             + "en el período, de mayor a menor: los " + FILAS_RANKING + " primeros y el resto sumado en "
                             + "\"Otros\". Sirve para saber quién hizo más horas de guardia. Horas redondeadas por guardia. "
                             + "Para \"el enfermero con más horas\" filtrá por rol ENF (Enfermería); JEF es Jefatura de "
-                            + "enfermería. Se puede desglosar por rol, tipo de guardia (móvil o central) o mes y filtrar "
-                            + "por rol o tipo de guardia.",
-                    List.of("persona"), List.of("rol", "tipo_guardia", "mes"),
-                    filtros("rol", ETIQUETA_ROL_PERSONAL, "tipo_guardia", ETIQUETA_TIPO_GUARDIA),
-                    true, CatalogoMetricasIa::hechosGuardias).conUnidad("Horas").enRanking()
+                            + "enfermería. Se puede desglosar por rol, tipo de guardia (móvil o central), turno o mes y "
+                            + "filtrar por rol, tipo de guardia o turno.",
+                    List.of("persona"), List.of("rol", "tipo_guardia", "turno", "mes"),
+                    filtros("rol", ETIQUETA_ROL_PERSONAL, "tipo_guardia", ETIQUETA_TIPO_GUARDIA, "turno", ETIQUETA_TURNO),
+                    true, CatalogoMetricasIa::hechosGuardias).conUnidad("Horas").enRanking(),
+            new DefinicionMetrica("guardias_por_cierre", "Guardias por forma de cierre",
+                    "Cantidad de guardias que empezaron en el período según cómo terminaron: cerradas a tiempo, "
+                            + "después del turno (turno excedido), cerradas automáticamente por el sistema, o todavía en "
+                            + "curso. Se puede agrupar por tipo de guardia, turno o mes, desglosar por tipo, turno, rol o "
+                            + "mes y filtrar por cierre, tipo o rol. No muestra personas.",
+                    List.of("cierre", "tipo_guardia", "turno", "mes"), List.of("cierre", "tipo_guardia", "turno", "rol", "mes"),
+                    filtros("cierre", ETIQUETA_CIERRE_GUARDIA, "tipo_guardia", ETIQUETA_TIPO_GUARDIA, "rol", ETIQUETA_ROL_PERSONAL),
+                    true, CatalogoMetricasIa::hechosCierresGuardia),
+            new DefinicionMetrica("consumo_por_movil", "Consumo de insumos por móvil",
+                    "Ranking de móviles según las unidades de insumos que consumieron en el período, de mayor a menor, "
+                            + "incluidos los que no consumieron. Sirve para saber qué móvil consume más. Se puede desglosar "
+                            + "por categoría o mes y filtrar por categoría.",
+                    List.of("movil"), List.of("categoria", "mes"),
+                    filtros("categoria", ETIQUETA_CATEGORIA_INSUMO),
+                    true, CatalogoMetricasIa::hechosConsumoConMovil).conUnidad("Unidades").enRanking(),
+            new DefinicionMetrica("stock_por_insumo", "Stock actual por insumo",
+                    "Unidades en stock de cada insumo del depósito central en este momento; cada fila muestra también "
+                            + "su mínimo. Ranking: con orden menor da los insumos con menos stock. Se puede desglosar por "
+                            + "situación de stock y filtrar por situación (sin stock, bajo mínimo, suficiente) o categoría. "
+                            + "No depende del período.",
+                    List.of("insumo"), List.of("situacion_stock"),
+                    filtros("situacion_stock", ETIQUETA_SITUACION_STOCK, "categoria", ETIQUETA_CATEGORIA_INSUMO),
+                    false, (catalogo, periodo) -> catalogo.hechosStockPorInsumo()).conUnidad("Unidades en stock").enRanking(),
+            new DefinicionMetrica("movimientos_deposito", "Movimientos del depósito central",
+                    "Unidades que entraron o salieron del depósito central en el período, por tipo de movimiento: alta "
+                            + "inicial, ingreso, ajuste positivo, ajuste negativo o entrega por reposición. Se puede agrupar "
+                            + "por categoría o mes, desglosar por categoría, mes o tipo y filtrar por tipo o categoría.",
+                    List.of("tipo_movimiento", "categoria", "mes"), List.of("categoria", "mes", "tipo_movimiento"),
+                    filtros("tipo_movimiento", ETIQUETA_TIPO_MOVIMIENTO, "categoria", ETIQUETA_CATEGORIA_INSUMO),
+                    true, CatalogoMetricasIa::hechosMovimientos).conUnidad("Unidades"),
+            new DefinicionMetrica("asignaciones_por_tipo", "Asignaciones de incidentes por tipo",
+                    "Cantidad de eventos de asignación de incidentes en el período: asignación inicial, rechazo del "
+                            + "equipo, reasignación del despacho, cancelación o fin de turno. Sirve para saber cuántos "
+                            + "incidentes se rechazaron o reasignaron. Se puede agrupar por móvil o mes, desglosar por tipo "
+                            + "o mes y filtrar por tipo.",
+                    List.of("tipo_asignacion", "movil", "mes"), List.of("tipo_asignacion", "mes"),
+                    filtros("tipo_asignacion", ETIQUETA_TIPO_ASIGNACION),
+                    true, CatalogoMetricasIa::hechosAsignaciones).protegida(),
+            new DefinicionMetrica("controles_por_resultado", "Controles de móvil por resultado",
+                    "Cantidad de controles de móvil (revisión de insumos y equipos) hechos en el período, conformes o con "
+                            + "novedades. Se puede agrupar por móvil o mes, desglosar por resultado o mes y filtrar por resultado.",
+                    List.of("resultado", "movil", "mes"), List.of("resultado", "mes"),
+                    filtros("resultado", ETIQUETA_RESULTADO_CONTROL),
+                    true, CatalogoMetricasIa::hechosControles),
+            new DefinicionMetrica("faltantes_en_controles", "Faltantes encontrados en los controles",
+                    "Ranking de móviles según los faltantes de insumos encontrados en sus controles del período, de mayor "
+                            + "a menor, incluidos los que no tuvieron. Se puede desglosar por mes.",
+                    List.of("movil"), List.of("mes"), Map.of(),
+                    true, CatalogoMetricasIa::hechosFaltantes).conUnidad("Faltantes").enRanking(),
+            new DefinicionMetrica("mantenimientos_por_tipo", "Mantenimientos de equipos médicos",
+                    "Cantidad de mantenimientos de equipos médicos realizados en el período, preventivos o correctivos. "
+                            + "Se puede agrupar por tipo de equipo o mes, desglosar por tipo de equipo, mes o tipo de "
+                            + "mantenimiento y filtrar por tipo de mantenimiento o de equipo.",
+                    List.of("tipo_mantenimiento", "tipo_equipo", "mes"), List.of("tipo_equipo", "mes", "tipo_mantenimiento"),
+                    filtros("tipo_mantenimiento", ETIQUETA_TIPO_MANTENIMIENTO, "tipo_equipo", ETIQUETA_TIPO_EQUIPO),
+                    true, CatalogoMetricasIa::hechosMantenimientos)
     );
 
     private final IncidenteService incidenteService;
     private final MovilService movilService;
     private final TableroService tableroService;
+    private final DatosMetricasIaService datos;
     private final Clock clock;
 
     public CatalogoMetricasIa(IncidenteService incidenteService, MovilService movilService,
-                              TableroService tableroService, Clock clock) {
+                              TableroService tableroService, DatosMetricasIaService datos, Clock clock) {
         this.incidenteService = incidenteService;
         this.movilService = movilService;
         this.tableroService = tableroService;
+        this.datos = datos;
         this.clock = clock;
     }
 
@@ -355,7 +469,7 @@ public class CatalogoMetricasIa {
                             "insumo", valorLibre(i.insumo(), null),
                             "categoria", valorDe(i.categoria(), ETIQUETA_CATEGORIA_INSUMO))), 0))
                     .toList();
-            case "incidentes_por_movil" -> movilService.listarTodos().stream()
+            case "incidentes_por_movil", "consumo_por_movil", "faltantes_en_controles" -> movilService.listarTodos().stream()
                     .filter(m -> m.getNumeroInterno() != null && !m.getNumeroInterno().isBlank())
                     .map(m -> new Hecho(new LinkedHashMap<>(Map.of("movil", valorLibre(m.getNumeroInterno(), null))), 0))
                     .toList();
@@ -482,9 +596,11 @@ public class CatalogoMetricasIa {
 
     private static SeccionInformeDTO tablaCruzada(DefinicionMetrica metrica, String filasDim, String columnasDim,
                                                   List<Hecho> hechos, long total) {
-        List<Valor> columnas = new ArrayList<>(contar(hechos, columnasDim).keySet());
+        // Un registro en cero sin la dimensión de las filas (por ejemplo, un estado sin móviles) no arma fila ni columna.
+        List<Hecho> conFila = hechos.stream().filter(h -> h.valores().get(filasDim) != null).toList();
+        List<Valor> columnas = new ArrayList<>(contar(conFila, columnasDim).keySet());
         Map<Valor, List<Hecho>> porFila = new TreeMap<>(Comparator.comparing(Valor::orden));
-        hechos.forEach(h -> porFila.computeIfAbsent(h.valores().get(filasDim), k -> new ArrayList<>()).add(h));
+        conFila.forEach(h -> porFila.computeIfAbsent(h.valores().get(filasDim), k -> new ArrayList<>()).add(h));
 
         List<List<Object>> filas = new ArrayList<>();
         porFila.forEach((valorFila, hechosFila) -> {
@@ -496,7 +612,7 @@ public class CatalogoMetricasIa {
             filas.add(fila);
         });
 
-        Map<Valor, Long> totalesColumna = contar(hechos, columnasDim);
+        Map<Valor, Long> totalesColumna = contar(conFila, columnasDim);
         List<Object> totales = new ArrayList<>();
         totales.add("Total");
         columnas.forEach(c -> totales.add(cifra(metrica, totalesColumna.get(c))));
@@ -573,7 +689,12 @@ public class CatalogoMetricasIa {
                     Map<String, Valor> valores = valoresDeFecha(i.fecha());
                     valores.put("prioridad", valorDe(i.prioridad() == null ? null : i.prioridad().name(), ETIQUETA_PRIORIDAD));
                     valores.put("estado", valorDe(i.estado() == null ? null : i.estado().name(), ETIQUETA_ESTADO_INCIDENTE));
-                    if (i.movil() != null && !i.movil().isBlank()) valores.put("movil", valorLibre(i.movil(), null));
+                    boolean conMovil = i.movil() != null && !i.movil().isBlank();
+                    valores.put("asignacion", valorDe(conMovil ? "CON_MOVIL" : "SIN_MOVIL", ETIQUETA_ASIGNACION));
+                    if (conMovil) {
+                        valores.put("movil", valorLibre(i.movil(), null));
+                        valores.put("base", valorLibre(i.base(), "Sin base asignada"));
+                    }
                     return new Hecho(valores, 1);
                 })
                 .toList();
@@ -586,9 +707,22 @@ public class CatalogoMetricasIa {
 
     /** Día, semana y mes (en hora de Argentina) de una fecha guardada en UTC. */
     private static Map<String, Valor> valoresDeFecha(LocalDateTime fechaUtc) {
-        LocalDate dia = fechaUtc.atOffset(ZoneOffset.UTC).atZoneSameInstant(RelojConfig.ZONA_NEGOCIO).toLocalDate();
+        LocalDateTime local = fechaUtc.atOffset(ZoneOffset.UTC).atZoneSameInstant(RelojConfig.ZONA_NEGOCIO).toLocalDateTime();
+        Map<String, Valor> valores = valoresDeDia(local.toLocalDate());
+        int hora = local.getHour();
+        String franja = hora < 6 ? "MADRUGADA" : hora < 12 ? "MANANA" : hora < 18 ? "TARDE" : "NOCHE";
+        valores.put("franja_horaria", valorDe(franja, ETIQUETA_FRANJA));
+        valores.put("hora", new Valor(String.format("%02d", hora), String.valueOf(hora), hora + " h"));
+        return valores;
+    }
+
+    /** Día, semana, mes y día de la semana de una fecha ya en hora de Argentina. */
+    private static Map<String, Valor> valoresDeDia(LocalDate dia) {
         LocalDate lunes = dia.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         Map<String, Valor> valores = new LinkedHashMap<>();
+        int diaSemana = dia.getDayOfWeek().getValue();
+        valores.put("dia_semana", new Valor(String.valueOf(diaSemana), DIAS_SEMANA[diaSemana - 1].toUpperCase(Locale.ROOT),
+                DIAS_SEMANA[diaSemana - 1]));
         valores.put("dia", new Valor(dia.toString(), dia.toString(), dia.format(DD_MM_YYYY)));
         valores.put("semana", new Valor(lunes.toString(), lunes.toString(), "Semana del " + lunes.format(DD_MM_YYYY)));
         valores.put("mes", new Valor(dia.withDayOfMonth(1).toString(), dia.withDayOfMonth(1).toString(), dia.format(MM_YYYY)));
@@ -618,6 +752,7 @@ public class CatalogoMetricasIa {
                     Map<String, Valor> valores = valoresDeFecha(c.fecha());
                     valores.put("categoria", valorDe(c.categoria(), ETIQUETA_CATEGORIA_INSUMO));
                     valores.put("insumo", valorLibre(c.insumo(), "Sin dato"));
+                    if (c.movil() != null && !c.movil().isBlank()) valores.put("movil", valorLibre(c.movil(), null));
                     return new Hecho(valores, c.unidades());
                 })
                 .toList();
@@ -633,6 +768,7 @@ public class CatalogoMetricasIa {
                             : new Valor(g.persona(), g.usuario(), g.persona()));
                     valores.put("tipo_guardia", valorDe(g.tipo(), ETIQUETA_TIPO_GUARDIA));
                     valores.put("rol", valorDe(g.rol(), ETIQUETA_ROL_PERSONAL));
+                    valores.put("turno", valorDe(g.turno(), ETIQUETA_TURNO));
                     return new Hecho(valores, g.horas());
                 })
                 .toList();
@@ -645,6 +781,8 @@ public class CatalogoMetricasIa {
                     Map<String, Valor> valores = valoresDeFecha(r.fecha());
                     valores.put("estado", valorDe(r.estado(), ETIQUETA_ESTADO_REPOSICION));
                     valores.put("tipo_solicitud", valorDe(r.interna() ? "INTERNA" : "MOVIL", ETIQUETA_TIPO_SOLICITUD));
+                    valores.put("prioridad", valorDe(r.prioridad(), ETIQUETA_PRIORIDAD_REPOSICION));
+                    if (r.movil() != null && !r.movil().isBlank()) valores.put("movil", valorLibre(r.movil(), null));
                     return new Hecho(valores, 1);
                 })
                 .toList();
@@ -652,9 +790,112 @@ public class CatalogoMetricasIa {
 
     private List<Hecho> hechosFlota() {
         List<Hecho> hechos = new ArrayList<>();
-        movilService.contarPorEstado().forEach((estado, cantidad) ->
-                hechos.add(new Hecho(Map.of("estado", valorDe(estado, ETIQUETA_ESTADO_MOVIL)), cantidad == null ? 0 : cantidad)));
+        // Cada estado en cero, para que la tabla por estado muestre también los que no tienen móviles.
+        ETIQUETA_ESTADO_MOVIL.keySet().forEach(estado ->
+                hechos.add(new Hecho(Map.of("estado", valorDe(estado, ETIQUETA_ESTADO_MOVIL)), 0)));
+        for (com.sigem.backend.model.Movil m : movilService.listarTodos()) {
+            Map<String, Valor> valores = new LinkedHashMap<>();
+            valores.put("estado", valorDe(m.getEstadoMovil() == null ? null : m.getEstadoMovil().name(), ETIQUETA_ESTADO_MOVIL));
+            valores.put("tipo_movil", valorDe(m.getTipoMovil() == null ? null : m.getTipoMovil().name(), ETIQUETA_TIPO_MOVIL));
+            valores.put("base", valorLibre(m.getBaseOperativa(), "Sin base asignada"));
+            hechos.add(new Hecho(valores, 1));
+        }
         return hechos;
+    }
+
+    private List<Hecho> hechosConsumoConMovil(Periodo periodo) {
+        return hechosConsumo(periodo).stream().filter(h -> h.valores().containsKey("movil")).toList();
+    }
+
+    private List<Hecho> hechosCierresGuardia(Periodo periodo) {
+        return datos.listarCierresDeGuardia(inicioUtc(periodo), finExclusivoUtc(periodo)).stream()
+                .filter(g -> g.inicio() != null)
+                .map(g -> {
+                    String cierre = "ACTIVA".equals(g.estado()) ? "EN_CURSO"
+                            : g.cierreAutomatico() ? "AUTOMATICA" : g.turnoExcedido() ? "EXCEDIDA" : "NORMAL";
+                    Map<String, Valor> valores = valoresDeFecha(g.inicio());
+                    valores.put("cierre", valorDe(cierre, ETIQUETA_CIERRE_GUARDIA));
+                    valores.put("tipo_guardia", valorDe(g.tipo(), ETIQUETA_TIPO_GUARDIA));
+                    valores.put("turno", valorDe(g.turno(), ETIQUETA_TURNO));
+                    valores.put("rol", valorDe(g.rol(), ETIQUETA_ROL_PERSONAL));
+                    return new Hecho(valores, 1);
+                })
+                .toList();
+    }
+
+    private List<Hecho> hechosStockPorInsumo() {
+        return datos.listarStockPorInsumo().stream()
+                .filter(s -> s.insumo() != null && !s.insumo().isBlank())
+                .map(s -> {
+                    String situacion = s.actual() <= 0 ? "SIN_STOCK" : s.actual() <= s.minimo() ? "BAJO_MINIMO" : "SUFICIENTE";
+                    String nombre = s.insumo().trim();
+                    Map<String, Valor> valores = new LinkedHashMap<>();
+                    valores.put("insumo", new Valor(nombre, nombre, nombre + " (mínimo " + s.minimo() + ")"));
+                    valores.put("situacion_stock", valorDe(situacion, ETIQUETA_SITUACION_STOCK));
+                    valores.put("categoria", valorDe(s.categoria(), ETIQUETA_CATEGORIA_INSUMO));
+                    return new Hecho(valores, Math.max(s.actual(), 0));
+                })
+                .toList();
+    }
+
+    private List<Hecho> hechosMovimientos(Periodo periodo) {
+        return datos.listarMovimientosDeposito(inicioUtc(periodo), finExclusivoUtc(periodo)).stream()
+                .filter(m -> m.fecha() != null && ETIQUETA_TIPO_MOVIMIENTO.containsKey(m.tipo()) && m.cantidad() != 0)
+                .map(m -> {
+                    Map<String, Valor> valores = valoresDeFecha(m.fecha());
+                    valores.put("tipo_movimiento", valorDe(m.tipo(), ETIQUETA_TIPO_MOVIMIENTO));
+                    valores.put("categoria", valorDe(m.categoria(), ETIQUETA_CATEGORIA_INSUMO));
+                    return new Hecho(valores, Math.abs(m.cantidad()));
+                })
+                .toList();
+    }
+
+    private List<Hecho> hechosAsignaciones(Periodo periodo) {
+        return datos.listarAsignaciones(inicioUtc(periodo), finExclusivoUtc(periodo)).stream()
+                .filter(a -> a.fecha() != null)
+                .map(a -> {
+                    Map<String, Valor> valores = valoresDeFecha(a.fecha());
+                    valores.put("tipo_asignacion", valorDe(a.tipo(), ETIQUETA_TIPO_ASIGNACION));
+                    valores.put("movil", valorLibre(a.movil(), "Sin móvil"));
+                    return new Hecho(valores, 1);
+                })
+                .toList();
+    }
+
+    private List<Hecho> hechosControles(Periodo periodo) {
+        return datos.listarControles(inicioUtc(periodo), finExclusivoUtc(periodo)).stream()
+                .filter(c -> c.fecha() != null)
+                .map(c -> {
+                    Map<String, Valor> valores = valoresDeFecha(c.fecha());
+                    valores.put("resultado", valorDe(c.resultado(), ETIQUETA_RESULTADO_CONTROL));
+                    valores.put("movil", valorLibre(c.movil(), "Sin móvil"));
+                    return new Hecho(valores, 1);
+                })
+                .toList();
+    }
+
+    private List<Hecho> hechosFaltantes(Periodo periodo) {
+        return datos.listarControles(inicioUtc(periodo), finExclusivoUtc(periodo)).stream()
+                .filter(c -> c.fecha() != null && c.movil() != null && !c.movil().isBlank())
+                .map(c -> {
+                    Map<String, Valor> valores = valoresDeFecha(c.fecha());
+                    valores.put("movil", valorLibre(c.movil(), null));
+                    return new Hecho(valores, Math.max(c.faltantes(), 0));
+                })
+                .toList();
+    }
+
+    private List<Hecho> hechosMantenimientos(Periodo periodo) {
+        return datos.listarMantenimientos(periodo.desde(), periodo.hasta()).stream()
+                .filter(m -> m.fecha() != null)
+                .map(m -> {
+                    Map<String, Valor> valores = valoresDeDia(m.fecha());
+                    valores.put("tipo_mantenimiento", valorDe(m.tipo(), ETIQUETA_TIPO_MANTENIMIENTO));
+                    valores.put("tipo_equipo", ETIQUETA_TIPO_EQUIPO.containsKey(m.tipoEquipo())
+                            ? valorDe(m.tipoEquipo(), ETIQUETA_TIPO_EQUIPO) : valorLibre(m.tipoEquipo(), "Sin dato"));
+                    return new Hecho(valores, 1);
+                })
+                .toList();
     }
 
     private List<Hecho> hechosEquipos() {
@@ -688,11 +929,13 @@ public class CatalogoMetricasIa {
         return mapa;
     }
 
-    private static Map<String, Map<String, String>> filtros(String dim1, Map<String, String> valores1,
-                                                            String dim2, Map<String, String> valores2) {
+    /** Pares dimensión, valores admitidos; un par con dimensión null se ignora. */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Map<String, String>> filtros(Object... pares) {
         Map<String, Map<String, String>> filtros = new LinkedHashMap<>();
-        filtros.put(dim1, valores1);
-        if (dim2 != null) filtros.put(dim2, valores2);
+        for (int i = 0; i + 1 < pares.length; i += 2) {
+            if (pares[i] != null) filtros.put((String) pares[i], (Map<String, String>) pares[i + 1]);
+        }
         return filtros;
     }
 

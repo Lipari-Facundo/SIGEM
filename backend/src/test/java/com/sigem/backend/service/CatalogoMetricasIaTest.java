@@ -1,6 +1,8 @@
 package com.sigem.backend.service;
 
 import com.sigem.backend.model.Movil;
+import com.sigem.backend.model.TipoMovil;
+import com.sigem.backend.model.EstadoMovil;
 
 import com.sigem.backend.dto.ConsultaMetricaDTO;
 import com.sigem.backend.dto.SeccionInformeDTO;
@@ -38,6 +40,7 @@ class CatalogoMetricasIaTest {
     @Mock private IncidenteService incidenteService;
     @Mock private MovilService movilService;
     @Mock private TableroService tableroService;
+    @Mock private DatosMetricasIaService datos;
 
     private CatalogoMetricasIa catalogo;
 
@@ -46,7 +49,7 @@ class CatalogoMetricasIaTest {
 
     @BeforeEach
     void setUp() {
-        catalogo = new CatalogoMetricasIa(incidenteService, movilService, tableroService, reloj);
+        catalogo = new CatalogoMetricasIa(incidenteService, movilService, tableroService, datos, reloj);
     }
 
     private static ConsultaMetricaDTO consulta(String metrica, List<String> agruparPor, Map<String, String> filtros,
@@ -84,7 +87,7 @@ class CatalogoMetricasIaTest {
 
     @Test
     void elCatalogoTieneMetricasConNombreYDescripcionEnEspanol() {
-        assertTrue(catalogo.metricas().size() >= 8 && catalogo.metricas().size() <= 11);
+        assertTrue(catalogo.metricas().size() >= 8 && catalogo.metricas().size() <= 20);
         catalogo.metricas().forEach(m -> {
             assertTrue(m.nombre() != null && !m.nombre().isBlank(), m.id());
             assertTrue(m.descripcion() != null && !m.descripcion().isBlank(), m.id());
@@ -187,13 +190,11 @@ class CatalogoMetricasIaTest {
 
     @Test
     void flotaPorEstadoEsElEstadoActualYNoUsaPeriodo() {
-        Map<String, Long> porEstado = new LinkedHashMap<>();
-        porEstado.put("OPERATIVO", 6L);
-        porEstado.put("EN_SERVICIO", 2L);
-        porEstado.put("EN_TRASLADO", 0L);
-        porEstado.put("EN_MANTENIMIENTO", 3L);
-        porEstado.put("FUERA_DE_SERVICIO", 0L);
-        when(movilService.contarPorEstado()).thenReturn(porEstado);
+        List<Movil> flota = new ArrayList<>();
+        for (int i = 0; i < 6; i++) flota.add(movil("M-0" + i, EstadoMovil.OPERATIVO, TipoMovil.AMBULANCIA_UTIM, "Base Norte"));
+        for (int i = 0; i < 2; i++) flota.add(movil("M-1" + i, EstadoMovil.EN_SERVICIO, TipoMovil.AMBULANCIA_TRASLADO, "Base Sur"));
+        for (int i = 0; i < 3; i++) flota.add(movil("M-2" + i, EstadoMovil.EN_MANTENIMIENTO, TipoMovil.AMBULANCIA_UTIM, "Base Sur"));
+        when(movilService.listarTodos()).thenReturn(flota);
 
         CatalogoMetricasIa.ResultadoMetrica resultado = catalogo.consultar(
                 consulta("flota_por_estado", null, null, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31)), null, null);
@@ -308,8 +309,9 @@ class CatalogoMetricasIaTest {
 
     @Test
     void soloLasMetricasDeIncidentesOcultanLosGruposChicos() {
-        catalogo.metricas().forEach(m -> assertEquals(m.id().startsWith("incidentes_"), m.protegeGruposChicos(), m.id()));
-        assertTrue(catalogo.metricas().size() <= 11);
+        catalogo.metricas().forEach(m -> assertEquals(m.id().startsWith("incidentes_") || m.id().startsWith("asignaciones_"),
+                m.protegeGruposChicos(), m.id()));
+        assertTrue(catalogo.metricas().size() <= 20);
     }
 
     // ─── incidentes_por_movil ────────────────────────────────────────────
@@ -487,6 +489,215 @@ class CatalogoMetricasIaTest {
         assertThrows(IllegalArgumentException.class, () -> tabla(ranking("consumo_por_insumo", null, "al revés", null)));
         assertThrows(IllegalArgumentException.class, () -> tabla(ranking("consumo_por_insumo", null, null, 0)));
         assertThrows(IllegalArgumentException.class, () -> tabla(ranking("flota_por_estado", null, "menor", null)));
+    }
+
+    // ─── Etapa 1: dimensiones nuevas y métricas de conteo ─────────────────
+
+    private static Movil movil(String numero, EstadoMovil estado, TipoMovil tipo, String base) {
+        Movil m = new Movil();
+        m.setNumeroInterno(numero);
+        m.setEstadoMovil(estado);
+        m.setTipoMovil(tipo);
+        m.setBaseOperativa(base);
+        return m;
+    }
+
+    private SeccionInformeDTO tablaDiciembre(String metrica, List<String> agruparPor, Map<String, String> filtros) {
+        return tabla(consulta(metrica, agruparPor, filtros, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
+    }
+
+    @Test
+    void incidentesPorDiaDeLaSemanaYFranjaHorariaEnHoraArgentina() {
+        // 13:00 UTC del lunes 14/12 = 10:00 en Argentina; 02:00 UTC del miércoles 16/12 = 23:00 del martes 15/12
+        List<IncidenteService.IncidenteParaMetricas> incidentes = new ArrayList<>();
+        for (int i = 0; i < 3; i++) incidentes.add(new IncidenteService.IncidenteParaMetricas(
+                LocalDateTime.parse("2026-12-14T13:00"), PrioridadIncidente.ALTA, EstadoIncidente.FINALIZADO));
+        for (int i = 0; i < 4; i++) incidentes.add(new IncidenteService.IncidenteParaMetricas(
+                LocalDateTime.parse("2026-12-16T02:00"), PrioridadIncidente.BAJA, EstadoIncidente.FINALIZADO));
+        when(incidenteService.listarParaMetricas(any(), any())).thenReturn(incidentes);
+
+        assertEquals(List.of(List.of("Lunes", 3L), List.of("Martes", 4L)),
+                tablaDiciembre("incidentes_por_periodo", List.of("dia_semana"), null).getFilas());
+        assertEquals(List.of(List.of("Mañana (6 a 12 h)", 3L), List.of("Noche (18 a 24 h)", 4L)),
+                tablaDiciembre("incidentes_por_periodo", List.of("franja_horaria"), null).getFilas());
+        assertEquals(List.of(List.of("10 h", 3L), List.of("23 h", 4L)),
+                tablaDiciembre("incidentes_por_periodo", List.of("hora"), null).getFilas());
+    }
+
+    @Test
+    void incidentesPorEstadoSeparaLosCanceladosSinMovil() {
+        LocalDateTime fecha = LocalDateTime.parse("2026-12-10T15:00");
+        List<IncidenteService.IncidenteParaMetricas> incidentes = new ArrayList<>();
+        for (int i = 0; i < 5; i++) incidentes.add(new IncidenteService.IncidenteParaMetricas(fecha, PrioridadIncidente.ALTA, EstadoIncidente.CANCELADO, null, null));
+        for (int i = 0; i < 4; i++) incidentes.add(new IncidenteService.IncidenteParaMetricas(fecha, PrioridadIncidente.ALTA, EstadoIncidente.CANCELADO, "M-01", "Base Norte"));
+        when(incidenteService.listarParaMetricas(any(), any())).thenReturn(incidentes);
+
+        SeccionInformeDTO tabla = tablaDiciembre("incidentes_por_estado", List.of("estado", "asignacion"), Map.of("estado", "CANCELADO"));
+
+        assertEquals(List.of("Estado", "Con móvil asignado", "Sin móvil asignado", "Total"), tabla.getColumnas());
+        assertEquals(List.of(List.of("Cancelado", 4L, 5L, 9L)), tabla.getFilas());
+    }
+
+    @Test
+    void incidentesPorBaseOperativa() {
+        LocalDateTime fecha = LocalDateTime.parse("2026-12-10T15:00");
+        List<IncidenteService.IncidenteParaMetricas> incidentes = new ArrayList<>();
+        for (int i = 0; i < 3; i++) incidentes.add(new IncidenteService.IncidenteParaMetricas(fecha, PrioridadIncidente.ALTA, EstadoIncidente.FINALIZADO, "M-01", "Base Norte"));
+        for (int i = 0; i < 6; i++) incidentes.add(new IncidenteService.IncidenteParaMetricas(fecha, PrioridadIncidente.ALTA, EstadoIncidente.FINALIZADO, "M-02", "Base Sur"));
+        incidentes.add(new IncidenteService.IncidenteParaMetricas(fecha, PrioridadIncidente.ALTA, EstadoIncidente.CANCELADO, null, null));
+        when(incidenteService.listarParaMetricas(any(), any())).thenReturn(incidentes);
+
+        SeccionInformeDTO tabla = tablaDiciembre("incidentes_por_movil", List.of("base"), null);
+
+        assertEquals(List.of(List.of("Base Norte", 3L), List.of("Base Sur", 6L)), tabla.getFilas());
+        assertEquals(List.of("Total", 9L), tabla.getTotales());
+    }
+
+    @Test
+    void flotaPorTipoDeMovilYBase() {
+        when(movilService.listarTodos()).thenReturn(List.of(
+                movil("M-01", EstadoMovil.OPERATIVO, TipoMovil.AMBULANCIA_UTIM, "Base Norte"),
+                movil("M-02", EstadoMovil.FUERA_DE_SERVICIO, TipoMovil.AMBULANCIA_UTIM, "Base Sur"),
+                movil("M-03", EstadoMovil.OPERATIVO, TipoMovil.VEHICULO_APOYO, "Base Sur")));
+
+        SeccionInformeDTO porTipo = tablaDiciembre("flota_por_estado", List.of("tipo_movil", "estado"), null);
+        assertEquals(List.of("Tipo de móvil", "Operativo", "Fuera de servicio", "Total"), porTipo.getColumnas());
+        assertEquals(List.of(List.of("Ambulancia UTIM", 1L, 1L, 2L), List.of("Vehículo de apoyo", 1L, 0L, 1L)), porTipo.getFilas());
+
+        SeccionInformeDTO porBase = tablaDiciembre("flota_por_estado", List.of("base"), null);
+        assertEquals(List.of(List.of("Base Norte", 1L), List.of("Base Sur", 2L)), porBase.getFilas());
+    }
+
+    @Test
+    void consumoPorMovilIncluyeLosMovilesSinConsumo() {
+        LocalDateTime fecha = LocalDateTime.parse("2026-12-10T15:00");
+        when(tableroService.listarConsumosParaMetricas(any(), any())).thenReturn(List.of(
+                new TableroService.ConsumoParaMetricas(fecha, "CURACION", "Gasas", 7, "M-01"),
+                new TableroService.ConsumoParaMetricas(fecha, "MEDICACION", "Adrenalina", 2, "M-01")));
+        when(movilService.listarTodos()).thenReturn(List.of(
+                movil("M-01", EstadoMovil.OPERATIVO, TipoMovil.AMBULANCIA_UTIM, null),
+                movil("M-02", EstadoMovil.OPERATIVO, TipoMovil.AMBULANCIA_UTIM, null)));
+
+        SeccionInformeDTO tabla = tablaDiciembre("consumo_por_movil", null, null);
+
+        assertEquals(List.of("Móvil", "Unidades"), tabla.getColumnas());
+        assertEquals(List.of(List.of("M-01", 9L), List.of("M-02", 0L)), tabla.getFilas());
+    }
+
+    @Test
+    void reposicionesPorMovilYPrioridad() {
+        LocalDateTime fecha = LocalDateTime.parse("2026-12-10T15:00");
+        when(tableroService.listarReposicionesParaMetricas(any(), any())).thenReturn(List.of(
+                new TableroService.ReposicionParaMetricas(fecha, "PENDIENTE", false, "M-01", "URGENTE"),
+                new TableroService.ReposicionParaMetricas(fecha, "COMPLETADA", false, "M-01", "NORMAL"),
+                new TableroService.ReposicionParaMetricas(fecha, "COMPLETADA", false, "M-02", "URGENTE")));
+
+        SeccionInformeDTO tabla = tablaDiciembre("reposiciones_por_estado", List.of("movil", "prioridad"), null);
+
+        assertEquals(List.of("Móvil", "Urgente", "Normal", "Total"), tabla.getColumnas());
+        assertEquals(List.of(List.of("M-01", 1L, 1L, 2L), List.of("M-02", 1L, 0L, 1L)), tabla.getFilas());
+    }
+
+    @Test
+    void horasDeGuardiaPorTurno() {
+        LocalDateTime inicio = LocalDateTime.parse("2026-12-10T10:00");
+        when(tableroService.listarGuardiasParaMetricas(any(), any())).thenReturn(List.of(
+                new TableroService.GuardiaParaMetricas(inicio, "sperez", "Sofía Pérez", "ENF", "MOVIL", 12, "7-19"),
+                new TableroService.GuardiaParaMetricas(inicio, "sperez", "Sofía Pérez", "ENF", "MOVIL", 24, "7-7")));
+
+        SeccionInformeDTO tabla = tablaDiciembre("horas_guardia_por_persona", List.of("persona", "turno"), null);
+
+        assertEquals(List.of("Persona", "Turno 7:00 - 19:00", "Turno 7:00 - 7:00 (guardia completa)", "Total"), tabla.getColumnas());
+        assertEquals(List.of(List.of("Sofía Pérez", 12L, 24L, 36L)), tabla.getFilas());
+    }
+
+    @Test
+    void guardiasPorCierreDistingueAutomaticasExcedidasYEnCurso() {
+        LocalDateTime inicio = LocalDateTime.parse("2026-12-10T10:00");
+        when(datos.listarCierresDeGuardia(any(), any())).thenReturn(List.of(
+                new DatosMetricasIaService.CierreGuardiaParaMetricas(inicio, "FINALIZADA", false, false, "MOVIL", "7-19", "ENF"),
+                new DatosMetricasIaService.CierreGuardiaParaMetricas(inicio, "FINALIZADA", true, false, "MOVIL", "7-19", "ENF"),
+                new DatosMetricasIaService.CierreGuardiaParaMetricas(inicio, "FINALIZADA", true, true, "MOVIL", "7-19", "ENF"),
+                new DatosMetricasIaService.CierreGuardiaParaMetricas(inicio, "ACTIVA", false, false, "CENTRAL", "7-7", "JEF")));
+
+        SeccionInformeDTO tabla = tablaDiciembre("guardias_por_cierre", null, null);
+
+        assertEquals(List.of(List.of("Cerrada a tiempo", 1L), List.of("Cerrada después del turno", 1L),
+                List.of("Cerrada automáticamente", 1L), List.of("En curso", 1L)), tabla.getFilas());
+    }
+
+    @Test
+    void stockPorInsumoMuestraElMinimoYSeOrdenaDeMenorAMayor() {
+        when(datos.listarStockPorInsumo()).thenReturn(List.of(
+                new DatosMetricasIaService.StockInsumoParaMetricas("Gasas", "CURACION", 40, 20),
+                new DatosMetricasIaService.StockInsumoParaMetricas("Adrenalina", "MEDICACION", 2, 10),
+                new DatosMetricasIaService.StockInsumoParaMetricas("Guantes L", "DESCARTABLE", 0, 50)));
+        ConsultaMetricaDTO menor = consulta("stock_por_insumo", null, null, null, null);
+        menor.setOrden("menor");
+
+        SeccionInformeDTO tabla = tabla(menor);
+
+        assertEquals(List.of("Insumo", "Unidades en stock"), tabla.getColumnas());
+        assertEquals(List.of(List.of("Guantes L (mínimo 50)", 0L), List.of("Adrenalina (mínimo 10)", 2L),
+                List.of("Gasas (mínimo 20)", 40L)), tabla.getFilas());
+        SeccionInformeDTO bajos = tabla(consulta("stock_por_insumo", null, Map.of("situacion_stock", "BAJO_MINIMO"), null, null));
+        assertEquals(List.of(List.of("Adrenalina (mínimo 10)", 2L)), bajos.getFilas());
+    }
+
+    @Test
+    void movimientosDelDepositoSumanUnidadesPorTipo() {
+        LocalDateTime fecha = LocalDateTime.parse("2026-12-10T15:00");
+        when(datos.listarMovimientosDeposito(any(), any())).thenReturn(List.of(
+                new DatosMetricasIaService.MovimientoDepositoParaMetricas(fecha, "INGRESO", "CURACION", "Gasas", 100),
+                new DatosMetricasIaService.MovimientoDepositoParaMetricas(fecha, "ENTREGA_REPOSICION", "CURACION", "Gasas", -30),
+                new DatosMetricasIaService.MovimientoDepositoParaMetricas(fecha, "AJUSTE_NEGATIVO", "CURACION", "Gasas", -5),
+                new DatosMetricasIaService.MovimientoDepositoParaMetricas(fecha, "CAMBIO_MINIMO", "CURACION", "Gasas", 0)));
+
+        SeccionInformeDTO tabla = tablaDiciembre("movimientos_deposito", null, null);
+
+        assertEquals(List.of(List.of("Ingreso", 100L), List.of("Ajuste negativo", 5L), List.of("Entrega por reposición", 30L)),
+                tabla.getFilas());
+    }
+
+    @Test
+    void asignacionesPorTipoOcultaLosGruposChicos() {
+        LocalDateTime fecha = LocalDateTime.parse("2026-12-10T15:00");
+        List<DatosMetricasIaService.AsignacionParaMetricas> eventos = new ArrayList<>();
+        for (int i = 0; i < 5; i++) eventos.add(new DatosMetricasIaService.AsignacionParaMetricas(fecha, "ASIGNACION_INICIAL", "M-01"));
+        eventos.add(new DatosMetricasIaService.AsignacionParaMetricas(fecha, "RECHAZO", "M-01"));
+        when(datos.listarAsignaciones(any(), any())).thenReturn(eventos);
+
+        SeccionInformeDTO tabla = tablaDiciembre("asignaciones_por_tipo", null, null);
+
+        assertEquals(List.of(List.of("Asignación inicial", 5L), List.of("Rechazo", CatalogoMetricasIa.MENOS_DE_3)), tabla.getFilas());
+    }
+
+    @Test
+    void controlesPorResultadoYFaltantesPorMovil() {
+        LocalDateTime fecha = LocalDateTime.parse("2026-12-10T15:00");
+        when(datos.listarControles(any(), any())).thenReturn(List.of(
+                new DatosMetricasIaService.ControlParaMetricas(fecha, "CONFORME", "M-01", 0),
+                new DatosMetricasIaService.ControlParaMetricas(fecha, "CON_NOVEDADES", "M-01", 4),
+                new DatosMetricasIaService.ControlParaMetricas(fecha, "CON_NOVEDADES", "M-02", 7)));
+
+        assertEquals(List.of(List.of("Conforme", 1L), List.of("Con novedades", 2L)),
+                tablaDiciembre("controles_por_resultado", null, null).getFilas());
+        SeccionInformeDTO faltantes = tablaDiciembre("faltantes_en_controles", null, null);
+        assertEquals(List.of("Móvil", "Faltantes"), faltantes.getColumnas());
+        assertEquals(List.of(List.of("M-02", 7L), List.of("M-01", 4L)), faltantes.getFilas());
+    }
+
+    @Test
+    void mantenimientosPorTipoYEquipo() {
+        when(datos.listarMantenimientos(any(), any())).thenReturn(List.of(
+                new DatosMetricasIaService.MantenimientoParaMetricas(LocalDate.of(2026, 12, 3), "PREVENTIVO", "RESPIRADOR"),
+                new DatosMetricasIaService.MantenimientoParaMetricas(LocalDate.of(2026, 12, 4), "CORRECTIVO", "RESPIRADOR"),
+                new DatosMetricasIaService.MantenimientoParaMetricas(LocalDate.of(2026, 12, 5), "PREVENTIVO", "CARDIODESFIBRILADOR")));
+
+        SeccionInformeDTO tabla = tablaDiciembre("mantenimientos_por_tipo", List.of("tipo_mantenimiento", "tipo_equipo"), null);
+
+        assertEquals(List.of("Tipo de mantenimiento", "Cardiodesfibrilador", "Respirador", "Total"), tabla.getColumnas());
+        assertEquals(List.of(List.of("Preventivo", 1L, 1L, 2L), List.of("Correctivo", 0L, 1L, 1L)), tabla.getFilas());
     }
 
     // ─── Período por defecto ─────────────────────────────────────────────

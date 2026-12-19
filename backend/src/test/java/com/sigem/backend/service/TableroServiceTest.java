@@ -187,7 +187,7 @@ class TableroServiceTest {
         List<TableroService.ReposicionParaMetricas> enRango = service.listarReposicionesParaMetricas(
                 LocalDateTime.of(2026, 12, 1, 3, 0), LocalDateTime.of(2026, 12, 8, 3, 0));
 
-        assertEquals(List.of(new TableroService.ReposicionParaMetricas(dentro, "PARCIAL", true)), enRango);
+        assertEquals(List.of(new TableroService.ReposicionParaMetricas(dentro, "PARCIAL", true, null, "NORMAL")), enRango);
     }
 
     @Test

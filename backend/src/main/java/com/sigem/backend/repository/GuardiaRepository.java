@@ -43,7 +43,12 @@ public interface GuardiaRepository extends JpaRepository<Guardia, Long> {
      * Inicio, fin, tipo, quién hizo cada guardia y su rol que empezó en [desde, hasta) (UTC), para la métrica de
      * horas de guardia del Asistente IA. Solo usuario, nombre, apellido y rol: ningún otro dato de la persona.
      */
-    @Query("SELECT g.fechaInicio, g.fechaFin, g.tipoGuardia, u.username, u.nombre, u.apellido, u.rol " +
+    @Query("SELECT g.fechaInicio, g.fechaFin, g.tipoGuardia, u.username, u.nombre, u.apellido, u.rol, g.turno " +
            "FROM Guardia g JOIN g.enfermero u WHERE g.fechaInicio >= :desde AND g.fechaInicio < :hasta")
     List<Object[]> listarParaMetricas(@Param("desde") LocalDateTime desde, @Param("hasta") LocalDateTime hasta);
+
+    /** Inicio, estado, marcas de cierre, tipo, turno y rol de cada guardia que empezó en [desde, hasta) (UTC). */
+    @Query("SELECT g.fechaInicio, g.estado, g.turnoExcedido, g.cierreAutomatico, g.tipoGuardia, g.turno, u.rol " +
+           "FROM Guardia g JOIN g.enfermero u WHERE g.fechaInicio >= :desde AND g.fechaInicio < :hasta")
+    List<Object[]> listarCierresParaMetricas(@Param("desde") LocalDateTime desde, @Param("hasta") LocalDateTime hasta);
 }

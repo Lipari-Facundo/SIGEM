@@ -465,9 +465,13 @@ public class IncidenteService {
      * métricas del Asistente IA. {@code movil} es null si el incidente no tiene móvil.
      */
     public record IncidenteParaMetricas(LocalDateTime fecha, PrioridadIncidente prioridad, EstadoIncidente estado,
-                                        String movil) {
+                                        String movil, String base) {
         public IncidenteParaMetricas(LocalDateTime fecha, PrioridadIncidente prioridad, EstadoIncidente estado) {
-            this(fecha, prioridad, estado, null);
+            this(fecha, prioridad, estado, null, null);
+        }
+
+        public IncidenteParaMetricas(LocalDateTime fecha, PrioridadIncidente prioridad, EstadoIncidente estado, String movil) {
+            this(fecha, prioridad, estado, movil, null);
         }
     }
 
@@ -476,7 +480,7 @@ public class IncidenteService {
     public List<IncidenteParaMetricas> listarParaMetricas(LocalDateTime desde, LocalDateTime hasta) {
         return incidenteRepository.listarParaMetricas(desde, hasta).stream()
                 .map(fila -> new IncidenteParaMetricas((LocalDateTime) fila[0], (PrioridadIncidente) fila[1],
-                        (EstadoIncidente) fila[2], (String) fila[3]))
+                        (EstadoIncidente) fila[2], (String) fila[3], fila.length > 4 ? (String) fila[4] : null))
                 .toList();
     }
 

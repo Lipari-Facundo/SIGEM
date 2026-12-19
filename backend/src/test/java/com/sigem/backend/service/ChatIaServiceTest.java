@@ -46,6 +46,7 @@ class ChatIaServiceTest {
     @Mock private IncidenteService incidenteService;
     @Mock private MovilService movilService;
     @Mock private TableroService tableroService;
+    @Mock private DatosMetricasIaService datos;
 
     private final ObjectMapper json = new ObjectMapper();
     private final RelojMovil reloj = new RelojMovil(Instant.parse("2026-12-17T15:00:00Z"));
@@ -55,7 +56,7 @@ class ChatIaServiceTest {
     @BeforeEach
     void setUp() {
         clienteIa = new ClienteIaFalso();
-        CatalogoMetricasIa catalogo = new CatalogoMetricasIa(incidenteService, movilService, tableroService, reloj);
+        CatalogoMetricasIa catalogo = new CatalogoMetricasIa(incidenteService, movilService, tableroService, datos, reloj);
         service = new ChatIaService(clienteIa, catalogo, json, reloj);
 
         List<IncidenteService.IncidenteParaMetricas> incidentes = new ArrayList<>();
@@ -66,7 +67,14 @@ class ChatIaServiceTest {
         incidentes.add(new IncidenteService.IncidenteParaMetricas(LocalDateTime.parse("2026-12-03T15:00:00"),
                 PrioridadIncidente.BAJA, EstadoIncidente.CANCELADO));
         lenient().when(incidenteService.listarParaMetricas(any(), any())).thenReturn(incidentes);
-        lenient().when(movilService.contarPorEstado()).thenReturn(Map.of("OPERATIVO", 6L, "EN_MANTENIMIENTO", 1L));
+        List<com.sigem.backend.model.Movil> flota = new java.util.ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            com.sigem.backend.model.Movil m = new com.sigem.backend.model.Movil();
+            m.setNumeroInterno("M-0" + i);
+            m.setEstadoMovil(i < 6 ? com.sigem.backend.model.EstadoMovil.OPERATIVO : com.sigem.backend.model.EstadoMovil.EN_MANTENIMIENTO);
+            flota.add(m);
+        }
+        lenient().when(movilService.listarTodos()).thenReturn(flota);
         lenient().when(tableroService.listarEquiposParaMetricas()).thenReturn(List.of(
                 new TableroService.EquipoParaMetricas("RESPIRADOR", "OPERATIVO"),
                 new TableroService.EquipoParaMetricas("RESPIRADOR", "AVERIADO")));

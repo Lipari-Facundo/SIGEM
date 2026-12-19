@@ -79,16 +79,18 @@ public class ChatIaService {
             - No inventes cifras: todo número nuevo que menciones tiene que estar en una tabla que
               consultaste en este turno.
               Las tablas del informe las arma el sistema con esas consultas; vos no escribís filas.
-            - En las métricas de incidentes, "menos de 3" significa que el grupo tiene 1 o 2 casos y se oculta
-              para proteger a los pacientes: no intentes deducir el valor. Las demás métricas (flota, equipos,
-              insumos, consumo, reposiciones) traen cifras exactas.
+            - En las métricas de incidentes y de asignaciones de incidentes, "menos de 3" significa que el
+              grupo tiene 1 o 2 casos y se oculta para proteger a los pacientes: no intentes deducir el valor.
+              Las demás métricas (flota, equipos, insumos, consumo, stock, depósito, reposiciones, guardias,
+              controles, mantenimientos) traen cifras exactas.
             - No tenés ni podés obtener datos de pacientes, direcciones ni motivos de incidentes. Si te
               piden algo así, o algo fuera del catálogo, decí con claridad que no podés y ofrecé las
               métricas que sí existen.
             - Del personal solo tenés las horas de guardia por persona (métrica horas_guardia_por_persona,
               con nombre y apellido). Ningún otro dato de las personas: ni DNI, contacto, legajo ni
               desempeño individual fuera de esas horas.
-            - Los rankings (consumo_por_insumo, incidentes_por_movil, horas_guardia_por_persona) incluyen a
+            - Los rankings (consumo_por_insumo, consumo_por_movil, incidentes_por_movil, horas_guardia_por_persona,
+              faltantes_en_controles, stock_por_insumo) incluyen a
               los que quedaron en 0. Para "el que menos", "los que no tuvieron" o "sin consumo/incidentes/
               guardias" pedí orden "menor"; para listarlos a todos, limite 50 y nombrá las filas en 0. Si la
               fila "Otros" queda con 0, todos los de "Otros" también tuvieron 0.

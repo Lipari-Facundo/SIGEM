@@ -156,13 +156,21 @@ public class TableroService {
     /** Situación de stock de un insumo del depósito: SIN_STOCK, BAJO_MINIMO o SUFICIENTE. */
     public record StockParaMetricas(String categoria, String situacion) {}
 
-    public record ConsumoParaMetricas(LocalDateTime fecha, String categoria, String insumo, long unidades) {
+    public record ConsumoParaMetricas(LocalDateTime fecha, String categoria, String insumo, long unidades, String movil) {
         public ConsumoParaMetricas(LocalDateTime fecha, String categoria, long unidades) {
-            this(fecha, categoria, null, unidades);
+            this(fecha, categoria, null, unidades, null);
+        }
+
+        public ConsumoParaMetricas(LocalDateTime fecha, String categoria, String insumo, long unidades) {
+            this(fecha, categoria, insumo, unidades, null);
         }
     }
 
-    public record ReposicionParaMetricas(LocalDateTime fecha, String estado, boolean interna) {}
+    public record ReposicionParaMetricas(LocalDateTime fecha, String estado, boolean interna, String movil, String prioridad) {
+        public ReposicionParaMetricas(LocalDateTime fecha, String estado, boolean interna) {
+            this(fecha, estado, interna, null, null);
+        }
+    }
 
     /** Un insumo activo del depósito: para que los rankings muestren también los que no tuvieron consumo. */
     public record InsumoParaMetricas(String insumo, String categoria) {}
@@ -192,7 +200,12 @@ public class TableroService {
     }
 
     /** Una guardia finalizada: {@code usuario} sirve solo para agrupar y no se le envía a la IA. */
-    public record GuardiaParaMetricas(LocalDateTime inicio, String usuario, String persona, String rol, String tipo, long horas) {}
+    public record GuardiaParaMetricas(LocalDateTime inicio, String usuario, String persona, String rol, String tipo, long horas,
+                                      String turno) {
+        public GuardiaParaMetricas(LocalDateTime inicio, String usuario, String persona, String rol, String tipo, long horas) {
+            this(inicio, usuario, persona, rol, tipo, horas, null);
+        }
+    }
 
     /**
      * Guardias finalizadas que empezaron en [desde, hasta) (UTC), con sus horas redondeadas. Las activas no
@@ -208,7 +221,8 @@ public class TableroService {
                     String persona = (Objects.toString(fila[4], "") + " " + Objects.toString(fila[5], "")).trim();
                     return new GuardiaParaMetricas(inicio, (String) fila[3], persona.isEmpty() ? (String) fila[3] : persona,
                             fila[6] == null ? null : ((com.sigem.backend.model.Rol) fila[6]).name(),
-                            fila[2] == null ? null : ((TipoGuardia) fila[2]).name(), Math.round(minutos / 60.0));
+                            fila[2] == null ? null : ((TipoGuardia) fila[2]).name(), Math.round(minutos / 60.0),
+                            fila.length > 7 ? (String) fila[7] : null);
                 })
                 .toList();
     }
@@ -232,7 +246,8 @@ public class TableroService {
                 .map(fila -> new ConsumoParaMetricas((LocalDateTime) fila[0],
                         fila[1] == null ? null : ((CategoriaInsumo) fila[1]).name(),
                         (String) fila[2],
-                        fila[3] == null ? 0 : ((Number) fila[3]).longValue()))
+                        fila[3] == null ? 0 : ((Number) fila[3]).longValue(),
+                        fila.length > 4 ? (String) fila[4] : null))
                 .toList();
     }
 
@@ -240,7 +255,9 @@ public class TableroService {
     @Transactional(readOnly = true)
     public List<ReposicionParaMetricas> listarReposicionesParaMetricas(LocalDateTime desde, LocalDateTime hasta) {
         return solicitudesEnRango(desde, hasta).stream()
-                .map(s -> new ReposicionParaMetricas(s.getFecha(), s.getEstado() == null ? null : s.getEstado().name(), s.isEsInterna()))
+                .map(s -> new ReposicionParaMetricas(s.getFecha(), s.getEstado() == null ? null : s.getEstado().name(), s.isEsInterna(),
+                        s.getMovil() == null ? null : s.getMovil().getNumeroInterno(),
+                        s.getPrioridad() == null ? null : s.getPrioridad().name()))
                 .toList();
     }
 
