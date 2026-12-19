@@ -359,6 +359,26 @@ class ChatIaServiceTest {
         assertEquals(ConversacionIa.USUARIO, llamada.mensajes().get(0).rol());
     }
 
+    @Test
+    void lasInstruccionesExplicanQueLasRespuestasAnterioresYaSalieronDelCatalogo() {
+        // Prueba manual 2026-12-19: sin esto, la IA "corregía" sus propias cifras del turno anterior
+        // porque el historial no trae las tablas consultadas.
+        clienteIa.guion(texto("Hoy la flota tiene 6 móviles."));
+
+        service.responder(pedido(mensaje("usuario", "¿Cómo está la flota?"),
+                mensaje("asistente", "Hay 4 móviles operativos."), mensaje("usuario", "¿Y los equipos?")));
+
+        String instrucciones = clienteIa.llamadas.get(0).instrucciones();
+        assertTrue(instrucciones.contains("Las respuestas anteriores del asistente ya salieron de consultas al catálogo"), instrucciones);
+        assertTrue(instrucciones.contains("no las pongas en duda"), instrucciones);
+    }
+
+    @Test
+    void lasInstruccionesPidenTextoSinTablasMarkdown() {
+        // El chat muestra el texto sin formato de tablas: las tablas van siempre en entregar_informe.
+        assertTrue(ChatIaService.INSTRUCCIONES.contains("no uses tablas en Markdown"), ChatIaService.INSTRUCCIONES);
+    }
+
     // ─── ClienteIa falso ─────────────────────────────────────────────────
 
     record Llamada(String instrucciones, List<ConversacionIa.Mensaje> mensajes, List<ConversacionIa.Herramienta> herramientas) {
