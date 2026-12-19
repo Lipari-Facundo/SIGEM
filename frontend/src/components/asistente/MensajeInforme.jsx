@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import Button from '../ui/Button';
 import { useAuth } from '../../context/AuthContext';
-import { exportarPdf } from './exportarInforme';
+import { exportarExcel, exportarPdf } from './exportarInforme';
 import { AVISO_INFORME } from './metricasUsadas';
 import TextoIa from './TextoIa';
 
@@ -13,6 +14,17 @@ const celda = (valor) => (typeof valor === 'number' ? formatoNumero.format(valor
 export default function MensajeInforme({ respuesta }) {
   const { user } = useAuth();
   const emitidoPor = `${`${user?.nombre || ''} ${user?.apellido || ''}`.trim() || user?.username || ''} (${user?.rol || ''})`;
+  const [armandoExcel, setArmandoExcel] = useState(false);
+  const [errorDescarga, setErrorDescarga] = useState('');
+
+  const descargarExcel = () => {
+    setArmandoExcel(true);
+    setErrorDescarga('');
+    exportarExcel(respuesta, emitidoPor)
+      .catch(() => setErrorDescarga('No se pudo armar el Excel. Probá de nuevo.'))
+      .finally(() => setArmandoExcel(false));
+  };
+
   return (
     <article className="asistente-informe" aria-label={`Informe: ${respuesta.titulo}`}>
       <header>
@@ -21,7 +33,11 @@ export default function MensajeInforme({ respuesta }) {
         {respuesta.periodo && <p className="asistente-informe__periodo">Período: {respuesta.periodo}</p>}
         <div className="asistente-informe__acciones">
           <Button variant="secondary" size="sm" onClick={() => exportarPdf(respuesta, emitidoPor)}>PDF</Button>
+          <Button variant="secondary" size="sm" onClick={descargarExcel} disabled={armandoExcel}>
+            {armandoExcel ? 'Armando Excel…' : 'Excel'}
+          </Button>
         </div>
+        {errorDescarga && <p className="asistente-informe__error" role="alert">{errorDescarga}</p>}
       </header>
 
       {(respuesta.secciones || []).map((seccion, i) => (

@@ -122,11 +122,11 @@ export function pieInforme(doc, usuario) {
   }
 }
 
-/** Nombre de archivo con fecha local: SIGEM_<base>_AAAA-MM-DD.pdf */
-export function nombreArchivo(base) {
+/** Nombre de archivo con fecha local: SIGEM_<base>_AAAA-MM-DD.pdf (o la extensión indicada). */
+export function nombreArchivo(base, extension = 'pdf') {
   // Sin tildes (Enfermería → Enfermeria) antes de reemplazar lo que no sea ASCII
   const limpio = String(base).normalize('NFD').replace(/\p{M}/gu, '').replace(/[^A-Za-z0-9_-]+/g, '_');
-  return `SIGEM_${limpio}_${isoLocal(new Date())}.pdf`;
+  return `SIGEM_${limpio}_${isoLocal(new Date())}.${extension}`;
 }
 
 /** Agrega página si el bloque de `alto` mm no entra; devuelve la Y donde dibujar. */

@@ -54,3 +54,68 @@ export function exportarPdf(respuesta, emitidoPor) {
   pieInforme(doc, emitidoPor);
   doc.save(nombreArchivo(baseArchivo(respuesta.titulo)));
 }
+
+// Excel no acepta estos caracteres en el nombre de una hoja, y lo corta en 31.
+const nombreHoja = (titulo, usados) => {
+  const base = String(titulo || 'Tabla').replace(/[[\]:*?/\\]/g, ' ').trim().slice(0, 28) || 'Tabla';
+  let nombre = base;
+  for (let n = 2; usados.has(nombre.toLowerCase()); n++) nombre = `${base.slice(0, 26)} ${n}`;
+  usados.add(nombre.toLowerCase());
+  return nombre;
+};
+
+/**
+ * HU-06: Excel con una hoja "Resumen" y una hoja por tabla. Las cifras van como números para que
+ * se puedan sumar y filtrar. exceljs pesa: se carga recién cuando alguien descarga un Excel.
+ */
+export async function exportarExcel(respuesta, emitidoPor) {
+  const { default: ExcelJS } = await import('exceljs');
+  const libro = new ExcelJS.Workbook();
+  libro.creator = 'SIGEM';
+  libro.created = new Date();
+  const usados = new Set(['resumen']);
+
+  const resumen = libro.addWorksheet('Resumen');
+  resumen.columns = [{ width: 22 }, { width: 90 }];
+  const fila = (etiqueta, valor) => {
+    const r = resumen.addRow([etiqueta, valor ?? '']);
+    r.getCell(1).font = { bold: true };
+    r.getCell(2).alignment = { wrapText: true, vertical: 'top' };
+    r.getCell(1).alignment = { vertical: 'top' };
+  };
+  resumen.addRow(['SIGEM — Asistente IA']).font = { bold: true, size: 14 };
+  resumen.addRow([]);
+  fila('Informe', respuesta.titulo);
+  fila('Período', respuesta.periodo);
+  fila('Calculado', textoCalculadoEn(respuesta.calculadoEn));
+  fila('Emitido por', emitidoPor);
+  fila('Análisis (generado con IA)', respuesta.analisis);
+  fila('Aviso', AVISO_INFORME);
+  resumen.addRow([]);
+  resumen.addRow(['Métricas usadas']).font = { bold: true };
+  describirMetricas(respuesta.metricasUsadas).forEach((m) => {
+    fila(m.nombre, `Agrupado por: ${m.agrupado} · Filtros: ${m.filtros} · Período: ${m.periodo}`);
+  });
+
+  (respuesta.secciones || []).forEach((seccion) => {
+    const hoja = libro.addWorksheet(nombreHoja(seccion.titulo, usados));
+    hoja.addRow([seccion.titulo]).font = { bold: true };
+    const encabezado = hoja.addRow(seccion.columnas);
+    encabezado.font = { bold: true };
+    seccion.filas.forEach((f) => hoja.addRow(f));
+    if (seccion.filas.length === 0) hoja.addRow(['Sin datos en el período.']);
+    if (seccion.totales) hoja.addRow(seccion.totales).font = { bold: true };
+    hoja.columns.forEach((columna, i) => { columna.width = i === 0 ? 28 : 16; });
+    hoja.views = [{ state: 'frozen', ySplit: 2 }];
+  });
+
+  const contenido = await libro.xlsx.writeBuffer();
+  const blob = new Blob([contenido], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const enlace = document.createElement('a');
+  enlace.href = URL.createObjectURL(blob);
+  enlace.download = nombreArchivo(baseArchivo(respuesta.titulo), 'xlsx');
+  document.body.appendChild(enlace);
+  enlace.click();
+  enlace.remove();
+  setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
+}
