@@ -109,11 +109,13 @@ public class ChatIaService {
         Map<String, CatalogoMetricasIa.ResultadoMetrica> consultas = new LinkedHashMap<>();
 
         for (int vuelta = 1; vuelta <= MAX_VUELTAS; vuelta++) {
-            if (vuelta > 1 && !clock.instant().isBefore(limite)) {
+            // Cada vuelta recibe solo lo que queda del minuto: así el mensaje completo no se pasa del tope.
+            Duration restante = Duration.between(clock.instant(), limite);
+            if (restante.isNegative() || restante.isZero()) {
                 throw new ServicioNoDisponibleException(
                         "La IA tardó demasiado en responder. Probá de nuevo o con una pregunta más concreta");
             }
-            ConversacionIa.Respuesta respuesta = clienteIa.conversar(instrucciones, mensajes, herramientas);
+            ConversacionIa.Respuesta respuesta = clienteIa.conversar(instrucciones, mensajes, herramientas, restante);
 
             if (respuesta.motivoFin() == ConversacionIa.MotivoFin.RECHAZO) {
                 return conDatos(ChatIaRespuestaDTO.texto("No puedo responder ese pedido. Puedo ayudarte con "
@@ -202,11 +204,13 @@ public class ChatIaService {
 
     private String contexto(ChatIaPedidoDTO pedido) {
         LocalDate hoy = LocalDate.now(clock.withZone(RelojConfig.ZONA_NEGOCIO));
-        String filtro = pedido.getDesde() == null && pedido.getHasta() == null
-                ? "sin filtro (si no se indica período, se usan los últimos 30 días)"
-                : "desde " + (pedido.getDesde() == null ? "el inicio" : pedido.getDesde())
-                + " hasta " + (pedido.getHasta() == null ? "hoy" : pedido.getHasta());
-        return "Hoy es " + hoy + " (hora de Argentina). Filtro de fechas activo en el Tablero: " + filtro + ".";
+        CatalogoMetricasIa.Periodo porDefecto = catalogo.periodoPorDefecto(pedido.getDesde(), pedido.getHasta());
+        String origen = pedido.getDesde() == null && pedido.getHasta() == null
+                ? "el Tablero no tiene filtro de fechas: son los últimos 30 días"
+                : "sale del filtro de fechas del Tablero";
+        return "Hoy es " + hoy + " (hora de Argentina). Período por defecto (cuando no indicás fechas en "
+                + CONSULTAR_METRICA + "): del " + porDefecto.desde() + " al " + porDefecto.hasta() + "; " + origen
+                + ". Las consultas abarcan como máximo " + CatalogoMetricasIa.MAX_DIAS_PERIODO + " días.";
     }
 
     // ─── Herramientas ────────────────────────────────────────────────────

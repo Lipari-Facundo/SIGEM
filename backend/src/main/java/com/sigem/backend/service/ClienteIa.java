@@ -19,10 +19,12 @@ public interface ClienteIa {
     /**
      * Una vuelta de conversación con herramientas (tool use): manda las instrucciones del sistema, los
      * mensajes y las herramientas disponibles, y devuelve la respuesta del modelo (texto y/o pedidos de
-     * herramienta). El bucle lo maneja quien llama.
+     * herramienta). El bucle lo maneja quien llama. {@code plazo}: tiempo que le queda al mensaje del
+     * chat; la vuelta no puede pasarse de él.
      *
      * @throws com.sigem.backend.exception.ServicioNoDisponibleException si no está configurado, falla o no responde
      */
     ConversacionIa.Respuesta conversar(String instrucciones, java.util.List<ConversacionIa.Mensaje> mensajes,
-                                       java.util.List<ConversacionIa.Herramienta> herramientas);
+                                       java.util.List<ConversacionIa.Herramienta> herramientas,
+                                       java.time.Duration plazo);
 }

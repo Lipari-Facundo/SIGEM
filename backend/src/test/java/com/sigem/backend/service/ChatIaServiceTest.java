@@ -294,6 +294,33 @@ class ChatIaServiceTest {
     }
 
     @Test
+    void aLaIaSeLeDiceElMismoPeriodoPorDefectoQueUsaElCatalogo() {
+        clienteIa.guion(texto("Listo."));
+        ChatIaPedidoDTO conSoloDesde = pregunta("¿Cuántos incidentes hubo?");
+        conSoloDesde.setDesde(LocalDate.of(2026, 3, 1));
+        conSoloDesde.setHasta(null);
+
+        service.responder(conSoloDesde);
+
+        String instrucciones = clienteIa.llamadas.get(0).instrucciones();
+        assertTrue(instrucciones.contains("del 2026-03-01 al 2026-12-17"), instrucciones);
+    }
+
+    @Test
+    void cadaVueltaRecibeSoloElTiempoQueQuedaDelMinuto() {
+        // Code review: el tope de 60 s solo se miraba entre vueltas y una vuelta podía durar 90 s con reintentos.
+        clienteIa.alLlamar = () -> reloj.avanzar(Duration.ofSeconds(25));
+        clienteIa.guion(consultar("u1", mapa("metrica", "flota_por_estado")),
+                consultar("u2", mapa("metrica", "flota_por_estado")),
+                texto("Listo."));
+
+        service.responder(pregunta("Flota"));
+
+        assertEquals(List.of(Duration.ofSeconds(60), Duration.ofSeconds(35), Duration.ofSeconds(10)),
+                clienteIa.llamadas.stream().map(Llamada::plazo).toList());
+    }
+
+    @Test
     void unaRespuestaCortadaPorElTopeDeTokensSeInformaComoError() {
         clienteIa.guion(new ConversacionIa.Respuesta(List.of(new ConversacionIa.Texto("Hubo")),
                 ConversacionIa.MotivoFin.LIMITE_TOKENS, null));
@@ -381,7 +408,8 @@ class ChatIaServiceTest {
 
     // ─── ClienteIa falso ─────────────────────────────────────────────────
 
-    record Llamada(String instrucciones, List<ConversacionIa.Mensaje> mensajes, List<ConversacionIa.Herramienta> herramientas) {
+    record Llamada(String instrucciones, List<ConversacionIa.Mensaje> mensajes, List<ConversacionIa.Herramienta> herramientas,
+                   Duration plazo) {
     }
 
     static class ClienteIaFalso implements ClienteIa {
@@ -400,9 +428,9 @@ class ChatIaServiceTest {
 
         @Override
         public ConversacionIa.Respuesta conversar(String instrucciones, List<ConversacionIa.Mensaje> mensajes,
-                                                  List<ConversacionIa.Herramienta> herramientas) {
+                                                  List<ConversacionIa.Herramienta> herramientas, Duration plazo) {
             // Copia: el servicio sigue agregando mensajes a su lista después de cada vuelta.
-            llamadas.add(new Llamada(instrucciones, List.copyOf(mensajes), List.copyOf(herramientas)));
+            llamadas.add(new Llamada(instrucciones, List.copyOf(mensajes), List.copyOf(herramientas), plazo));
             alLlamar.run();
             if (respuestas.isEmpty()) throw new AssertionError("El guion del ClienteIa falso se quedó sin respuestas");
             return respuestas.poll();

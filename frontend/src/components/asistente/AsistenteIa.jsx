@@ -98,7 +98,9 @@ export default function AsistenteIa({ desde, hasta, iaHabilitada, onCerrar }) {
       .catch((e) => {
         if (controlador.signal.aborted) return;
         const mensaje = e.response?.data?.message
-          || (e.response ? 'No se pudo obtener la respuesta del asistente.' : 'No hay conexión con el servidor. Revisá tu conexión y reintentá.');
+          || (e.response ? 'No se pudo obtener la respuesta del asistente.'
+            : e.code === 'ECONNABORTED' ? 'La IA tardó demasiado en responder. Probá de nuevo o con una pregunta más concreta.'
+              : 'No hay conexión con el servidor. Revisá tu conexión y reintentá.');
         setMensajes((actuales) => [...actuales, { id: nuevoId(), rol: 'asistente', error: true, contenido: mensaje }]);
       })
       .finally(() => {

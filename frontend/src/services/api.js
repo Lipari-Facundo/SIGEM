@@ -65,7 +65,8 @@ export const tableroService = {
   estadoIa: () => api.get('/tablero/ia/estado'),
   resumenIa: (params) => api.post('/tablero/ia/resumen', null, { params }),
   // Asistente IA (solo DIR): manda los últimos mensajes; el servidor no guarda la conversación
-  chatIa: (pedido, config) => api.post('/tablero/ia/chat', pedido, config),
+  // El backend corta cada mensaje al minuto; el margen cubre la red.
+  chatIa: (pedido, config) => api.post('/tablero/ia/chat', pedido, { timeout: 75000, ...config }),
 };
 
 export const authService = {

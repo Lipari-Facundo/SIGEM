@@ -42,9 +42,12 @@ public class ClienteIaAnthropic implements ClienteIa {
     static final long MAX_TOKENS_CHAT = 6000L;
     /** Tiempo límite de cada vuelta del chat, por debajo del general del cliente. */
     static final Duration TIEMPO_LIMITE_CHAT = Duration.ofSeconds(30);
+    /** Sin reintentos en el chat: el mensaje tiene un minuto en total y lo controla ChatIaService. */
+    static final int REINTENTOS_CHAT = 0;
 
     private final String modelo;
     private final AnthropicClient cliente;
+    private final AnthropicClient clienteChat;
 
     public ClienteIaAnthropic(
             @Value("${sigem.ia.api-key:}") String apiKey,
@@ -57,6 +60,7 @@ public class ClienteIaAnthropic implements ClienteIa {
                         .timeout(Duration.ofSeconds(60))
                         .maxRetries(2)
                         .build();
+        this.clienteChat = cliente == null ? null : cliente.withOptions(o -> o.maxRetries(REINTENTOS_CHAT));
     }
 
     @Override
@@ -100,10 +104,15 @@ public class ClienteIaAnthropic implements ClienteIa {
         return texto;
     }
 
+    /** El menor entre el tope de una vuelta y lo que le queda al mensaje del chat. */
+    static Duration plazoDeLaVuelta(Duration restante) {
+        return restante == null || restante.compareTo(TIEMPO_LIMITE_CHAT) > 0 ? TIEMPO_LIMITE_CHAT : restante;
+    }
+
     @Override
     public ConversacionIa.Respuesta conversar(String instrucciones, List<ConversacionIa.Mensaje> mensajes,
-                                              List<ConversacionIa.Herramienta> herramientas) {
-        if (cliente == null) {
+                                              List<ConversacionIa.Herramienta> herramientas, Duration plazo) {
+        if (clienteChat == null) {
             throw new ServicioNoDisponibleException("La IA no está configurada en este servidor");
         }
         MessageCreateParams.Builder params = MessageCreateParams.builder()
@@ -115,8 +124,8 @@ public class ClienteIaAnthropic implements ClienteIa {
         herramientas.forEach(h -> params.addTool(aHerramientaSdk(h)));
         MessageCreateParams pedido = params.build();
 
-        Message respuesta = llamar(() -> cliente.messages().create(pedido,
-                RequestOptions.builder().timeout(TIEMPO_LIMITE_CHAT).build()));
+        Message respuesta = llamar(() -> clienteChat.messages().create(pedido,
+                RequestOptions.builder().timeout(plazoDeLaVuelta(plazo)).build()));
 
         List<ConversacionIa.Bloque> bloques = new ArrayList<>();
         for (ContentBlock bloque : respuesta.content()) {
