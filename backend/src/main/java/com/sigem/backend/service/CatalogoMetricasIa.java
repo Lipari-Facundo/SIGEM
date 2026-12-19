@@ -378,7 +378,9 @@ public class CatalogoMetricasIa {
                     true, CatalogoMetricasIa::hechosMantenimientos),
             new DefinicionMetrica("incidentes_tiempo_respuesta", "Tiempo de respuesta de los incidentes",
                     "Minutos desde la asignación del incidente hasta que el móvil llegó al lugar: promedio, mediana y "
-                            + "cantidad de casos. Solo incidentes con llegada registrada. Se puede agrupar por prioridad, "
+                            + "cantidad de casos. Solo incidentes con llegada registrada. Se mide desde la última "
+                            + "asignación: en un incidente reasignado no incluye el tiempo previo a la reasignación (para "
+                            + "saber cuántos hubo, usá asignaciones_por_tipo). Se puede agrupar por prioridad, "
                             + "móvil, base, franja horaria, día de la semana, semana o mes, desglosar por prioridad, franja "
                             + "horaria o mes y filtrar por prioridad. Los grupos de menos de 3 casos no muestran el promedio.",
                     List.of("prioridad", "movil", "base", "franja_horaria", "dia_semana", "semana", "mes"),
@@ -387,7 +389,8 @@ public class CatalogoMetricasIa {
                     true, CatalogoMetricasIa::hechosTiempoRespuesta).protegida().conMedida(Medida.MINUTOS),
             new DefinicionMetrica("incidentes_duracion", "Duración de los incidentes",
                     "Minutos desde la asignación hasta el cierre de los incidentes finalizados (cuánto tiempo estuvo "
-                            + "ocupado el móvil): promedio, mediana y cantidad de casos. Se puede agrupar por prioridad, "
+                            + "ocupado el móvil): promedio, mediana y cantidad de casos. Se mide desde la última asignación, "
+                            + "como el tiempo de respuesta. Se puede agrupar por prioridad, "
                             + "móvil, base, franja horaria, día de la semana, semana o mes, desglosar por prioridad, franja "
                             + "horaria o mes y filtrar por prioridad. Los grupos de menos de 3 casos no muestran el promedio.",
                     List.of("prioridad", "movil", "base", "franja_horaria", "dia_semana", "semana", "mes"),
@@ -395,14 +398,14 @@ public class CatalogoMetricasIa {
                     filtros("prioridad", ETIQUETA_PRIORIDAD),
                     true, CatalogoMetricasIa::hechosDuracion).protegida().conMedida(Medida.MINUTOS),
             new DefinicionMetrica("tiempo_atencion_reposiciones", "Tiempo de atención de las reposiciones",
-                    "Horas desde que se pidió una reposición hasta su última gestión (completada, parcial o rechazada): "
-                            + "promedio, mediana y cantidad de pedidos. Las pendientes no cuentan. Se puede agrupar por "
-                            + "tipo de pedido, estado, prioridad, móvil o mes, desglosar por tipo, estado, prioridad o mes "
-                            + "y filtrar por estado, tipo o prioridad.",
-                    List.of("tipo_solicitud", "estado", "prioridad", "movil", "mes"),
-                    List.of("tipo_solicitud", "estado", "prioridad", "mes"),
-                    filtros("estado", ETIQUETA_ESTADO_REPOSICION, "tipo_solicitud", ETIQUETA_TIPO_SOLICITUD,
-                            "prioridad", ETIQUETA_PRIORIDAD_REPOSICION),
+                    "Horas desde que un móvil pidió una reposición hasta que el coordinador la gestionó (completada, "
+                            + "parcial o rechazada): promedio, mediana y cantidad de pedidos, como el tiempo de atención "
+                            + "del Tablero. Solo pedidos de móviles: las solicitudes internas no registran la hora en que "
+                            + "se completan. Se puede agrupar por estado, prioridad, móvil o mes, desglosar por estado, "
+                            + "prioridad o mes y filtrar por estado o prioridad.",
+                    List.of("estado", "prioridad", "movil", "mes"),
+                    List.of("estado", "prioridad", "mes"),
+                    filtros("estado", ETIQUETA_ESTADO_REPOSICION, "prioridad", ETIQUETA_PRIORIDAD_REPOSICION),
                     true, CatalogoMetricasIa::hechosAtencionReposiciones).conMedida(Medida.HORAS),
             new DefinicionMetrica("cumplimiento_reposiciones", "Cumplimiento de las reposiciones",
                     "Porcentaje de las unidades pedidas que se entregaron, en los pedidos ya gestionados (completados, "
@@ -1055,7 +1058,8 @@ public class CatalogoMetricasIa {
         List<Hecho> hechos = new ArrayList<>();
         for (DatosMetricasIaService.GestionReposicionParaMetricas r
                 : datos.listarGestionReposiciones(inicioUtc(periodo), finExclusivoUtc(periodo))) {
-            if (r.pedido() == null || r.gestion() == null || !REPOSICIONES_GESTIONADAS.contains(r.estado())
+            // Solo pedidos de móviles: al reabastecer una solicitud interna no se actualiza la última gestión.
+            if (r.interna() || r.pedido() == null || r.gestion() == null || !REPOSICIONES_GESTIONADAS.contains(r.estado())
                     || r.gestion().isBefore(r.pedido())) continue;
             Map<String, Valor> valores = valoresDeFecha(r.pedido());
             valoresDeReposicion(valores, r.estado(), r.interna(), r.movil(), r.prioridad());

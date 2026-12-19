@@ -772,11 +772,14 @@ class CatalogoMetricasIaTest {
                 new DatosMetricasIaService.GestionReposicionParaMetricas(pedido, pedido.plusMinutes(90), "COMPLETADA", true, null, "NORMAL"),
                 new DatosMetricasIaService.GestionReposicionParaMetricas(pedido, null, "PENDIENTE", false, "M-01", "NORMAL")));
 
-        SeccionInformeDTO tabla = tablaDiciembre("tiempo_atencion_reposiciones", List.of("tipo_solicitud"), null);
+        SeccionInformeDTO tabla = tablaDiciembre("tiempo_atencion_reposiciones", List.of("estado"), null);
 
-        assertEquals(List.of("Tipo de pedido", "Promedio (horas)", "Mediana (horas)", "Casos"), tabla.getColumnas());
-        assertEquals(List.of(List.of("Pedido de móvil", 3.0, 3.0, 2L), List.of("Solicitud interna", 1.5, 1.5, 1L)), tabla.getFilas());
-        assertEquals(List.of("General", 2.5, 2.0, 3L), tabla.getTotales());
+        // La solicitud interna no cuenta: al reabastecerla no se registra la hora de la gestión.
+        assertEquals(List.of("Estado", "Promedio (horas)", "Mediana (horas)", "Casos"), tabla.getColumnas());
+        assertEquals(List.of(List.of("Parcial", 4.0, 4.0, 1L), List.of("Completada", 2.0, 2.0, 1L)), tabla.getFilas());
+        assertEquals(List.of("General", 3.0, 3.0, 2L), tabla.getTotales());
+        assertThrows(IllegalArgumentException.class,
+                () -> tablaDiciembre("tiempo_atencion_reposiciones", List.of("tipo_solicitud"), null));
     }
 
     @Test
