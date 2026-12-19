@@ -272,6 +272,15 @@ public class CatalogoMetricasIa {
                     List.of("persona"), List.of("rol", "tipo_guardia", "turno", "mes"),
                     filtros("rol", ETIQUETA_ROL_PERSONAL, "tipo_guardia", ETIQUETA_TIPO_GUARDIA, "turno", ETIQUETA_TURNO),
                     true, CatalogoMetricasIa::hechosGuardias).conUnidad("Horas").enRanking(),
+            new DefinicionMetrica("guardias_por_persona", "Guardias por persona",
+                    "Ranking del personal (nombre y apellido) según la cantidad de guardias finalizadas que empezaron "
+                            + "en el período, de mayor a menor, incluidos quienes no hicieron ninguna. Sirve para \"quién hizo "
+                            + "más (o menos) guardias\"; para las de 24 horas filtrá por turno 7-7 u 8-8, para las de 12 horas "
+                            + "por 7-19, 8-20, 19-7 o 20-8. Para enfermeros filtrá por rol ENF. Se puede desglosar por rol, "
+                            + "tipo de guardia, turno o mes y filtrar por rol, tipo de guardia o turno.",
+                    List.of("persona"), List.of("rol", "tipo_guardia", "turno", "mes"),
+                    filtros("rol", ETIQUETA_ROL_PERSONAL, "tipo_guardia", ETIQUETA_TIPO_GUARDIA, "turno", ETIQUETA_TURNO),
+                    true, CatalogoMetricasIa::hechosCantidadGuardias).conUnidad("Guardias").enRanking(),
             new DefinicionMetrica("guardias_por_cierre", "Guardias por forma de cierre",
                     "Cantidad de guardias que empezaron en el período según cómo terminaron: cerradas a tiempo, "
                             + "después del turno (turno excedido), cerradas automáticamente por el sistema, o todavía en "
@@ -473,7 +482,7 @@ public class CatalogoMetricasIa {
                     .filter(m -> m.getNumeroInterno() != null && !m.getNumeroInterno().isBlank())
                     .map(m -> new Hecho(new LinkedHashMap<>(Map.of("movil", valorLibre(m.getNumeroInterno(), null))), 0))
                     .toList();
-            case "horas_guardia_por_persona" -> tableroService.listarPersonalParaMetricas().stream()
+            case "horas_guardia_por_persona", "guardias_por_persona" -> tableroService.listarPersonalParaMetricas().stream()
                     .filter(p -> p.usuario() != null)
                     .map(p -> new Hecho(new LinkedHashMap<>(Map.of(
                             "persona", new Valor(p.persona(), p.usuario(), p.persona()),
@@ -758,9 +767,18 @@ public class CatalogoMetricasIa {
                 .toList();
     }
 
+    /** Cada guardia finalizada cuenta 1, aunque haya durado menos de media hora (0 horas redondeadas). */
+    private List<Hecho> hechosCantidadGuardias(Periodo periodo) {
+        return guardiasComoHechos(periodo, false).stream().map(h -> new Hecho(h.valores(), 1)).toList();
+    }
+
     private List<Hecho> hechosGuardias(Periodo periodo) {
+        return guardiasComoHechos(periodo, true);
+    }
+
+    private List<Hecho> guardiasComoHechos(Periodo periodo, boolean soloConHoras) {
         return tableroService.listarGuardiasParaMetricas(inicioUtc(periodo), finExclusivoUtc(periodo)).stream()
-                .filter(g -> g.inicio() != null && g.horas() > 0)
+                .filter(g -> g.inicio() != null && (!soloConHoras || g.horas() > 0))
                 .map(g -> {
                     Map<String, Valor> valores = valoresDeFecha(g.inicio());
                     // El código (usuario) solo agrupa; a la IA le llega la etiqueta: nombre y apellido.

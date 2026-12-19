@@ -86,10 +86,11 @@ public class ChatIaService {
             - No tenés ni podés obtener datos de pacientes, direcciones ni motivos de incidentes. Si te
               piden algo así, o algo fuera del catálogo, decí con claridad que no podés y ofrecé las
               métricas que sí existen.
-            - Del personal solo tenés las horas de guardia por persona (métrica horas_guardia_por_persona,
-              con nombre y apellido). Ningún otro dato de las personas: ni DNI, contacto, legajo ni
+            - Del personal solo tenés las horas y la cantidad de guardias por persona (métricas
+              horas_guardia_por_persona y guardias_por_persona, con nombre, apellido y rol). Ningún otro dato de las personas: ni DNI, contacto, legajo ni
               desempeño individual fuera de esas horas.
             - Los rankings (consumo_por_insumo, consumo_por_movil, incidentes_por_movil, horas_guardia_por_persona,
+              guardias_por_persona,
               faltantes_en_controles, stock_por_insumo) incluyen a
               los que quedaron en 0. Para "el que menos", "los que no tuvieron" o "sin consumo/incidentes/
               guardias" pedí orden "menor"; para listarlos a todos, limite 50 y nombrá las filas en 0. Si la

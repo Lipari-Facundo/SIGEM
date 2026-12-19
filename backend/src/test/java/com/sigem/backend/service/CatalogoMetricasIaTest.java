@@ -87,7 +87,7 @@ class CatalogoMetricasIaTest {
 
     @Test
     void elCatalogoTieneMetricasConNombreYDescripcionEnEspanol() {
-        assertTrue(catalogo.metricas().size() >= 8 && catalogo.metricas().size() <= 20);
+        assertTrue(catalogo.metricas().size() >= 8 && catalogo.metricas().size() <= 21);
         catalogo.metricas().forEach(m -> {
             assertTrue(m.nombre() != null && !m.nombre().isBlank(), m.id());
             assertTrue(m.descripcion() != null && !m.descripcion().isBlank(), m.id());
@@ -311,7 +311,7 @@ class CatalogoMetricasIaTest {
     void soloLasMetricasDeIncidentesOcultanLosGruposChicos() {
         catalogo.metricas().forEach(m -> assertEquals(m.id().startsWith("incidentes_") || m.id().startsWith("asignaciones_"),
                 m.protegeGruposChicos(), m.id()));
-        assertTrue(catalogo.metricas().size() <= 20);
+        assertTrue(catalogo.metricas().size() <= 21);
     }
 
     // ─── incidentes_por_movil ────────────────────────────────────────────
@@ -698,6 +698,28 @@ class CatalogoMetricasIaTest {
 
         assertEquals(List.of("Tipo de mantenimiento", "Cardiodesfibrilador", "Respirador", "Total"), tabla.getColumnas());
         assertEquals(List.of(List.of("Preventivo", 1L, 1L, 2L), List.of("Correctivo", 0L, 1L, 1L)), tabla.getFilas());
+    }
+
+    @Test
+    void guardiasPorPersonaCuentaLasGuardiasFiltraPorTurnoEIncluyeAQuienNoHizo() {
+        LocalDateTime inicio = LocalDateTime.parse("2026-12-10T10:00");
+        when(tableroService.listarGuardiasParaMetricas(any(), any())).thenReturn(List.of(
+                new TableroService.GuardiaParaMetricas(inicio, "sperez", "Sofía Pérez", "ENF", "MOVIL", 24, "7-7"),
+                new TableroService.GuardiaParaMetricas(inicio, "sperez", "Sofía Pérez", "ENF", "MOVIL", 24, "7-7"),
+                new TableroService.GuardiaParaMetricas(inicio, "sperez", "Sofía Pérez", "ENF", "MOVIL", 12, "7-19"),
+                new TableroService.GuardiaParaMetricas(inicio, "lgomez", "Laura Gómez", "ENF", "MOVIL", 24, "7-7")));
+        when(tableroService.listarPersonalParaMetricas()).thenReturn(List.of(
+                new TableroService.PersonaParaMetricas("sperez", "Sofía Pérez", "ENF"),
+                new TableroService.PersonaParaMetricas("lgomez", "Laura Gómez", "ENF"),
+                new TableroService.PersonaParaMetricas("aruiz", "Ana Ruiz", "ENF")));
+
+        SeccionInformeDTO todas = tablaDiciembre("guardias_por_persona", null, Map.of("rol", "ENF"));
+        assertEquals(List.of("Persona", "Guardias"), todas.getColumnas());
+        assertEquals(List.of(List.of("Sofía Pérez", 3L), List.of("Laura Gómez", 1L), List.of("Ana Ruiz", 0L)), todas.getFilas());
+        assertEquals(List.of("Total", 4L), todas.getTotales());
+
+        SeccionInformeDTO de24 = tablaDiciembre("guardias_por_persona", null, Map.of("rol", "ENF", "turno", "7-7"));
+        assertEquals(List.of(List.of("Sofía Pérez", 2L), List.of("Laura Gómez", 1L), List.of("Ana Ruiz", 0L)), de24.getFilas());
     }
 
     // ─── Período por defecto ─────────────────────────────────────────────
