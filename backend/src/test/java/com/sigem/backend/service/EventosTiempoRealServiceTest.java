@@ -61,4 +61,13 @@ class EventosTiempoRealServiceTest {
         assertEquals(Optional.empty(), EventosDeCambiosInterceptor.recursoDe("/api/notificaciones/3/leida"));
         assertEquals(Optional.empty(), EventosDeCambiosInterceptor.recursoDe("/otra/ruta"));
     }
+
+    @Test
+    void siSeCierraLaUnicaConexionYSeAbreOtraLaNuevaSigueRegistrada() {
+        SseEmitter vieja = eventos.suscribir("despacho");
+        eventos.quitar("despacho", vieja);
+        eventos.suscribir("despacho");
+
+        assertEquals(1, eventos.conexionesDe("despacho"));
+    }
 }

@@ -12,6 +12,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Canal de tiempo real (Server-Sent Events). Cada sesión abierta (un navegador, una ventana de
@@ -29,11 +31,26 @@ public class EventosTiempoRealService {
 
     private final Map<String, Set<SseEmitter>> conexiones = new ConcurrentHashMap<>();
 
+    /**
+     * Los avisos se envían fuera del pedido que los generó y del hilo del scheduler: un navegador que
+     * dejó de leer (red congestionada) no frena el guardado ni el cierre automático de guardias.
+     */
+    private final ExecutorService envios = Executors.newVirtualThreadPerTaskExecutor();
+
     public SseEmitter suscribir(String username) {
         SseEmitter emisor = new SseEmitter(DURACION_CONEXION_MS);
-        conexiones.computeIfAbsent(username, u -> new CopyOnWriteArraySet<>()).add(emisor);
+        // compute es atómico con quitar: la conexión nueva no puede caer en un conjunto ya descartado
+        conexiones.compute(username, (u, emisores) -> {
+            Set<SseEmitter> conjunto = emisores == null ? new CopyOnWriteArraySet<>() : emisores;
+            conjunto.add(emisor);
+            return conjunto;
+        });
         emisor.onCompletion(() -> quitar(username, emisor));
-        emisor.onTimeout(() -> quitar(username, emisor));
+        emisor.onTimeout(() -> {
+            // Se completa para que Spring no lo trate como error: el navegador reconecta solo.
+            quitar(username, emisor);
+            emisor.complete();
+        });
         emisor.onError(e -> quitar(username, emisor));
         enviar(username, emisor, SseEmitter.event().name("conectado").data("{\"tipo\":\"conectado\"}", MediaType.APPLICATION_JSON));
         return emisor;
@@ -50,14 +67,15 @@ public class EventosTiempoRealService {
     public void datosActualizados(String recurso) {
         String datos = "{\"tipo\":\"datos\",\"recurso\":\"" + recurso + "\"}";
         conexiones.forEach((username, emisores) -> emisores.forEach(emisor ->
-                enviar(username, emisor, SseEmitter.event().name("datos").data(datos, MediaType.APPLICATION_JSON))));
+                envios.execute(() -> enviar(username, emisor,
+                        SseEmitter.event().name("datos").data(datos, MediaType.APPLICATION_JSON)))));
     }
 
     /** Latido para que los proxies (Render) no corten la conexión por inactividad. */
     @Scheduled(fixedRate = 25_000)
     public void latido() {
         conexiones.forEach((username, emisores) -> emisores.forEach(emisor ->
-                enviar(username, emisor, SseEmitter.event().comment("latido"))));
+                envios.execute(() -> enviar(username, emisor, SseEmitter.event().comment("latido")))));
     }
 
     int conexionesDe(String username) {

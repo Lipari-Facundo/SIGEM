@@ -349,4 +349,32 @@ class GuardiaServiceTest {
 
         assertEquals(guardia, service.exigirGuardiaDespachoActiva(des));
     }
+
+    @Test
+    void elCierreAutomaticoAvisaPorElCanalEnTiempoRealCuandoCambiaAlgo() {
+        EventosTiempoRealService eventos = org.mockito.Mockito.mock(EventosTiempoRealService.class);
+        GuardiaService conEventos = new GuardiaService(guardiaRepository, movilRepository, incidenteRepository,
+                notificacionService, historialRepository, usuarioRepository, Clock.fixed(AHORA, ZoneOffset.UTC), eventos);
+        when(guardiaRepository.findByEstadoAndFechaFinProgramadaLessThanEqual(GuardiaEstado.ACTIVA, AHORA_UTC))
+                .thenReturn(List.of(guardiaActiva(AHORA_UTC.minusMinutes(1))));
+        when(incidenteRepository.findByAsignadoAIdAndEstadoIn(eq(9L), anyList())).thenReturn(List.of());
+
+        conEventos.cerrarGuardiasVencidas();
+
+        verify(eventos).datosActualizados("guardias");
+        verify(eventos).datosActualizados("incidentes");
+    }
+
+    @Test
+    void sinGuardiasVencidasElCierreAutomaticoNoAvisaANadie() {
+        EventosTiempoRealService eventos = org.mockito.Mockito.mock(EventosTiempoRealService.class);
+        GuardiaService conEventos = new GuardiaService(guardiaRepository, movilRepository, incidenteRepository,
+                notificacionService, historialRepository, usuarioRepository, Clock.fixed(AHORA, ZoneOffset.UTC), eventos);
+        when(guardiaRepository.findByEstadoAndFechaFinProgramadaLessThanEqual(GuardiaEstado.ACTIVA, AHORA_UTC))
+                .thenReturn(List.of());
+
+        conEventos.cerrarGuardiasVencidas();
+
+        org.mockito.Mockito.verifyNoInteractions(eventos);
+    }
 }

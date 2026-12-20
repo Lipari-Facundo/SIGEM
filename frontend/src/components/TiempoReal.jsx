@@ -6,9 +6,11 @@ import { conectarTiempoReal } from '../services/tiempoReal';
 export default function TiempoReal() {
   const { user } = useAuth();
   const username = user?.username;
+  // Con contraseña temporal el backend rechaza el canal (403); al cambiarla se vuelve a conectar.
+  const debeCambiarPassword = Boolean(user?.debeCambiarPassword);
   useEffect(() => {
-    if (!username) return undefined;
+    if (!username || debeCambiarPassword) return undefined;
     return conectarTiempoReal();
-  }, [username]);
+  }, [username, debeCambiarPassword]);
   return null;
 }
