@@ -905,6 +905,28 @@ class CatalogoMetricasIaTest {
     }
 
     @Test
+    void guardiasPorMovilConLasCentralesAparte() {
+        LocalDateTime inicio = LocalDateTime.parse("2026-12-10T10:00");
+        when(tableroService.listarGuardiasParaMetricas(any(), any())).thenReturn(List.of(
+                new TableroService.GuardiaParaMetricas(inicio, "sperez", "Sofía Pérez", "ENF", "MOVIL", 12, "7-19", "M-01"),
+                new TableroService.GuardiaParaMetricas(inicio, "sperez", "Sofía Pérez", "ENF", "MOVIL", 12, "7-19", "M-02"),
+                new TableroService.GuardiaParaMetricas(inicio, "sperez", "Sofía Pérez", "ENF", "CENTRAL", 12, "7-19", null)));
+        when(tableroService.listarPersonalParaMetricas()).thenReturn(List.of(
+                new TableroService.PersonaParaMetricas("sperez", "Sofía Pérez", "ENF")));
+        when(datos.listarCierresDeGuardia(any(), any())).thenReturn(List.of(
+                new DatosMetricasIaService.CierreGuardiaParaMetricas(inicio, "FINALIZADA", false, false, "MOVIL", "7-19", "ENF", "M-01"),
+                new DatosMetricasIaService.CierreGuardiaParaMetricas(inicio, "FINALIZADA", false, true, "MOVIL", "7-19", "ENF", "M-01"),
+                new DatosMetricasIaService.CierreGuardiaParaMetricas(inicio, "FINALIZADA", false, false, "CENTRAL", "7-19", "JEF", null)));
+
+        SeccionInformeDTO horas = tablaDiciembre("horas_guardia_por_persona", List.of("persona", "movil"), null);
+        assertEquals(List.of("Persona", "M-01", "M-02", "Sin móvil (guardia central)", "Total"), horas.getColumnas());
+        assertEquals(List.of(List.of("Sofía Pérez", 12L, 12L, 12L, 36L)), horas.getFilas());
+
+        SeccionInformeDTO porMovil = tablaDiciembre("guardias_por_cierre", List.of("movil", "turno"), null);
+        assertEquals(List.of(List.of("M-01", 2L, 2L), List.of("Sin móvil (guardia central)", 1L, 1L)), porMovil.getFilas());
+    }
+
+    @Test
     void guardiasPorPersonaCuentaLasGuardiasFiltraPorTurnoEIncluyeAQuienNoHizo() {
         LocalDateTime inicio = LocalDateTime.parse("2026-12-10T10:00");
         when(tableroService.listarGuardiasParaMetricas(any(), any())).thenReturn(List.of(

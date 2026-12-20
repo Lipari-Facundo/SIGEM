@@ -29,7 +29,12 @@ import java.util.List;
 public class DatosMetricasIaService {
 
     public record CierreGuardiaParaMetricas(LocalDateTime inicio, String estado, boolean turnoExcedido,
-                                            boolean cierreAutomatico, String tipo, String turno, String rol) {}
+                                            boolean cierreAutomatico, String tipo, String turno, String rol, String movil) {
+        public CierreGuardiaParaMetricas(LocalDateTime inicio, String estado, boolean turnoExcedido,
+                                         boolean cierreAutomatico, String tipo, String turno, String rol) {
+            this(inicio, estado, turnoExcedido, cierreAutomatico, tipo, turno, rol, null);
+        }
+    }
 
     public record StockInsumoParaMetricas(String insumo, String categoria, int actual, int minimo) {}
 
@@ -102,7 +107,7 @@ public class DatosMetricasIaService {
     public List<CierreGuardiaParaMetricas> listarCierresDeGuardia(LocalDateTime desde, LocalDateTime hasta) {
         return guardiaRepository.listarCierresParaMetricas(desde, hasta).stream()
                 .map(f -> new CierreGuardiaParaMetricas((LocalDateTime) f[0], nombre(f[1]), Boolean.TRUE.equals(f[2]),
-                        Boolean.TRUE.equals(f[3]), nombre(f[4]), (String) f[5], nombre(f[6])))
+                        Boolean.TRUE.equals(f[3]), nombre(f[4]), (String) f[5], nombre(f[6]), f.length > 7 ? (String) f[7] : null))
                 .toList();
     }
 

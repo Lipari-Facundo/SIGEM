@@ -305,9 +305,9 @@ public class CatalogoMetricasIa {
                             + "en el período, de mayor a menor: los " + FILAS_RANKING + " primeros y el resto sumado en "
                             + "\"Otros\". Sirve para saber quién hizo más horas de guardia. Horas redondeadas por guardia. "
                             + "Para \"el enfermero con más horas\" filtrá por rol ENF (Enfermería); JEF es Jefatura de "
-                            + "enfermería. Se puede desglosar por rol, tipo de guardia (móvil o central), turno o mes y "
+                            + "enfermería. Se puede desglosar por rol, tipo de guardia (móvil o central), turno, móvil o mes y "
                             + "filtrar por rol, tipo de guardia o turno.",
-                    List.of("persona"), List.of("rol", "tipo_guardia", "turno", "mes"),
+                    List.of("persona"), List.of("rol", "tipo_guardia", "turno", "movil", "mes"),
                     filtros("rol", ETIQUETA_ROL_PERSONAL, "tipo_guardia", ETIQUETA_TIPO_GUARDIA, "turno", ETIQUETA_TURNO),
                     true, CatalogoMetricasIa::hechosGuardias).conUnidad("Horas").enRanking(),
             new DefinicionMetrica("guardias_por_persona", "Guardias por persona",
@@ -315,8 +315,9 @@ public class CatalogoMetricasIa {
                             + "en el período, de mayor a menor, incluidos quienes no hicieron ninguna. Sirve para \"quién hizo "
                             + "más (o menos) guardias\"; para las de 24 horas filtrá por turno 7-7 u 8-8, para las de 12 horas "
                             + "por 7-19, 8-20, 19-7 o 20-8. Para enfermeros filtrá por rol ENF. Se puede desglosar por rol, "
-                            + "tipo de guardia, turno o mes y filtrar por rol, tipo de guardia o turno.",
-                    List.of("persona"), List.of("rol", "tipo_guardia", "turno", "mes"),
+                            + "tipo de guardia, turno, móvil o mes y filtrar por rol, tipo de guardia o turno. Las guardias "
+                            + "centrales figuran como \"Sin móvil (guardia central)\".",
+                    List.of("persona"), List.of("rol", "tipo_guardia", "turno", "movil", "mes"),
                     filtros("rol", ETIQUETA_ROL_PERSONAL, "tipo_guardia", ETIQUETA_TIPO_GUARDIA, "turno", ETIQUETA_TURNO),
                     true, CatalogoMetricasIa::hechosCantidadGuardias).conUnidad("Guardias").enRanking(),
             new DefinicionMetrica("guardias_por_cierre", "Guardias por forma de cierre",
@@ -324,10 +325,11 @@ public class CatalogoMetricasIa {
                             + "cerradas automáticamente por el sistema o todavía en curso. Dimensión excedida: si la guardia "
                             + "excedió su turno (por ejemplo, por un incidente en curso) o terminó dentro del turno; una "
                             + "guardia excedida puede haberse cerrado sola, así que cuenta en las dos. Se puede agrupar o "
-                            + "desglosar por cierre, excedida, tipo de guardia, turno o mes y filtrar por cierre, excedida o "
+                            + "desglosar por cierre, excedida, tipo de guardia, turno, móvil (cuántas guardias tuvo cada móvil; las "
+                            + "centrales van como \"Sin móvil\") o mes y filtrar por cierre, excedida o "
                             + "tipo. No muestra personas ni roles.",
-                    List.of("cierre", "excedida", "tipo_guardia", "turno", "mes"),
-                    List.of("cierre", "excedida", "tipo_guardia", "turno", "mes"),
+                    List.of("cierre", "excedida", "tipo_guardia", "turno", "movil", "mes"),
+                    List.of("cierre", "excedida", "tipo_guardia", "turno", "movil", "mes"),
                     filtros("cierre", ETIQUETA_CIERRE_GUARDIA, "excedida", ETIQUETA_EXCEDIDA, "tipo_guardia", ETIQUETA_TIPO_GUARDIA),
                     true, CatalogoMetricasIa::hechosCierresGuardia),
             new DefinicionMetrica("consumo_por_movil", "Consumo de insumos por móvil",
@@ -1056,6 +1058,7 @@ public class CatalogoMetricasIa {
                     valores.put("tipo_guardia", valorDe(g.tipo(), ETIQUETA_TIPO_GUARDIA));
                     valores.put("rol", valorDe(g.rol(), ETIQUETA_ROL_PERSONAL));
                     valores.put("turno", valorDe(g.turno(), ETIQUETA_TURNO));
+                    valores.put("movil", movilDeGuardia(g.movil()));
                     return new Hecho(valores, g.horas());
                 })
                 .toList();
@@ -1232,6 +1235,7 @@ public class CatalogoMetricasIa {
                     Map<String, Valor> valores = valoresDeFecha(g.inicio());
                     valores.put("cierre", valorDe(cierre, ETIQUETA_CIERRE_GUARDIA));
                     valores.put("excedida", valorDe(g.turnoExcedido() ? "SI" : "NO", ETIQUETA_EXCEDIDA));
+                    valores.put("movil", movilDeGuardia(g.movil()));
                     valores.put("tipo_guardia", valorDe(g.tipo(), ETIQUETA_TIPO_GUARDIA));
                     valores.put("turno", valorDe(g.turno(), ETIQUETA_TURNO));
                     return new Hecho(valores, 1);
@@ -1320,6 +1324,12 @@ public class CatalogoMetricasIa {
                         "estado", valorDe(e.estado(), ETIQUETA_ESTADO_EQUIPO),
                         "tipo_equipo", valorDe(e.tipo(), ETIQUETA_TIPO_EQUIPO)), 1))
                 .toList();
+    }
+
+    /** El móvil de una guardia; las centrales no tienen y van juntas, para que las filas sumen el total. */
+    private static Valor movilDeGuardia(String movil) {
+        return movil == null || movil.isBlank()
+                ? new Valor("~", "SIN_MOVIL", "Sin móvil (guardia central)") : valorLibre(movil, null);
     }
 
     /** Valor de una dimensión abierta (número de móvil, nombre de insumo): se muestra tal cual. */

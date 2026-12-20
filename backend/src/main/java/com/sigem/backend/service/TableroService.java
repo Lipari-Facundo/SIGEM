@@ -201,9 +201,14 @@ public class TableroService {
 
     /** Una guardia finalizada: {@code usuario} sirve solo para agrupar y no se le envía a la IA. */
     public record GuardiaParaMetricas(LocalDateTime inicio, String usuario, String persona, String rol, String tipo, long horas,
-                                      String turno) {
+                                      String turno, String movil) {
         public GuardiaParaMetricas(LocalDateTime inicio, String usuario, String persona, String rol, String tipo, long horas) {
-            this(inicio, usuario, persona, rol, tipo, horas, null);
+            this(inicio, usuario, persona, rol, tipo, horas, null, null);
+        }
+
+        public GuardiaParaMetricas(LocalDateTime inicio, String usuario, String persona, String rol, String tipo, long horas,
+                                   String turno) {
+            this(inicio, usuario, persona, rol, tipo, horas, turno, null);
         }
     }
 
@@ -222,7 +227,7 @@ public class TableroService {
                     return new GuardiaParaMetricas(inicio, (String) fila[3], persona.isEmpty() ? (String) fila[3] : persona,
                             fila[6] == null ? null : ((com.sigem.backend.model.Rol) fila[6]).name(),
                             fila[2] == null ? null : ((TipoGuardia) fila[2]).name(), Math.round(minutos / 60.0),
-                            fila.length > 7 ? (String) fila[7] : null);
+                            fila.length > 7 ? (String) fila[7] : null, fila.length > 8 ? (String) fila[8] : null);
                 })
                 .toList();
     }
