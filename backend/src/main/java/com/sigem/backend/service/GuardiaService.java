@@ -136,7 +136,8 @@ public class GuardiaService {
             if (dto.getMovilId() == null) {
                 throw new IllegalArgumentException("Debe seleccionarse un móvil operativo");
             }
-            movil = movilRepository.findById(dto.getMovilId())
+            // Lock del móvil: evita iniciar la guardia mientras se lo está dando de baja
+            movil = movilRepository.findByIdForUpdate(dto.getMovilId())
                     .orElseThrow(() -> new ResourceNotFoundException(
                             "Móvil no encontrado con id: " + dto.getMovilId()));
             if (movil.getEstadoMovil() != EstadoMovil.OPERATIVO) {

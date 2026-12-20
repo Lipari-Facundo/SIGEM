@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Entity
 @Immutable
@@ -92,6 +93,10 @@ public class MantenimientoEquipo {
     @JoinColumn(name = "movimiento_id", updatable = false)
     private MovimientoEquipo movimiento;
 
+    /** Momento (UTC) en que se registró. Null en los registros anteriores a la columna. */
+    @Column(name = "fecha_registro", updatable = false)
+    private LocalDateTime fechaRegistro;
+
     protected MantenimientoEquipo() {
     }
 
@@ -115,6 +120,7 @@ public class MantenimientoEquipo {
         this.responsable = responsable;
         this.observaciones = observaciones;
         this.movimiento = movimiento;
+        this.fechaRegistro = LocalDateTime.now();
         this.tipoEquipoSnapshot = equipo.getTipoEquipo() == null ? null : equipo.getTipoEquipo().getCodigo();
         this.numeroSerieSnapshot = equipo.getNumeroSerie();
         this.marcaSnapshot = equipo.getMarca();
@@ -157,6 +163,10 @@ public class MantenimientoEquipo {
 
     public LocalDate getFechaRealizacion() {
         return fechaRealizacion;
+    }
+
+    public LocalDateTime getFechaRegistro() {
+        return fechaRegistro;
     }
 
     public Usuario getResponsable() {

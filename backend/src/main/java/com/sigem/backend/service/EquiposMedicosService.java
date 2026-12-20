@@ -531,7 +531,7 @@ public class EquiposMedicosService {
         mantenimientos.stream().map(this::mapearMantenimiento).forEach(resultado::add);
         // Equipos sin tipo cargado: no se muestran (Map.of no admite buscar una clave null)
         resultado.removeIf(item -> !esTipoConocido(item.tipoEquipo()));
-        resultado.sort(Comparator.comparing(EquipoHistorialDTO::fechaHora,
+        resultado.sort(Comparator.comparing(EquiposMedicosService::momentoParaOrdenar,
                 Comparator.nullsLast(Comparator.reverseOrder())));
         return resultado;
     }
@@ -614,10 +614,29 @@ public class EquiposMedicosService {
                 movimiento.getMovimientoOriginal() == null ? null : movimiento.getMovimientoOriginal().getId());
     }
 
+    /**
+     * Momento real (UTC) en que se registró el mantenimiento. Los registros anteriores a la columna
+     * fecha_registro usan la hora de su movimiento, si lo tienen; si no, null (se muestra solo la fecha).
+     */
+    private LocalDateTime horaDeRegistro(MantenimientoEquipo item) {
+        if (item.getFechaRegistro() != null) {
+            return item.getFechaRegistro();
+        }
+        return item.getMovimiento() == null ? null : item.getMovimiento().getFechaHora();
+    }
+
+    /** Clave de orden del historial: hora real o, si no hay, el inicio del día de realización. */
+    private static LocalDateTime momentoParaOrdenar(EquipoHistorialDTO item) {
+        if (item.fechaHora() != null) {
+            return item.fechaHora();
+        }
+        return item.fechaRealizacion() == null ? null : item.fechaRealizacion().atStartOfDay();
+    }
+
     private EquipoHistorialDTO mapearMantenimiento(MantenimientoEquipo item) {
         EquipoMedico equipo = item.getEquipo();
         return new EquipoHistorialDTO(item.getId(), "MANTENIMIENTO_" + item.getTipo().name(),
-                item.getFechaRealizacion().atStartOfDay(), item.getFechaRealizacion(), equipo.getId(),
+                horaDeRegistro(item), item.getFechaRealizacion(), equipo.getId(),
                 item.getTipoEquipoSnapshot() == null ? codigoTipo(equipo) : item.getTipoEquipoSnapshot(),
                 item.getNumeroSerieSnapshot() == null ? equipo.getNumeroSerie() : item.getNumeroSerieSnapshot(),
                 item.getMarcaSnapshot() == null ? equipo.getMarca() : item.getMarcaSnapshot(),

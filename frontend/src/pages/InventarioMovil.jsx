@@ -113,11 +113,14 @@ export default function InventarioMovil() {
     cargarSolicitudes();
   }, []);
 
+  // Al venir del Control del móvil ("Solicitar reposición") el modal se abre una sola vez y se limpia el
+  // pedido de la navegación para que no se vuelva a abrir al refrescar el estado del control.
   useEffect(() => {
     if (location.state?.abrirReposicion && puedeRealizarOperacion) {
+      navigate(location.pathname, { replace: true, state: null });
       abrirModalReposicion();
     }
-  }, [location.state, puedeRealizarOperacion]);
+  }, [location.state, location.pathname, navigate, puedeRealizarOperacion]);
 
   useEffect(() => {
     const solicitudId = location.state?.solicitudId;
@@ -266,7 +269,14 @@ export default function InventarioMovil() {
     setMensaje('');
     setObservacionesReposicion('');
     try {
-      const response = await inventarioService.sugerenciaReposicion();
+      // El inventario se pide de nuevo junto con la sugerencia: al llegar desde el Control del móvil el
+      // estado todavía puede estar vacío o desactualizado, y sin él las sugerencias quedaban descartadas.
+      const [response, inventarioResponse] = await Promise.all([
+        inventarioService.sugerenciaReposicion(),
+        inventarioService.miInventario(),
+      ]);
+      const inventario = inventarioResponse.data || [];
+      setInventario(inventario);
       const sugerencias = (response.data || []).filter(item => {
         const insumo = inventario.find(actual => actual.insumoId === item.insumoId);
         return insumo?.tipo === 'CONSUMIBLE';
