@@ -1030,3 +1030,55 @@
 .encabezado-seccion .control-assignment { color: color-mix(in srgb, var(--color-on-hero) 88%, transparent); }
 .encabezado-seccion .control-assignment strong { color: var(--color-on-hero); }
 .encabezado-seccion .control-progress { color: var(--color-text-primary); }
+
+/* "Mis controles": barra de filtros en una fila; si no entra, baja completa */
+.control-mis-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.control-mis-filtros label {
+  display: grid;
+  gap: 0.25rem;
+  flex: 1 1 150px;
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+}
+
+.control-mis-filtros input,
+.control-mis-filtros select {
+  min-height: 2.35rem;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  font: inherit;
+}
+
+.control-mis-filtros .ui-btn {
+  min-height: 2.35rem;
+  white-space: nowrap;
+}
+
+.control-mis-filtros__total {
+  align-self: flex-end;
+  padding-bottom: 0.6rem;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .control-mis-filtros label { flex-basis: 100%; }
+}

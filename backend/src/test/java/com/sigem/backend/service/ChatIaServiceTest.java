@@ -171,7 +171,7 @@ class ChatIaServiceTest {
         assertEquals("Predominan los incidentes de prioridad alta.", respuesta.getAnalisis());
         assertEquals(1, respuesta.getSecciones().size());
         assertEquals("Por prioridad", respuesta.getSecciones().get(0).getTitulo());
-        assertEquals(List.of(List.of("Alta", 5L), List.of("Baja", CatalogoMetricasIa.MENOS_DE_3)),
+        assertEquals(List.of(List.of("Alta", 5L), List.of("Baja", 1L)),
                 respuesta.getSecciones().get(0).getFilas());
         assertEquals(List.of("Total", 6L), respuesta.getSecciones().get(0).getTotales());
         ConsultaMetricaDTO usada = respuesta.getMetricasUsadas().get(0);

@@ -28,13 +28,12 @@ import java.util.function.BiFunction;
  * Catálogo cerrado de métricas que puede pedir el Asistente IA (HT-01). La IA no consulta la base: elige
  * una métrica, cómo agruparla y qué filtrar, y este catálogo valida el pedido y calcula los números
  * reutilizando los servicios del Tablero. Solo devuelve agregados: nunca texto libre ni datos de pacientes.
- * Del personal, solo nombre y apellido en la métrica de horas de guardia (decisión del 19/12/2026). En las
- * métricas de incidentes muestra los grupos de 1 o 2 casos como "menos de 3".
+ * Del personal, solo nombre, apellido y rol en las métricas de guardias (decisión del 19/12/2026). Todas
+ * las cifras son exactas, también las de grupos de 1 o 2 casos (decisión del 20/12/2026).
  */
 @Component
 public class CatalogoMetricasIa {
 
-    public static final String MENOS_DE_3 = "menos de 3";
     static final int MAX_DIAS_PERIODO = 366;
     static final int DIAS_POR_DEFECTO = 30;
 
@@ -189,36 +188,31 @@ public class CatalogoMetricasIa {
     public record DefinicionMetrica(String id, String nombre, String descripcion, List<String> principales,
                                     List<String> desgloses, Map<String, Map<String, String>> filtros,
                                     boolean usaPeriodo, BiFunction<CatalogoMetricasIa, Periodo, List<Hecho>> hechos,
-                                    String unidad, boolean protegeGruposChicos, boolean ranking, Medida medida) {
+                                    String unidad, boolean ranking, Medida medida) {
 
         DefinicionMetrica(String id, String nombre, String descripcion, List<String> principales,
                           List<String> desgloses, Map<String, Map<String, String>> filtros,
                           boolean usaPeriodo, BiFunction<CatalogoMetricasIa, Periodo, List<Hecho>> hechos) {
-            this(id, nombre, descripcion, principales, desgloses, filtros, usaPeriodo, hechos, "Cantidad", false, false,
+            this(id, nombre, descripcion, principales, desgloses, filtros, usaPeriodo, hechos, "Cantidad", false,
                     Medida.SUMA);
         }
 
         DefinicionMetrica conUnidad(String otraUnidad) {
             return new DefinicionMetrica(id, nombre, descripcion, principales, desgloses, filtros, usaPeriodo, hechos,
-                    otraUnidad, protegeGruposChicos, ranking, medida);
+                    otraUnidad, ranking, medida);
         }
 
         /** Promedio y mediana (tiempos) o porcentaje en lugar de la suma. */
         DefinicionMetrica conMedida(Medida otraMedida) {
             return new DefinicionMetrica(id, nombre, descripcion, principales, desgloses, filtros, usaPeriodo, hechos,
-                    unidad, protegeGruposChicos, ranking, otraMedida);
+                    unidad, ranking, otraMedida);
         }
 
-        /** Métricas de incidentes: detrás de cada caso hay un paciente, así que los grupos de 1 o 2 se ocultan. */
-        DefinicionMetrica protegida() {
-            return new DefinicionMetrica(id, nombre, descripcion, principales, desgloses, filtros, usaPeriodo, hechos,
-                    unidad, true, ranking, medida);
-        }
 
         /** Filas ordenadas de mayor a menor, las primeras {@link #FILAS_RANKING} y el resto en "Otros (n)". */
         DefinicionMetrica enRanking() {
             return new DefinicionMetrica(id, nombre, descripcion, principales, desgloses, filtros, usaPeriodo, hechos,
-                    unidad, protegeGruposChicos, true, medida);
+                    unidad, true, medida);
         }
     }
 
@@ -231,13 +225,13 @@ public class CatalogoMetricasIa {
                     List.of("dia", "semana", "mes", "dia_semana", "franja_horaria", "hora"),
                     List.of("prioridad", "estado", "dia_semana", "franja_horaria"),
                     filtros("prioridad", ETIQUETA_PRIORIDAD, "estado", ETIQUETA_ESTADO_INCIDENTE),
-                    true, CatalogoMetricasIa::hechosIncidentes).protegida(),
+                    true, CatalogoMetricasIa::hechosIncidentes),
             new DefinicionMetrica("incidentes_por_prioridad", "Incidentes por prioridad",
                     "Cantidad de incidentes del período por prioridad (alta, media, baja). "
                             + "Se puede desglosar por estado o mes y filtrar por estado.",
                     List.of("prioridad"), List.of("estado", "mes", "dia_semana", "franja_horaria"),
                     filtros("estado", ETIQUETA_ESTADO_INCIDENTE, null, null),
-                    true, CatalogoMetricasIa::hechosIncidentes).protegida(),
+                    true, CatalogoMetricasIa::hechosIncidentes),
             new DefinicionMetrica("incidentes_por_estado", "Incidentes por estado",
                     "Cantidad de incidentes del período por estado (pendiente, en proceso, finalizado, cancelado, etc.). "
                             + "El desglose asignacion separa los que tuvieron móvil de los que no (por ejemplo, cancelados "
@@ -245,7 +239,7 @@ public class CatalogoMetricasIa {
                             + "franja horaria y filtrar por prioridad, estado o asignación.",
                     List.of("estado"), List.of("prioridad", "mes", "asignacion", "dia_semana", "franja_horaria"),
                     filtros("prioridad", ETIQUETA_PRIORIDAD, "estado", ETIQUETA_ESTADO_INCIDENTE, "asignacion", ETIQUETA_ASIGNACION),
-                    true, CatalogoMetricasIa::hechosIncidentes).protegida(),
+                    true, CatalogoMetricasIa::hechosIncidentes),
             new DefinicionMetrica("flota_por_estado", "Flota por estado",
                     "Cantidad de móviles (ambulancias) por estado en este momento. Se puede agrupar o desglosar por "
                             + "tipo de móvil (UTIM, traslado, apoyo) o base operativa y filtrar por estado o tipo. "
@@ -292,7 +286,7 @@ public class CatalogoMetricasIa {
                             + "Se puede desglosar por prioridad, estado o mes y filtrar por prioridad o estado.",
                     List.of("movil", "base"), List.of("prioridad", "estado", "mes"),
                     filtros("prioridad", ETIQUETA_PRIORIDAD, "estado", ETIQUETA_ESTADO_INCIDENTE),
-                    true, CatalogoMetricasIa::hechosIncidentesConMovil).protegida().enRanking(),
+                    true, CatalogoMetricasIa::hechosIncidentesConMovil).enRanking(),
             new DefinicionMetrica("consumo_por_insumo", "Consumo por insumo",
                     "Ranking de insumos según las unidades consumidas en los móviles durante el período, de mayor a "
                             + "menor: los " + FILAS_RANKING + " primeros y el resto sumado en \"Otros\". Sirve para saber cuál "
@@ -361,7 +355,7 @@ public class CatalogoMetricasIa {
                             + "o mes y filtrar por tipo.",
                     List.of("tipo_asignacion", "movil", "mes"), List.of("tipo_asignacion", "mes"),
                     filtros("tipo_asignacion", ETIQUETA_TIPO_ASIGNACION),
-                    true, CatalogoMetricasIa::hechosAsignaciones).protegida(),
+                    true, CatalogoMetricasIa::hechosAsignaciones),
             new DefinicionMetrica("controles_por_resultado", "Controles de móvil por resultado",
                     "Cantidad de controles de móvil (revisión de insumos y equipos) hechos en el período, conformes o con "
                             + "novedades. Se puede agrupar por móvil o mes, desglosar por resultado o mes y filtrar por resultado.",
@@ -386,21 +380,21 @@ public class CatalogoMetricasIa {
                             + "asignación: en un incidente reasignado no incluye el tiempo previo a la reasignación (para "
                             + "saber cuántos hubo, usá asignaciones_por_tipo). Se puede agrupar por prioridad, "
                             + "móvil, base, franja horaria, día de la semana, semana o mes, desglosar por prioridad, franja "
-                            + "horaria o mes y filtrar por prioridad. Los grupos de menos de 3 casos no muestran el promedio.",
+                            + "horaria o mes y filtrar por prioridad.",
                     List.of("prioridad", "movil", "base", "franja_horaria", "dia_semana", "semana", "mes"),
                     List.of("prioridad", "franja_horaria", "mes"),
                     filtros("prioridad", ETIQUETA_PRIORIDAD),
-                    true, CatalogoMetricasIa::hechosTiempoRespuesta).protegida().conMedida(Medida.MINUTOS),
+                    true, CatalogoMetricasIa::hechosTiempoRespuesta).conMedida(Medida.MINUTOS),
             new DefinicionMetrica("incidentes_duracion", "Duración de los incidentes",
                     "Minutos desde la asignación hasta el cierre de los incidentes finalizados (cuánto tiempo estuvo "
                             + "ocupado el móvil): promedio, mediana y cantidad de casos. Se mide desde la última asignación, "
                             + "como el tiempo de respuesta. Se puede agrupar por prioridad, "
                             + "móvil, base, franja horaria, día de la semana, semana o mes, desglosar por prioridad, franja "
-                            + "horaria o mes y filtrar por prioridad. Los grupos de menos de 3 casos no muestran el promedio.",
+                            + "horaria o mes y filtrar por prioridad.",
                     List.of("prioridad", "movil", "base", "franja_horaria", "dia_semana", "semana", "mes"),
                     List.of("prioridad", "franja_horaria", "mes"),
                     filtros("prioridad", ETIQUETA_PRIORIDAD),
-                    true, CatalogoMetricasIa::hechosDuracion).protegida().conMedida(Medida.MINUTOS),
+                    true, CatalogoMetricasIa::hechosDuracion).conMedida(Medida.MINUTOS),
             new DefinicionMetrica("tiempo_atencion_reposiciones", "Tiempo de atención de las reposiciones",
                     "Horas desde que un móvil pidió una reposición hasta que el coordinador la gestionó (completada, "
                             + "parcial o rechazada): promedio, mediana y cantidad de pedidos, como el tiempo de atención "
@@ -749,13 +743,13 @@ public class CatalogoMetricasIa {
     private static SeccionInformeDTO tablaSimple(DefinicionMetrica metrica, String dimension, List<Hecho> hechos, long total) {
         Map<Valor, Long> conteo = contar(hechos, dimension);
         List<List<Object>> filas = new ArrayList<>();
-        conteo.forEach((valor, cantidad) -> filas.add(List.of(valor.etiqueta(), cifra(metrica, cantidad))));
+        conteo.forEach((valor, cantidad) -> filas.add(List.of(valor.etiqueta(), cantidad)));
 
         SeccionInformeDTO tabla = new SeccionInformeDTO();
         tabla.setTitulo(metrica.nombre());
         tabla.setColumnas(List.of(nombreDimension(dimension), metrica.unidad()));
         tabla.setFilas(filas);
-        tabla.setTotales(List.of("Total", cifra(metrica, total)));
+        tabla.setTotales(List.of("Total", total));
         return tabla;
     }
 
@@ -772,16 +766,16 @@ public class CatalogoMetricasIa {
             Map<Valor, Long> conteo = contar(hechosFila, columnasDim);
             List<Object> fila = new ArrayList<>();
             fila.add(valorFila.etiqueta());
-            columnas.forEach(c -> fila.add(cifra(metrica, conteo.getOrDefault(c, 0L))));
-            fila.add(cifra(metrica, hechosFila.stream().mapToLong(Hecho::cantidad).sum()));
+            columnas.forEach(c -> fila.add(conteo.getOrDefault(c, 0L)));
+            fila.add(hechosFila.stream().mapToLong(Hecho::cantidad).sum());
             filas.add(fila);
         });
 
         Map<Valor, Long> totalesColumna = contar(conFila, columnasDim);
         List<Object> totales = new ArrayList<>();
         totales.add("Total");
-        columnas.forEach(c -> totales.add(cifra(metrica, totalesColumna.get(c))));
-        totales.add(cifra(metrica, total));
+        columnas.forEach(c -> totales.add(totalesColumna.get(c)));
+        totales.add(total);
 
         List<String> encabezados = new ArrayList<>();
         encabezados.add(nombreDimension(filasDim));
@@ -806,10 +800,6 @@ public class CatalogoMetricasIa {
         return conteo;
     }
 
-    /** Los grupos de 1 o 2 casos se muestran como "menos de 3", para que nadie sea identificable. */
-    private static Object cifra(DefinicionMetrica metrica, long cantidad) {
-        return metrica.protegeGruposChicos() ? protegido(cantidad) : cantidad;
-    }
 
     /**
      * Ordena los valores de {@code dimension} por cantidad (de mayor a menor, o de menor a mayor) y junta
@@ -873,19 +863,17 @@ public class CatalogoMetricasIa {
         return todo;
     }
 
-    /** Promedio (tiempos) o porcentaje del grupo con un decimal. En incidentes, 1 o 2 casos no se muestran. */
+    /** Promedio (tiempos) o porcentaje del grupo con un decimal. */
     private static Object valorMedido(DefinicionMetrica metrica, Acumulado grupo) {
         if (grupo == null || grupo.casos() == 0) return SIN_CASOS;
         if (!metrica.medida().esPromedio()) {
             return grupo.base == 0 ? SIN_CASOS : redondear(100.0 * grupo.cantidad / grupo.base);
         }
-        if (metrica.protegeGruposChicos() && grupo.casos() < 3) return MENOS_DE_3;
         return redondear((double) grupo.cantidad / grupo.casos() / metrica.medida().divisor());
     }
 
     private static Object mediana(DefinicionMetrica metrica, Acumulado grupo) {
         if (grupo.casos() == 0) return SIN_CASOS;
-        if (metrica.protegeGruposChicos() && grupo.casos() < 3) return MENOS_DE_3;
         List<Long> orden = grupo.valores.stream().sorted().toList();
         int n = orden.size();
         double medio = n % 2 == 1 ? orden.get(n / 2) : (orden.get(n / 2 - 1) + orden.get(n / 2)) / 2.0;
@@ -898,7 +886,7 @@ public class CatalogoMetricasIa {
 
     private static List<Object> filaMedida(DefinicionMetrica metrica, String etiqueta, Acumulado grupo) {
         if (metrica.medida().esPromedio()) {
-            return List.of(etiqueta, valorMedido(metrica, grupo), mediana(metrica, grupo), cifra(metrica, grupo.casos()));
+            return List.of(etiqueta, valorMedido(metrica, grupo), mediana(metrica, grupo), grupo.casos());
         }
         return List.of(etiqueta, valorMedido(metrica, grupo), grupo.base, grupo.cantidad);
     }
@@ -954,10 +942,6 @@ public class CatalogoMetricasIa {
         tabla.setFilas(filas);
         tabla.setTotales(totales);
         return tabla;
-    }
-
-    static Object protegido(long cantidad) {
-        return cantidad > 0 && cantidad < 3 ? MENOS_DE_3 : cantidad;
     }
 
     // ─── Fuentes de datos (solo agregados) ───────────────────────────────

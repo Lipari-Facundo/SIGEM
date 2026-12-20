@@ -79,10 +79,7 @@ public class ChatIaService {
             - No inventes cifras: todo número nuevo que menciones tiene que estar en una tabla que
               consultaste en este turno.
               Las tablas del informe las arma el sistema con esas consultas; vos no escribís filas.
-            - En las métricas de incidentes y de asignaciones de incidentes, "menos de 3" significa que el
-              grupo tiene 1 o 2 casos y se oculta para proteger a los pacientes: no intentes deducir el valor.
-              Las demás métricas (flota, equipos, insumos, consumo, stock, depósito, reposiciones, guardias,
-              controles, mantenimientos) traen cifras exactas.
+            - Todas las métricas traen cifras exactas, también los grupos de 0, 1 o 2 casos: informalas tal cual.
             - No tenés ni podés obtener datos de pacientes, direcciones ni motivos de incidentes. Si te
               piden algo así, o algo fuera del catálogo, decí con claridad que no podés y ofrecé las
               métricas que sí existen.
@@ -97,8 +94,8 @@ public class ChatIaService {
               fila "Otros" queda con 0, todos los de "Otros" también tuvieron 0.
             - Las métricas de tiempo (incidentes_tiempo_respuesta, incidentes_duracion, tiempo_atencion_reposiciones)
               traen promedio, mediana y casos; cumplimiento_reposiciones trae el porcentaje entregado de lo pedido.
-              Ahí "menos de 3" significa que el grupo tiene menos de 3 casos y no se muestra su promedio, y
-              "sin casos" que no hubo ninguno. Si el promedio y la mediana difieren mucho, decí que hay casos
+              Ahí "sin casos" significa que no hubo ninguno; con 1 o 2 casos avisá que el promedio es poco
+              representativo. Si el promedio y la mediana difieren mucho, decí que hay casos
               extremos y usá la mediana como valor típico.
             - Para el estado actual de un móvil (qué le falta, qué equipos tiene, kilometraje, antigüedad, si tiene
               guardia activa) usá faltantes_stock_movil, equipos_por_movil, kilometraje_moviles,
@@ -347,7 +344,7 @@ public class ChatIaService {
     private static ConversacionIa.Herramienta herramientaConsultar(CatalogoMetricasIa catalogo) {
         StringBuilder descripcion = new StringBuilder("""
                 Calcula una métrica del catálogo de SIGEM y devuelve una tabla de agregados con un id (c1, c2, ...).
-                Grupos de 1 o 2 casos vienen como "menos de 3". Fechas en formato AAAA-MM-DD (días en hora de
+                Las cifras son exactas. Fechas en formato AAAA-MM-DD (días en hora de
                 Argentina, ambos inclusive); sin fechas se usa el filtro del Tablero. agrupar_por: primero la
                 dimensión de las filas y, opcional, una segunda para las columnas. Métricas:
                 """);

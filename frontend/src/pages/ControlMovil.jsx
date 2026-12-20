@@ -9,7 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { useControlMovilEstado } from '../context/ControlMovilEstadoContext';
 import './ControlMovil.css';
 import useMensajeTemporal from '../hooks/useMensajeTemporal';
-import { fechaServidor } from '../utils/fechas';
+import { diaLocalServidor, enRangoDias, fechaServidor } from '../utils/fechas';
 import Modal from '../components/ui/Modal';
 import useConfirm from '../hooks/useConfirm';
 import { etiquetaEstado } from '../utils/estados';
@@ -78,6 +78,19 @@ export default function ControlMovil() {
   const [guardiaActual, setGuardiaActual] = useState(null);
   const [borradorListo, setBorradorListo] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [filtrosMis, setFiltrosMis] = useState(FILTROS_MIS_VACIOS);
+
+  // "Mis controles": filtros por período, móvil y resultado, sobre la lista ya cargada.
+  const movilesMis = useMemo(() => [...new Map(misControles
+    .filter((c) => c.movilNumeroInterno)
+    .map((c) => [c.movilNumeroInterno, `${c.movilNumeroInterno}${c.movilPatente ? ` · ${c.movilPatente}` : ''}`])).entries()]
+    .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true })), [misControles]);
+  const misControlesFiltrados = useMemo(() => misControles.filter((c) =>
+    enRangoDias(diaLocalServidor(c.fecha), filtrosMis.desde, filtrosMis.hasta)
+    && (!filtrosMis.movil || c.movilNumeroInterno === filtrosMis.movil)
+    && (!filtrosMis.resultado || c.resultado === filtrosMis.resultado)), [misControles, filtrosMis]);
+  const hayFiltrosMis = Object.values(filtrosMis).some(Boolean);
+  const cambiarFiltroMis = (campo) => (event) => setFiltrosMis((actual) => ({ ...actual, [campo]: event.target.value }));
   const referenciasSecciones = useRef({});
   const claveBorrador = user?.username && movilId
     ? `sigem:control-movil:${user.username}:${movilId}`
@@ -1013,10 +1026,39 @@ export default function ControlMovil() {
           <section style={S.historySection}>
             {loadingMis ? <div style={S.status}>Cargando controles...</div> : (
               <div style={S.listTable}>
+                {misControles.length > 0 && (
+                  <div className="control-mis-filtros" role="search" aria-label="Filtros de mis controles">
+                    <label>Desde
+                      <input type="date" value={filtrosMis.desde} max={filtrosMis.hasta || undefined} onChange={cambiarFiltroMis('desde')} />
+                    </label>
+                    <label>Hasta
+                      <input type="date" value={filtrosMis.hasta} min={filtrosMis.desde || undefined} onChange={cambiarFiltroMis('hasta')} />
+                    </label>
+                    <label>Móvil
+                      <select value={filtrosMis.movil} onChange={cambiarFiltroMis('movil')}>
+                        <option value="">Todos</option>
+                        {movilesMis.map(([valor, etiqueta]) => <option key={valor} value={valor}>{etiqueta}</option>)}
+                      </select>
+                    </label>
+                    <label>Resultado
+                      <select value={filtrosMis.resultado} onChange={cambiarFiltroMis('resultado')}>
+                        <option value="">Todos</option>
+                        <option value="CONFORME">{etiquetaEstado('CONFORME')}</option>
+                        <option value="CON_NOVEDADES">{etiquetaEstado('CON_NOVEDADES')}</option>
+                      </select>
+                    </label>
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setFiltrosMis(FILTROS_MIS_VACIOS)} disabled={!hayFiltrosMis}>
+                      Limpiar filtros
+                    </Button>
+                    <span className="control-mis-filtros__total">{misControlesFiltrados.length} de {misControles.length} controles</span>
+                  </div>
+                )}
                 {misControles.length === 0 ? (
                   <div style={S.empty}>Todavía no registraste controles.</div>
+                ) : misControlesFiltrados.length === 0 ? (
+                  <div style={S.empty}>No hay controles que coincidan con los filtros.</div>
                 ) : (
-                  misControles.map((control) => (
+                  misControlesFiltrados.map((control) => (
                     <div key={control.id} style={S.controlCard}>
                       <div style={S.controlCardMain}>
                         <div style={S.controlHeader}>
@@ -1259,6 +1301,8 @@ function tieneNovedadHistorica(item) {
     || item.testOk === false
     || Boolean(item.observacion);
 }
+
+const FILTROS_MIS_VACIOS = { desde: '', hasta: '', movil: '', resultado: '' };
 
 const S = {
   page: {

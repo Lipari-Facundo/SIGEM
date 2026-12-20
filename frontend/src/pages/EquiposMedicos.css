@@ -140,21 +140,27 @@
 .medical-panel-heading h2 { margin: 0; color: var(--color-primary-strong); font-size: 1rem; }
 .medical-panel-heading p { font-size: 0.76rem; }
 
+/* Los filtros y "Limpiar filtros" van en una misma fila; si no entran, bajan juntos. */
 .medical-filters {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(140px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: 10px;
   padding: 12px 17px;
   border-block: 1px solid var(--color-page-bg);
   background: var(--color-surface-alt);
 }
 
-.medical-filters--historial { grid-template-columns: repeat(5, minmax(120px, 1fr)); }
+.medical-filters > label { flex: 1 1 140px; min-width: 0; }
 
 .medical-filters-acciones {
-  grid-column: 1 / -1;
   display: flex;
-  justify-content: flex-end;
+  flex: 0 0 auto;
+}
+
+.medical-filters-acciones .ui-btn {
+  min-height: 36px;
+  white-space: nowrap;
 }
 
 .medical-filters input[type="date"] {
@@ -301,8 +307,7 @@
   .medical-layout { display: block; }
   .medical-page { padding: 18px 18px 22px; }
   .medical-header { align-items: flex-start; flex-direction: column; }
-  .medical-filters,
-  .medical-filters--historial { grid-template-columns: repeat(2, minmax(130px, 1fr)); }
+  .medical-filters > label { flex-basis: calc(50% - 5px); }
 }
 
 @media (max-width: 560px) {
@@ -311,8 +316,8 @@
   .medical-header-actions .medical-button { flex: 1; padding-inline: 8px; }
   .medical-tabs { gap: 15px; }
   .medical-tabs button { font-size: 0.78rem; }
-  .medical-filters,
   .medical-form-grid { grid-template-columns: 1fr; }
+  .medical-filters > label { flex-basis: 100%; }
   .medical-span-two,
   .medical-form-note { grid-column: auto; }
   .medical-table { min-width: 890px; }

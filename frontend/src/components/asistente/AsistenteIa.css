@@ -224,38 +224,6 @@
   .asistente-ia__puntos span { animation: none; }
 }
 
-/* HU-04: de dónde salen los datos */
-.asistente-detalle {
-  margin-top: var(--spacing-2);
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.asistente-detalle summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.asistente-detalle ul {
-  margin: var(--spacing-2) 0 0;
-  padding-left: var(--spacing-4);
-}
-
-.asistente-detalle li {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-bottom: var(--spacing-2);
-}
-
-.asistente-detalle strong {
-  color: var(--color-text-primary);
-}
-
-.asistente-detalle p {
-  margin: 0;
-}
-
 /* HU-08: preguntas sugeridas con la conversación vacía */
 .asistente-ia__sugerencias p {
   margin: 0 0 var(--spacing-2);
