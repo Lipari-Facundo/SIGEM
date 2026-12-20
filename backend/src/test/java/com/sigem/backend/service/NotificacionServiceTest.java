@@ -147,4 +147,29 @@ class NotificacionServiceTest {
         assertTrue(captor.getValue().getMensaje().contains("#82"));
         assertTrue(captor.getValue().getMensaje().contains("Sin stock en el depósito"));
     }
+
+    @Test
+    void unAvisoNuevoDelIncidenteDaPorLeidosLosAnterioresSinLeerDelMismoIncidente() {
+        Usuario enfermero = usuario(9L, "enf1");
+        com.sigem.backend.model.Incidente incidente = new com.sigem.backend.model.Incidente();
+        incidente.setId(40L);
+        Notificacion alta = new Notificacion();
+        alta.setTipo(TipoNotificacion.INCIDENTE_ASIGNADO);
+        Notificacion edicionAnterior = new Notificacion();
+        edicionAnterior.setTipo(TipoNotificacion.INCIDENTE_MODIFICADO);
+        when(notificacionRepository.findByUsuarioIdAndIncidenteIdAndLeidaFalse(9L, 40L))
+                .thenReturn(List.of(alta, edicionAnterior));
+        when(notificacionRepository.saveAndFlush(any(Notificacion.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.crearNotificacionReemplazando(enfermero, incidente, TipoNotificacion.INCIDENTE_MODIFICADO,
+                "Datos actuales");
+
+        assertTrue(alta.isLeida());
+        assertTrue(edicionAnterior.isLeida());
+        ArgumentCaptor<Notificacion> captor = ArgumentCaptor.forClass(Notificacion.class);
+        verify(notificacionRepository).saveAndFlush(captor.capture());
+        assertEquals("Datos actuales", captor.getValue().getMensaje());
+        assertEquals(false, captor.getValue().isLeida());
+    }
 }

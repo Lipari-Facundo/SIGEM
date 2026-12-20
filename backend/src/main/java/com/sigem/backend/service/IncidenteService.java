@@ -135,9 +135,10 @@ public class IncidenteService {
         // El enfermero asignado tiene que enterarse: puede estar yendo a la ubicación anterior
         if (!cambios.isEmpty() && guardado.getAsignadoA() != null
                 && (guardado.getEstado() == EstadoIncidente.PENDIENTE || guardado.getEstado() == EstadoIncidente.EN_PROCESO)) {
-            notificacionService.crearNotificacion(guardado.getAsignadoA(), guardado, TipoNotificacion.INCIDENTE_MODIFICADO,
-                    "El despachador modificó el incidente " + numero(guardado) + ": cambió " + String.join(", ", cambios)
-                            + ". Revisá los datos actualizados.");
+            notificacionService.crearNotificacionReemplazando(guardado.getAsignadoA(), guardado,
+                    TipoNotificacion.INCIDENTE_MODIFICADO,
+                    "El despachador modificó el incidente " + numero(guardado) + " (cambió " + String.join(", ", cambios)
+                            + "). Datos actuales: " + datosActuales(guardado) + ".");
         }
         return guardado;
     }
@@ -156,6 +157,21 @@ public class IncidenteService {
             cambios.add("el título");
         }
         return cambios;
+    }
+
+    /** Prioridad, ubicación y motivo vigentes, para que el aviso muestre los datos y no solo qué cambió. */
+    private static String datosActuales(Incidente incidente) {
+        List<String> datos = new ArrayList<>();
+        if (incidente.getPrioridad() != null) {
+            datos.add("Prioridad " + incidente.getPrioridad().name().toLowerCase(java.util.Locale.ROOT));
+        }
+        if (incidente.getUbicacion() != null && !incidente.getUbicacion().isBlank()) {
+            datos.add("Ubicación: " + incidente.getUbicacion().trim());
+        }
+        if (incidente.getMotivo() != null && !incidente.getMotivo().isBlank()) {
+            datos.add("Motivo: " + incidente.getMotivo().trim());
+        }
+        return String.join(" · ", datos);
     }
 
     private static boolean distinto(String actual, String nuevo) {
@@ -178,7 +194,7 @@ public class IncidenteService {
     /** Aviso al despachador que registró el incidente cuando el enfermero avanza con la atención. */
     private void avisarAlDespachador(Incidente incidente, TipoNotificacion tipo, String mensaje) {
         if (incidente.getCreadoPor() != null) {
-            notificacionService.crearNotificacion(incidente.getCreadoPor(), incidente, tipo, mensaje);
+            notificacionService.crearNotificacionReemplazando(incidente.getCreadoPor(), incidente, tipo, mensaje);
         }
     }
 
@@ -336,9 +352,10 @@ public class IncidenteService {
 
         Incidente cancelado = incidenteRepository.save(incidente);
         if (enfermero != null) {
-            notificacionService.crearNotificacion(
+            notificacionService.crearNotificacionReemplazando(
                 enfermero, cancelado, TipoNotificacion.INCIDENTE_CANCELADO,
-                "El incidente fue cancelado. Motivo: " + motivoLimpio);
+                "El incidente " + numero(cancelado) + " (" + datosActuales(cancelado) + ") fue cancelado. Motivo: "
+                        + motivoLimpio);
         }
         return cancelado;
         }

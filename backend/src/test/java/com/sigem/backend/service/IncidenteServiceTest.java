@@ -432,11 +432,14 @@ class IncidenteServiceTest {
 
         service.editar(40L, dto);
 
-        verify(notificaciones).crearNotificacion(org.mockito.ArgumentMatchers.eq(incidente.getAsignadoA()),
+        // El aviso reemplaza a los anteriores del incidente y trae los datos actuales, no solo qué cambió
+        verify(notificaciones).crearNotificacionReemplazando(org.mockito.ArgumentMatchers.eq(incidente.getAsignadoA()),
                 org.mockito.ArgumentMatchers.eq(incidente),
                 org.mockito.ArgumentMatchers.eq(com.sigem.backend.model.TipoNotificacion.INCIDENTE_MODIFICADO),
-                org.mockito.ArgumentMatchers.<String>argThat(m -> m.contains("#12") && m.contains("prioridad") && m.contains("ubicación")
-                        && !m.contains("motivo")));
+                org.mockito.ArgumentMatchers.<String>argThat(m -> m.contains("#12")
+                        && m.contains("cambió la prioridad, la ubicación")
+                        && m.contains("Prioridad alta") && m.contains("Ubicación: Calle 2")
+                        && m.contains("Motivo: Dolor torácico")));
     }
 
     @Test
@@ -471,11 +474,11 @@ class IncidenteServiceTest {
         service.actualizarEstado(40L, incidente.getAsignadoA(), "EN_PROCESO");
         service.actualizarEstado(40L, incidente.getAsignadoA(), "FINALIZADO");
 
-        verify(notificaciones).crearNotificacion(org.mockito.ArgumentMatchers.eq(incidente.getCreadoPor()),
+        verify(notificaciones).crearNotificacionReemplazando(org.mockito.ArgumentMatchers.eq(incidente.getCreadoPor()),
                 org.mockito.ArgumentMatchers.eq(incidente),
                 org.mockito.ArgumentMatchers.eq(com.sigem.backend.model.TipoNotificacion.INCIDENTE_ACEPTADO),
                 org.mockito.ArgumentMatchers.contains("Ana Paz aceptó el incidente #12"));
-        verify(notificaciones).crearNotificacion(org.mockito.ArgumentMatchers.eq(incidente.getCreadoPor()),
+        verify(notificaciones).crearNotificacionReemplazando(org.mockito.ArgumentMatchers.eq(incidente.getCreadoPor()),
                 org.mockito.ArgumentMatchers.eq(incidente),
                 org.mockito.ArgumentMatchers.eq(com.sigem.backend.model.TipoNotificacion.INCIDENTE_FINALIZADO),
                 org.mockito.ArgumentMatchers.contains("Ana Paz finalizó el incidente #12"));
@@ -493,7 +496,7 @@ class IncidenteServiceTest {
 
         service.marcarLlegada(40L, incidente.getAsignadoA());
 
-        verify(notificaciones).crearNotificacion(org.mockito.ArgumentMatchers.eq(incidente.getCreadoPor()),
+        verify(notificaciones).crearNotificacionReemplazando(org.mockito.ArgumentMatchers.eq(incidente.getCreadoPor()),
                 org.mockito.ArgumentMatchers.eq(incidente),
                 org.mockito.ArgumentMatchers.eq(com.sigem.backend.model.TipoNotificacion.INCIDENTE_LLEGADA),
                 org.mockito.ArgumentMatchers.contains("Ana Paz llegó al lugar del incidente #12"));

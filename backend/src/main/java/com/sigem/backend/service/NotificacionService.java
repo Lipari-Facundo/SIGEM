@@ -36,6 +36,24 @@ public class NotificacionService {
                         + " en " + incidente.getUbicacion());
     }
 
+    /**
+     * Aviso de un incidente que deja como leídos los anteriores sin leer del mismo incidente para ese
+     * usuario: así la campana muestra solo el estado actual y no datos viejos (otra ubicación, otra prioridad).
+     */
+    @Transactional
+    public NotificacionDTO crearNotificacionReemplazando(Usuario destinatario, Incidente incidente,
+                                                        TipoNotificacion tipo, String mensaje) {
+        if (destinatario != null && destinatario.getId() != null && incidente != null && incidente.getId() != null) {
+            List<Notificacion> anteriores = notificacionRepository
+                    .findByUsuarioIdAndIncidenteIdAndLeidaFalse(destinatario.getId(), incidente.getId());
+            anteriores.forEach(n -> n.setLeida(true));
+            if (!anteriores.isEmpty()) {
+                notificacionRepository.saveAll(anteriores);
+            }
+        }
+        return crearNotificacion(destinatario, incidente, tipo, mensaje);
+    }
+
     @Transactional
     public NotificacionDTO crearNotificacion(Usuario destinatario, Incidente incidente,
                                              TipoNotificacion tipo, String mensaje) {
