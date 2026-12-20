@@ -331,4 +331,174 @@ class IncidenteServiceTest {
         assertEquals("FIN_DE_TURNO", resultado.getTipoUltimaDevolucion());
         assertEquals("Terminó el turno 7-19 sin que se aceptara el incidente", resultado.getMotivoUltimoRechazo());
     }
+
+    // ─── Guardia del Despachador ───
+
+    private static Usuario despachador() {
+        Usuario des = new Usuario();
+        des.setUsername("des1");
+        des.setRol(com.sigem.backend.model.Rol.DES);
+        return des;
+    }
+
+    private static com.sigem.backend.dto.IncidenteCreateDTO pedidoAlta() {
+        com.sigem.backend.dto.IncidenteCreateDTO dto = new com.sigem.backend.dto.IncidenteCreateDTO();
+        dto.setGuardiaId(50L);
+        dto.setUbicacion("Calle 1");
+        dto.setMotivo("Dolor torácico");
+        dto.setPrioridad(com.sigem.backend.model.PrioridadIncidente.ALTA);
+        return dto;
+    }
+
+    @Test
+    void sinGuardiaDeDespachoActivaNoSeRegistraUnIncidente() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        GuardiaRepository guardias = mock(GuardiaRepository.class);
+        IncidenteService service = new IncidenteService(repo, guardias, mock(NotificacionService.class),
+                mock(IncidenteHistorialAsignacionRepository.class), mock(ControlMovilRepository.class));
+        when(guardias.findByEnfermeroUsernameAndEstadoAndTipoGuardia("des1", GuardiaEstado.ACTIVA, TipoGuardia.DESPACHO))
+                .thenReturn(Optional.empty());
+
+        assertThrows(ResourceConflictException.class, () -> service.crearIncidente(pedidoAlta(), despachador()));
+        verify(repo, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void elIncidenteQuedaAsociadoALaGuardiaDeDespachoDeQuienLoRegistro() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        GuardiaRepository guardias = mock(GuardiaRepository.class);
+        IncidenteService service = new IncidenteService(repo, guardias, mock(NotificacionService.class),
+                mock(IncidenteHistorialAsignacionRepository.class), mock(ControlMovilRepository.class));
+        Guardia despacho = new Guardia();
+        despacho.setId(77L);
+        despacho.setTipoGuardia(TipoGuardia.DESPACHO);
+        when(guardias.findByEnfermeroUsernameAndEstadoAndTipoGuardia("des1", GuardiaEstado.ACTIVA, TipoGuardia.DESPACHO))
+                .thenReturn(Optional.of(despacho));
+        Usuario enfermera = new Usuario();
+        enfermera.setId(9L);
+        enfermera.setNombre("Ana");
+        enfermera.setApellido("Paz");
+        Guardia movil = new Guardia();
+        movil.setId(50L);
+        movil.setEnfermero(enfermera);
+        movil.setTipoGuardia(TipoGuardia.MOVIL);
+        movil.setFechaFinProgramada(java.time.LocalDateTime.now().plusHours(5));
+        when(guardias.findByIdAndEstadoAndTipoGuardia(50L, GuardiaEstado.ACTIVA, TipoGuardia.MOVIL)).thenReturn(Optional.of(movil));
+        when(repo.save(org.mockito.ArgumentMatchers.any(Incidente.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Incidente creado = service.crearIncidente(pedidoAlta(), despachador());
+
+        assertSame(despacho, creado.getGuardiaDespacho());
+        assertEquals(77L, creado.getGuardiaDespachoId());
+    }
+
+    // ─── Avisos entre roles cuando cambia un incidente ───
+
+    private static Usuario persona(long id, String username, String nombre, String apellido) {
+        Usuario u = new Usuario();
+        u.setId(id);
+        u.setUsername(username);
+        u.setNombre(nombre);
+        u.setApellido(apellido);
+        return u;
+    }
+
+    private static Incidente incidenteAsignado(EstadoIncidente estado) {
+        Incidente i = new Incidente();
+        i.setId(40L);
+        i.setNumeroIncidente(12L);
+        i.setEstado(estado);
+        i.setUbicacion("Calle 1");
+        i.setMotivo("Dolor torácico");
+        i.setPrioridad(com.sigem.backend.model.PrioridadIncidente.MEDIA);
+        i.setAsignadoA(persona(9L, "enfermero-1", "Ana", "Paz"));
+        i.setCreadoPor(persona(21L, "des1", "Paula", "Domínguez"));
+        return i;
+    }
+
+    @Test
+    void siElDespachadorEditaUnIncidenteAsignadoSeAvisaAlEnfermeroConLoQueCambio() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        NotificacionService notificaciones = mock(NotificacionService.class);
+        IncidenteService service = new IncidenteService(repo, mock(GuardiaRepository.class), notificaciones,
+                mock(IncidenteHistorialAsignacionRepository.class), mock(ControlMovilRepository.class));
+        Incidente incidente = incidenteAsignado(EstadoIncidente.PENDIENTE);
+        when(repo.findById(40L)).thenReturn(Optional.of(incidente));
+        when(repo.save(incidente)).thenReturn(incidente);
+        com.sigem.backend.dto.IncidenteEdicionDTO dto = new com.sigem.backend.dto.IncidenteEdicionDTO();
+        dto.setUbicacion("Calle 2");
+        dto.setMotivo("Dolor torácico");
+        dto.setPrioridad(com.sigem.backend.model.PrioridadIncidente.ALTA);
+
+        service.editar(40L, dto);
+
+        // El aviso reemplaza a los anteriores del incidente y trae los datos actuales, no solo qué cambió
+        verify(notificaciones).crearNotificacionReemplazando(org.mockito.ArgumentMatchers.eq(incidente.getAsignadoA()),
+                org.mockito.ArgumentMatchers.eq(incidente),
+                org.mockito.ArgumentMatchers.eq(com.sigem.backend.model.TipoNotificacion.INCIDENTE_MODIFICADO),
+                org.mockito.ArgumentMatchers.<String>argThat(m -> m.contains("#12")
+                        && m.contains("cambió la prioridad, la ubicación")
+                        && m.contains("Prioridad alta") && m.contains("Ubicación: Calle 2")
+                        && m.contains("Motivo: Dolor torácico")));
+    }
+
+    @Test
+    void editarSinCambiosNoAvisaAlEnfermero() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        NotificacionService notificaciones = mock(NotificacionService.class);
+        IncidenteService service = new IncidenteService(repo, mock(GuardiaRepository.class), notificaciones,
+                mock(IncidenteHistorialAsignacionRepository.class), mock(ControlMovilRepository.class));
+        Incidente incidente = incidenteAsignado(EstadoIncidente.PENDIENTE);
+        when(repo.findById(40L)).thenReturn(Optional.of(incidente));
+        when(repo.save(incidente)).thenReturn(incidente);
+        com.sigem.backend.dto.IncidenteEdicionDTO dto = new com.sigem.backend.dto.IncidenteEdicionDTO();
+        dto.setUbicacion("Calle 1");
+        dto.setMotivo("Dolor torácico");
+        dto.setPrioridad(com.sigem.backend.model.PrioridadIncidente.MEDIA);
+
+        service.editar(40L, dto);
+
+        verifyNoInteractions(notificaciones);
+    }
+
+    @Test
+    void aceptarYFinalizarUnIncidenteAvisanAlDespachadorQueLoRegistro() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        NotificacionService notificaciones = mock(NotificacionService.class);
+        IncidenteService service = new IncidenteService(repo, mock(GuardiaRepository.class), notificaciones,
+                mock(IncidenteHistorialAsignacionRepository.class), mock(ControlMovilRepository.class));
+        Incidente incidente = incidenteAsignado(EstadoIncidente.PENDIENTE);
+        when(repo.findByIdAndAsignadoAUsername(40L, "enfermero-1")).thenReturn(Optional.of(incidente));
+        when(repo.save(incidente)).thenReturn(incidente);
+
+        service.actualizarEstado(40L, incidente.getAsignadoA(), "EN_PROCESO");
+        service.actualizarEstado(40L, incidente.getAsignadoA(), "FINALIZADO");
+
+        verify(notificaciones).crearNotificacionReemplazando(org.mockito.ArgumentMatchers.eq(incidente.getCreadoPor()),
+                org.mockito.ArgumentMatchers.eq(incidente),
+                org.mockito.ArgumentMatchers.eq(com.sigem.backend.model.TipoNotificacion.INCIDENTE_ACEPTADO),
+                org.mockito.ArgumentMatchers.contains("Ana Paz aceptó el incidente #12"));
+        verify(notificaciones).crearNotificacionReemplazando(org.mockito.ArgumentMatchers.eq(incidente.getCreadoPor()),
+                org.mockito.ArgumentMatchers.eq(incidente),
+                org.mockito.ArgumentMatchers.eq(com.sigem.backend.model.TipoNotificacion.INCIDENTE_FINALIZADO),
+                org.mockito.ArgumentMatchers.contains("Ana Paz finalizó el incidente #12"));
+    }
+
+    @Test
+    void laLlegadaAlLugarAvisaAlDespachador() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        NotificacionService notificaciones = mock(NotificacionService.class);
+        IncidenteService service = new IncidenteService(repo, mock(GuardiaRepository.class), notificaciones,
+                mock(IncidenteHistorialAsignacionRepository.class), mock(ControlMovilRepository.class));
+        Incidente incidente = incidenteAsignado(EstadoIncidente.EN_PROCESO);
+        when(repo.findById(40L)).thenReturn(Optional.of(incidente));
+        when(repo.save(incidente)).thenReturn(incidente);
+
+        service.marcarLlegada(40L, incidente.getAsignadoA());
+
+        verify(notificaciones).crearNotificacionReemplazando(org.mockito.ArgumentMatchers.eq(incidente.getCreadoPor()),
+                org.mockito.ArgumentMatchers.eq(incidente),
+                org.mockito.ArgumentMatchers.eq(com.sigem.backend.model.TipoNotificacion.INCIDENTE_LLEGADA),
+                org.mockito.ArgumentMatchers.contains("Ana Paz llegó al lugar del incidente #12"));
+    }
 }

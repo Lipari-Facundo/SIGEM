@@ -12,4 +12,7 @@ public interface NotificacionRepository extends JpaRepository<Notificacion, Long
     List<Notificacion> findByUsuarioIdOrCompartidaTrueOrderByFechaCreacionDesc(Long usuarioId);
 
     long countByUsuarioIdAndLeidaFalse(Long usuarioId);
+
+    /** Avisos sin leer de un incidente para un usuario: el más nuevo los reemplaza. */
+    List<Notificacion> findByUsuarioIdAndIncidenteIdAndLeidaFalse(Long usuarioId, Long incidenteId);
 }

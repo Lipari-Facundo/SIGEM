@@ -374,3 +374,24 @@ textarea.ui-input { min-height: 5.5rem; resize: vertical; }
   .encabezado-seccion .encabezado-seccion__textos > h1 { font-size: var(--font-size-xl); }
   .encabezado-seccion__acciones { width: 100%; justify-content: flex-start; }
 }
+
+/* Aviso de sesión reemplazada desde otra pestaña del mismo navegador */
+.aviso-sesion {
+  position: fixed;
+  top: var(--spacing-3);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+  width: min(640px, calc(100% - 2 * var(--spacing-3)));
+  box-shadow: var(--shadow-lg, 0 8px 24px rgba(0, 0, 0, 0.18));
+}
+
+.aviso-sesion__cerrar {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}

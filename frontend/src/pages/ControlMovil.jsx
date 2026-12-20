@@ -14,6 +14,7 @@ import Modal from '../components/ui/Modal';
 import useConfirm from '../hooks/useConfirm';
 import { etiquetaEstado } from '../utils/estados';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
+import useEnVivo from '../hooks/useEnVivo';
 
 const CATEGORIAS = [
   { key: 'MEDICACION', label: 'Medicación', icon: '💊' },
@@ -179,8 +180,8 @@ export default function ControlMovil() {
     }
   };
 
-  const cargarMisControles = async () => {
-    setLoadingMis(true);
+  const cargarMisControles = async ({ silencioso } = {}) => {
+    if (!silencioso) setLoadingMis(true);
     try {
       const response = await controlService.mis();
       setMisControles(response.data || []);
@@ -190,6 +191,8 @@ export default function ControlMovil() {
       setLoadingMis(false);
     }
   };
+  // Tiempo real: recarga cuando otro rol cambia estos datos, sin refrescar la página.
+  useEnVivo(['controles'], () => { cargarMisControles({ silencioso: true }); });
 
   const grupos = useMemo(() => {
     const conocidos = new Set(CATEGORIAS.map(({ key }) => key));

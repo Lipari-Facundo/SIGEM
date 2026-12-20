@@ -175,7 +175,7 @@ public class TableroService {
     /** Un insumo activo del depósito: para que los rankings muestren también los que no tuvieron consumo. */
     public record InsumoParaMetricas(String insumo, String categoria) {}
 
-    /** Una persona activa que hace guardias (ENF o JEF): para mostrar también a quien no tuvo guardias. */
+    /** Una persona activa que hace guardias (ENF, JEF o DES): para mostrar también a quien no tuvo guardias. */
     public record PersonaParaMetricas(String usuario, String persona, String rol) {}
 
     @Transactional(readOnly = true)
@@ -189,7 +189,7 @@ public class TableroService {
 
     @Transactional(readOnly = true)
     public List<PersonaParaMetricas> listarPersonalParaMetricas() {
-        return java.util.stream.Stream.of(Rol.ENF, Rol.JEF)
+        return java.util.stream.Stream.of(Rol.ENF, Rol.JEF, Rol.DES)
                 .flatMap(rol -> usuarioRepository.findByRolOrderByApellidoAscNombreAsc(rol).stream())
                 .filter(u -> u.isActivo())
                 .map(u -> {

@@ -44,8 +44,20 @@ function contenidoNotificacion(notificacion, rol) {
       return { icono: 'portapapeles', tono: 'info', titulo: 'Nueva solicitud de reposición', mensaje: notificacion.mensaje };
     case 'REPOSICION_ENTREGADA':
       return { icono: 'caja', tono: 'info', titulo: 'Reposición realizada', mensaje: notificacion.mensaje };
+    case 'REPOSICION_RECHAZADA':
+      return { icono: 'caja', tono: 'aviso', titulo: 'Reposición rechazada', mensaje: notificacion.mensaje };
+    case 'INCIDENTE_MODIFICADO':
+      return { icono: 'alerta', tono: 'aviso', titulo: 'Incidente modificado', mensaje: notificacion.mensaje };
+    case 'INCIDENTE_CANCELADO':
+      return { icono: 'alerta', tono: 'aviso', titulo: 'Incidente cancelado', mensaje: notificacion.mensaje };
+    case 'INCIDENTE_ACEPTADO':
+      return { icono: 'ambulancia', tono: 'info', titulo: 'Incidente aceptado', mensaje: notificacion.mensaje };
+    case 'INCIDENTE_LLEGADA':
+      return { icono: 'ambulancia', tono: 'info', titulo: 'Llegada al lugar', mensaje: notificacion.mensaje };
+    case 'INCIDENTE_FINALIZADO':
+      return { icono: 'ambulancia', tono: 'info', titulo: 'Incidente finalizado', mensaje: notificacion.mensaje };
     case 'INCIDENTE_REASIGNADO':
-      return { icono: 'alerta', tono: 'aviso', titulo: 'Incidente reasignado', mensaje: 'Tu incidente fue reasignado a otro móvil' };
+      return { icono: 'alerta', tono: 'aviso', titulo: 'Incidente reasignado', mensaje: notificacion.mensaje || 'Tu incidente fue reasignado a otro móvil' };
     case 'INCIDENTE_DEVUELTO_FIN_TURNO':
       return { icono: 'reloj', tono: 'urgente', titulo: 'Incidente para reasignar', mensaje: notificacion.mensaje };
     case 'INCIDENTE_RECHAZADO':
@@ -149,7 +161,7 @@ export default function NotificationBell({ controlPendiente }) {
       if (!notificacion.leida) await marcarLeida(notificacion.id);
     } finally {
       setAbierto(false);
-      if (notificacion.tipo === 'REPOSICION_ENTREGADA' && notificacion.solicitudId) {
+      if ((notificacion.tipo === 'REPOSICION_ENTREGADA' || notificacion.tipo === 'REPOSICION_RECHAZADA') && notificacion.solicitudId) {
         navigate('/inventario', { state: { solicitudId: notificacion.solicitudId } });
       } else if (notificacion.tipo === 'SOLICITUD_REPOSICION_NUEVA') {
         navigate('/solicitudes-reposicion');

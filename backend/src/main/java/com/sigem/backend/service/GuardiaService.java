@@ -54,11 +54,23 @@ public class GuardiaService {
     private final IncidenteHistorialAsignacionRepository historialRepository;
     private final UsuarioRepository usuarioRepository;
     private final Clock clock;
+    /** Canal de tiempo real; null en los tests que no lo usan. */
+    private final EventosTiempoRealService eventos;
 
     public GuardiaService(GuardiaRepository guardiaRepository, MovilRepository movilRepository,
                           IncidenteRepository incidenteRepository, NotificacionService notificacionService,
                           IncidenteHistorialAsignacionRepository historialRepository, UsuarioRepository usuarioRepository,
                           Clock clock) {
+        this(guardiaRepository, movilRepository, incidenteRepository, notificacionService, historialRepository,
+                usuarioRepository, clock, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public GuardiaService(GuardiaRepository guardiaRepository, MovilRepository movilRepository,
+                          IncidenteRepository incidenteRepository, NotificacionService notificacionService,
+                          IncidenteHistorialAsignacionRepository historialRepository, UsuarioRepository usuarioRepository,
+                          Clock clock, EventosTiempoRealService eventos) {
+        this.eventos = eventos;
         this.guardiaRepository = guardiaRepository;
         this.movilRepository = movilRepository;
         this.incidenteRepository = incidenteRepository;
@@ -70,6 +82,17 @@ public class GuardiaService {
 
     public List<Guardia> listarDeUsuario(Usuario usuario) {
         return guardiaRepository.findByEnfermeroUsernameOrderByFechaInicioDesc(usuario.getUsername());
+    }
+
+    /**
+     * Mientras el Despachador no inicie su guardia de despacho no puede registrar ni gestionar
+     * incidentes (mismo criterio que la Coordinación con la central). Devuelve la guardia activa.
+     */
+    public Guardia exigirGuardiaDespachoActiva(Usuario despachador) {
+        return guardiaRepository.findByEnfermeroUsernameAndEstadoAndTipoGuardia(
+                        despachador.getUsername(), GuardiaEstado.ACTIVA, TipoGuardia.DESPACHO)
+                .orElseThrow(() -> new ResourceConflictException(
+                        "Iniciá tu guardia de despacho para registrar o gestionar incidentes"));
     }
 
     public void exigirGuardiaCentralActiva(Usuario coordinador) {
@@ -126,11 +149,13 @@ public class GuardiaService {
                                 + turno.proximoInicioPermitido(ahora).format(HORA) + " (hora de Argentina)."));
 
         boolean coordinador = enfermero.getRol() == Rol.JEF;
+        boolean despachador = enfermero.getRol() == Rol.DES;
         Movil movil = null;
-        if (coordinador) {
+        if (coordinador || despachador) {
             if (dto.getMovilId() != null) {
-                throw new IllegalArgumentException(
-                        "La guardia del coordinador se inicia en la central, sin asignar un móvil");
+                throw new IllegalArgumentException(coordinador
+                        ? "La guardia del coordinador se inicia en la central, sin asignar un móvil"
+                        : "La guardia del despachador se inicia en la central, sin asignar un móvil");
             }
         } else {
             if (dto.getMovilId() == null) {
@@ -152,7 +177,7 @@ public class GuardiaService {
         Guardia guardia = new Guardia();
         guardia.setEnfermero(enfermero);
         guardia.setMovil(movil);
-        guardia.setTipoGuardia(coordinador ? TipoGuardia.CENTRAL : TipoGuardia.MOVIL);
+        guardia.setTipoGuardia(coordinador ? TipoGuardia.CENTRAL : despachador ? TipoGuardia.DESPACHO : TipoGuardia.MOVIL);
         guardia.setTurno(turno.getCodigo());
         guardia.setFechaInicio(ahoraUtc());
         guardia.setFechaFinProgramada(aUtc(ventana.fin()));
@@ -191,16 +216,20 @@ public class GuardiaService {
     public int cerrarGuardiasVencidas() {
         LocalDateTime ahora = ahoraUtc();
         int cerradas = 0;
+        boolean huboCambios = false;
         for (Guardia guardia : guardiaRepository.findByEstadoAndFechaFinProgramadaLessThanEqual(
                 GuardiaEstado.ACTIVA, ahora)) {
             Usuario enfermero = guardia.getEnfermero();
             List<Incidente> activos = incidentesActivos(guardia);
-            activos.stream()
+            List<Incidente> sinAceptar = activos.stream()
                     .filter(i -> i.getEstado() == EstadoIncidente.PENDIENTE)
-                    .forEach(i -> devolverAlDespachador(i, guardia));
+                    .toList();
+            sinAceptar.forEach(i -> devolverAlDespachador(i, guardia));
+            huboCambios |= !sinAceptar.isEmpty();
             activos = activos.stream().filter(i -> i.getEstado() == EstadoIncidente.EN_PROCESO).toList();
             if (!activos.isEmpty()) {
                 if (!guardia.isTurnoExcedido()) {
+                    huboCambios = true;
                     guardia.setTurnoExcedido(true);
                     guardiaRepository.save(guardia);
                     notificacionService.crearNotificacion(enfermero, null, TipoNotificacion.GUARDIA_TURNO_EXCEDIDO,
@@ -225,6 +254,11 @@ public class GuardiaService {
         if (cerradas > 0) {
             log.info("Cierre automático de guardias: {} guardia(s) finalizada(s)", cerradas);
         }
+        // Lo hace el scheduler, no un pedido HTTP: se avisa a mano para que las pantallas se actualicen
+        if ((huboCambios || cerradas > 0) && eventos != null) {
+            eventos.datosActualizados("guardias");
+            eventos.datosActualizados("incidentes");
+        }
         return cerradas;
     }
 
@@ -248,10 +282,19 @@ public class GuardiaService {
                 : (enfermero.getNombre() + " " + enfermero.getApellido()).trim();
         String mensaje = "Incidente #" + (incidente.getNumeroIncidente() != null ? incidente.getNumeroIncidente() : incidente.getId())
                 + ": terminó el turno de " + nombre + " sin que lo aceptara. Reasignalo a otra guardia.";
-        // Avisa a todos los despachadores activos (el que lo creó puede no estar de turno)
-        List<Usuario> despachadores = usuarioRepository.findByRolOrderByApellidoAscNombreAsc(Rol.DES).stream()
-                .filter(u -> u.isActivo())
+        // Avisa a los despachadores de guardia; si no hay ninguno, a todos los activos
+        // (el que lo creó puede no estar de turno)
+        List<Usuario> despachadores = guardiaRepository
+                .findByEstadoAndTipoGuardiaOrderByFechaInicioDesc(GuardiaEstado.ACTIVA, TipoGuardia.DESPACHO).stream()
+                .map(Guardia::getEnfermero)
+                .filter(u -> u != null && u.isActivo())
+                .distinct()
                 .toList();
+        if (despachadores.isEmpty()) {
+            despachadores = usuarioRepository.findByRolOrderByApellidoAscNombreAsc(Rol.DES).stream()
+                    .filter(u -> u.isActivo())
+                    .toList();
+        }
         if (despachadores.isEmpty() && incidente.getCreadoPor() != null) {
             despachadores = List.of(incidente.getCreadoPor());
         }

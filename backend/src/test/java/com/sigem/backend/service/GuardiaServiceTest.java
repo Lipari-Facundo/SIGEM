@@ -301,4 +301,80 @@ class GuardiaServiceTest {
 
         assertEquals(GuardiaEstado.FINALIZADA, service.finalizarGuardia(50L, enfermero).getEstado());
     }
+
+    // ─── Guardia del Despachador (mismo criterio que la central de la Coordinación) ───
+
+    private Usuario despachador() {
+        Usuario des = new Usuario();
+        des.setId(21L);
+        des.setUsername("des1");
+        des.setRol(Rol.DES);
+        return des;
+    }
+
+    @Test
+    void elDespachadorIniciaUnaGuardiaDeDespachoSinMovil() {
+        GuardiaDTO dto = new GuardiaDTO();
+        dto.setTurno("7-19");
+
+        Guardia guardia = service.iniciarGuardia(despachador(), dto);
+
+        assertEquals(TipoGuardia.DESPACHO, guardia.getTipoGuardia());
+        assertEquals(null, guardia.getMovil());
+        assertEquals(GuardiaEstado.ACTIVA, guardia.getEstado());
+        assertEquals("7-19", guardia.getTurno());
+    }
+
+    @Test
+    void laGuardiaDelDespachadorNoSeIniciaEnUnMovil() {
+        assertThrows(IllegalArgumentException.class, () -> service.iniciarGuardia(despachador(), pedido("7-19")));
+    }
+
+    @Test
+    void sinGuardiaDeDespachoActivaElDespachadorNoPuedeOperar() {
+        Usuario des = despachador();
+        when(guardiaRepository.findByEnfermeroUsernameAndEstadoAndTipoGuardia("des1", GuardiaEstado.ACTIVA, TipoGuardia.DESPACHO))
+                .thenReturn(Optional.empty());
+
+        assertThrows(ResourceConflictException.class, () -> service.exigirGuardiaDespachoActiva(des));
+    }
+
+    @Test
+    void conGuardiaDeDespachoActivaElDespachadorPuedeOperar() {
+        Usuario des = despachador();
+        Guardia guardia = new Guardia();
+        guardia.setTipoGuardia(TipoGuardia.DESPACHO);
+        when(guardiaRepository.findByEnfermeroUsernameAndEstadoAndTipoGuardia("des1", GuardiaEstado.ACTIVA, TipoGuardia.DESPACHO))
+                .thenReturn(Optional.of(guardia));
+
+        assertEquals(guardia, service.exigirGuardiaDespachoActiva(des));
+    }
+
+    @Test
+    void elCierreAutomaticoAvisaPorElCanalEnTiempoRealCuandoCambiaAlgo() {
+        EventosTiempoRealService eventos = org.mockito.Mockito.mock(EventosTiempoRealService.class);
+        GuardiaService conEventos = new GuardiaService(guardiaRepository, movilRepository, incidenteRepository,
+                notificacionService, historialRepository, usuarioRepository, Clock.fixed(AHORA, ZoneOffset.UTC), eventos);
+        when(guardiaRepository.findByEstadoAndFechaFinProgramadaLessThanEqual(GuardiaEstado.ACTIVA, AHORA_UTC))
+                .thenReturn(List.of(guardiaActiva(AHORA_UTC.minusMinutes(1))));
+        when(incidenteRepository.findByAsignadoAIdAndEstadoIn(eq(9L), anyList())).thenReturn(List.of());
+
+        conEventos.cerrarGuardiasVencidas();
+
+        verify(eventos).datosActualizados("guardias");
+        verify(eventos).datosActualizados("incidentes");
+    }
+
+    @Test
+    void sinGuardiasVencidasElCierreAutomaticoNoAvisaANadie() {
+        EventosTiempoRealService eventos = org.mockito.Mockito.mock(EventosTiempoRealService.class);
+        GuardiaService conEventos = new GuardiaService(guardiaRepository, movilRepository, incidenteRepository,
+                notificacionService, historialRepository, usuarioRepository, Clock.fixed(AHORA, ZoneOffset.UTC), eventos);
+        when(guardiaRepository.findByEstadoAndFechaFinProgramadaLessThanEqual(GuardiaEstado.ACTIVA, AHORA_UTC))
+                .thenReturn(List.of());
+
+        conEventos.cerrarGuardiasVencidas();
+
+        org.mockito.Mockito.verifyNoInteractions(eventos);
+    }
 }

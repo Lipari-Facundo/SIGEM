@@ -8,6 +8,7 @@ import Button from '../components/ui/Button';
 import Tabs from '../components/ui/Tabs';
 import { comoLista } from '../utils/listas';
 import { formatearFechaHora } from '../utils/fechas';
+import useEnVivo from '../hooks/useEnVivo';
 
 // ─── Constantes de dominio ────────────────────────────────────────────────────
 
@@ -106,6 +107,8 @@ export default function Moviles() {
       mostrarError('Error al cargar la lista de móviles');
     }
   };
+  // Tiempo real: recarga cuando otro rol cambia estos datos, sin refrescar la página.
+  useEnVivo(['moviles', 'guardias'], () => { cargar(); });
 
   // ─── Helpers de mensajes ────────────────────────────────────
 

@@ -6,7 +6,7 @@
 export const SECCIONES = [
   { path: '/dashboard', label: 'Inicio', icon: 'inicio', roles: ['ADM', 'ENF', 'JEF', 'DES', 'DIR'] },
   { path: '/tablero', label: 'Tablero gerencial', icon: 'tablero', roles: ['DIR', 'ADM'], desc: 'Indicadores de incidentes, flota e insumos' },
-  { path: '/guardias', label: 'Guardia', icon: 'guardia', roles: ['ENF', 'JEF'], desc: 'Iniciá o cerrá tu guardia' },
+  { path: '/guardias', label: 'Guardia', icon: 'guardia', roles: ['ENF', 'JEF', 'DES'], desc: 'Iniciá o cerrá tu guardia' },
   { path: '/panel-enfermeros', label: 'Panel de enfermeros', icon: 'equipo', roles: ['JEF'], desc: 'Actividad de los enfermeros en guardia' },
   { path: '/inventario', label: 'Inventario del móvil', icon: 'mochila', roles: ['ENF'], desc: 'Stock, uso de insumos y pedidos' },
   { path: '/control-movil', label: 'Control del móvil', icon: 'control', roles: ['ENF'], desc: 'Checklist de inicio de guardia' },

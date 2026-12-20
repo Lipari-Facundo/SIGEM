@@ -14,6 +14,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { ESTILOS_TABLA, encabezadoInforme, nombreArchivo, pieInforme, tituloSeccion } from '../utils/pdf';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
+import useEnVivo from '../hooks/useEnVivo';
 
 const PRIORIDADES = [
   { value: 'URGENTE', label: 'Urgente' },
@@ -137,8 +138,8 @@ export default function RegistrarReposicionEnfermeria() {
     return () => { vigente = false; };
   }, [esAdmin]);
 
-  const cargarHistorial = useCallback(async () => {
-    setCargandoHistorial(true);
+  const cargarHistorial = useCallback(async ({ silencioso } = {}) => {
+    if (!silencioso) setCargandoHistorial(true);
     try {
       const { data } = esAdmin
         ? await reposicionInternaService.historialCompleto()
@@ -151,6 +152,8 @@ export default function RegistrarReposicionEnfermeria() {
       setCargandoHistorial(false);
     }
   }, [esAdmin]);
+  // Tiempo real: recarga cuando otro rol cambia estos datos, sin refrescar la página.
+  useEnVivo(['inventario', 'deposito-central'], () => { cargarHistorial({ silencioso: true }); });
 
   const cargarArchivadas = useCallback(async () => {
     setCargandoArchivadas(true);

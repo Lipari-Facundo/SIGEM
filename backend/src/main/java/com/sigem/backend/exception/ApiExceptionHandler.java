@@ -121,6 +121,16 @@ public class ApiExceptionHandler {
      * Las reglas de negocio heredadas lanzan RuntimeException con un mensaje para el usuario (→ 400).
      * Cualquier otra excepción inesperada (NPE, errores de JPA, etc.) es un 500 sin detalles internos.
      */
+    /**
+     * Canal de tiempo real: la conexión venció o el navegador se fue. La respuesta (text/event-stream)
+     * ya está enviada, así que no se escribe nada ni se registra como error.
+     */
+    @ExceptionHandler({org.springframework.web.context.request.async.AsyncRequestTimeoutException.class,
+            org.springframework.web.context.request.async.AsyncRequestNotUsableException.class})
+    public void conexionDeTiempoRealCerrada() {
+        // Nada que responder
+    }
+
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<Map<String, String>> handleRuntime(RuntimeException ex) {
         if (ex.getClass() == RuntimeException.class && ex.getMessage() != null) {

@@ -8,6 +8,7 @@ import './PanelEnfermeros.css';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
+import useEnVivo from '../hooks/useEnVivo';
 
 /** Cada cuánto se refresca el panel (ms). */
 const REFRESCO_MS = 60000;
@@ -54,6 +55,8 @@ export default function PanelEnfermeros() {
       setCargando(false);
     }
   }, []);
+  // Tiempo real: recarga cuando otro rol cambia estos datos, sin refrescar la página.
+  useEnVivo(['guardias', 'incidentes', 'inventario', 'controles'], () => { cargar(); });
 
   useEffect(() => {
     cargar();

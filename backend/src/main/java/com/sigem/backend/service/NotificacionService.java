@@ -36,6 +36,24 @@ public class NotificacionService {
                         + " en " + incidente.getUbicacion());
     }
 
+    /**
+     * Aviso de un incidente que deja como leídos los anteriores sin leer del mismo incidente para ese
+     * usuario: así la campana muestra solo el estado actual y no datos viejos (otra ubicación, otra prioridad).
+     */
+    @Transactional
+    public NotificacionDTO crearNotificacionReemplazando(Usuario destinatario, Incidente incidente,
+                                                        TipoNotificacion tipo, String mensaje) {
+        if (destinatario != null && destinatario.getId() != null && incidente != null && incidente.getId() != null) {
+            List<Notificacion> anteriores = notificacionRepository
+                    .findByUsuarioIdAndIncidenteIdAndLeidaFalse(destinatario.getId(), incidente.getId());
+            anteriores.forEach(n -> n.setLeida(true));
+            if (!anteriores.isEmpty()) {
+                notificacionRepository.saveAll(anteriores);
+            }
+        }
+        return crearNotificacion(destinatario, incidente, tipo, mensaje);
+    }
+
     @Transactional
     public NotificacionDTO crearNotificacion(Usuario destinatario, Incidente incidente,
                                              TipoNotificacion tipo, String mensaje) {
@@ -44,6 +62,16 @@ public class NotificacionService {
         notificacion.setIncidente(incidente);
         notificacion.setTipo(tipo);
         notificacion.setMensaje(mensaje);
+        return convertir(notificacionRepository.saveAndFlush(notificacion));
+    }
+
+    @Transactional
+    public NotificacionDTO crearNotificacionRechazoReposicion(SolicitudReposicion solicitud, String motivo) {
+        Notificacion notificacion = new Notificacion();
+        notificacion.setUsuario(solicitud.getEnfermero());
+        notificacion.setSolicitud(solicitud);
+        notificacion.setTipo(TipoNotificacion.REPOSICION_RECHAZADA);
+        notificacion.setMensaje("Tu solicitud de reposición #" + solicitud.getId() + " fue rechazada. Motivo: " + motivo);
         return convertir(notificacionRepository.saveAndFlush(notificacion));
     }
 

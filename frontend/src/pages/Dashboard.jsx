@@ -65,6 +65,12 @@ const INDICADORES = {
   ],
   DES: [
     {
+      id: 'guardia', titulo: 'Guardia de despacho', icono: 'guardia', path: '/guardias',
+      cargar: () => guardiaService.listar().then(({ data }) => (guardiaActiva(data, 'DESPACHO')
+        ? { valor: 'Activa', detalle: 'Podés registrar y gestionar incidentes', tono: 'success' }
+        : { valor: 'Inactiva', detalle: 'Iniciala para registrar incidentes', tono: 'warning' })),
+    },
+    {
       id: 'curso', titulo: 'Incidentes en curso', icono: 'sirena', path: '/incidentes',
       cargar: () => incidenteService.listarSeguimiento().then(({ data }) => {
         const n = comoLista(data).filter((i) => !INCIDENTE_CERRADO.includes(i.estado)).length;

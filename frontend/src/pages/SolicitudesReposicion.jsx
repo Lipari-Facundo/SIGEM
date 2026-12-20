@@ -12,6 +12,7 @@ import { fechaServidor } from '../utils/fechas';
 import useConfirm from '../hooks/useConfirm';
 import Modal from '../components/ui/Modal';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
+import useEnVivo from '../hooks/useEnVivo';
 
 const ESTADOS = {
   PENDIENTE: 'Pendiente',
@@ -107,8 +108,8 @@ export default function SolicitudesReposicion() {
       ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [accionEntrega, solicitudId, solicitudSeleccionada?.id]);
 
-  const cargarSolicitudes = useCallback(async () => {
-    setLoading(true);
+  const cargarSolicitudes = useCallback(async ({ silencioso } = {}) => {
+    if (!silencioso) setLoading(true);
     try {
       const solicitudesPromise = esEnfermero
         ? inventarioService.misReposiciones(false)
@@ -129,6 +130,8 @@ export default function SolicitudesReposicion() {
       setLoading(false);
     }
   }, [puedeDespachar, esEnfermero]);
+  // Tiempo real: recarga cuando otro rol cambia estos datos, sin refrescar la página.
+  useEnVivo(['inventario', 'deposito-central'], () => { cargarSolicitudes({ silencioso: true }); });
 
   useEffect(() => {
     cargarSolicitudes();

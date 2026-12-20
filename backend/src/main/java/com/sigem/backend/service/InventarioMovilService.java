@@ -1182,6 +1182,10 @@ public class InventarioMovilService {
         SolicitudReposicion guardada = solicitudReposicionRepository.save(solicitud);
         guardarGestion(guardada, coordinador, "RECHAZO", "Solicitud rechazada",
                 motivo.trim());
+        // El pedido de un móvil lo hizo un enfermero: tiene que saber que no se lo van a entregar
+        if (guardada.getEnfermero() != null) {
+            notificacionService.crearNotificacionRechazoReposicion(guardada, motivo.trim());
+        }
         return mapearSolicitud(guardada);
     }
 
@@ -1230,7 +1234,7 @@ public class InventarioMovilService {
     @Transactional
     public EstadoControlGuardiaDTO registrarExcepcionControl(Usuario enfermero, String motivo) {
         Guardia guardia = guardiaRepository.findByEnfermeroUsernameAndEstado(enfermero.getUsername(), GuardiaEstado.ACTIVA)
-                .filter(g -> g.getTipoGuardia() != com.sigem.backend.model.TipoGuardia.CENTRAL)
+                .filter(g -> g.getTipoGuardia() == com.sigem.backend.model.TipoGuardia.MOVIL)
                 .orElseThrow(() -> new ResourceConflictException("Necesitás una guardia activa en un móvil para registrar la excepción"));
         if (controlMovilRepository.existsByGuardia_IdAndEnfermero_Id(guardia.getId(), enfermero.getId())) {
             throw new ResourceConflictException("El control del móvil ya está completo: no hace falta una excepción");

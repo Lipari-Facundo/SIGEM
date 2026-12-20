@@ -10,6 +10,7 @@ import { encabezadoInforme, pieInforme, nombreArchivo } from '../utils/pdf';
 import Modal from '../components/ui/Modal';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 import { etiquetaEstado } from '../utils/estados';
+import useEnVivo from '../hooks/useEnVivo';
 
 const RESULTADO_FILTROS = [
   { value: 'TODOS', label: 'Todos' },
@@ -42,6 +43,8 @@ export default function InformesControl() {
       setLoading(false);
     }
   };
+  // Tiempo real: recarga cuando otro rol cambia estos datos, sin refrescar la página.
+  useEnVivo(['controles'], () => { cargarControles(); });
 
   const moviles = useMemo(() => {
     const mapa = new Map();

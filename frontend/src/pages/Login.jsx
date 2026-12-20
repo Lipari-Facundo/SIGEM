@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { authService } from '../services/api';
+import { authService, guardiaService } from '../services/api';
 import CampoPassword from '../components/ui/CampoPassword';
 import { useAuth } from '../context/AuthContext';
 import './Auth.css';
@@ -43,7 +43,19 @@ export default function Login() {
       const res = await authService.login({ username: form.username, password: form.password });
       const data = res.data;
       login({ username: data.username, nombre: data.nombre, apellido: data.apellido, rol: data.rol, activo: data.activo, fotoPerfil: data.fotoPerfil, debeCambiarPassword: Boolean(data.debeCambiarPassword) }, data.token);
-      navigate(data.debeCambiarPassword ? '/cambiar-password' : '/dashboard');
+      if (data.debeCambiarPassword) {
+        navigate('/cambiar-password');
+        return;
+      }
+      // El Despachador empieza por su guardia: sin ella no puede registrar incidentes
+      if (data.rol === 'DES') {
+        const conGuardia = await guardiaService.listar()
+          .then(({ data: mias }) => (Array.isArray(mias) ? mias : []).some(g => g.estado === 'ACTIVA' && g.tipoGuardia === 'DESPACHO'))
+          .catch(() => true);
+        navigate(conGuardia ? '/dashboard' : '/guardias');
+        return;
+      }
+      navigate('/dashboard');
     } catch (err) {
       const message = err?.response?.status === 401
         ? 'Usuario o contraseña incorrectos'

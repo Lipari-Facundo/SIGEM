@@ -90,6 +90,8 @@ public class CatalogoMetricasIa {
             "situacion_stock", "Situación de stock",
             "tipo_solicitud", "Tipo de pedido",
             "movil", "Móvil",
+            "guardia_despacho", "Guardia de despacho",
+            "despachador", "Despachador",
             "insumo", "Insumo",
             "persona", "Persona",
             "tipo_guardia", "Tipo de guardia",
@@ -139,7 +141,7 @@ public class CatalogoMetricasIa {
             "ENF", "Enfermería", "JEF", "Jefatura de enfermería", "DES", "Despacho",
             "ADM", "Administración", "DIR", "Dirección");
     static final Map<String, String> ETIQUETA_TIPO_GUARDIA = mapa(
-            "MOVIL", "Guardia de móvil", "CENTRAL", "Guardia central");
+            "MOVIL", "Guardia de móvil", "CENTRAL", "Guardia central", "DESPACHO", "Guardia de despacho");
     static final Map<String, String> ETIQUETA_TIPO_SOLICITUD = mapa(
             "MOVIL", "Pedido de móvil", "INTERNA", "Solicitud interna");
     static final Map<String, String> ETIQUETA_ASIGNACION = mapa(
@@ -287,6 +289,16 @@ public class CatalogoMetricasIa {
                     List.of("movil", "base"), List.of("prioridad", "estado", "mes"),
                     filtros("prioridad", ETIQUETA_PRIORIDAD, "estado", ETIQUETA_ESTADO_INCIDENTE),
                     true, CatalogoMetricasIa::hechosIncidentesConMovil).enRanking(),
+            new DefinicionMetrica("incidentes_por_guardia_despacho", "Incidentes por guardia de despacho",
+                    "Incidentes registrados durante cada guardia de despacho (quién estuvo de guardia, en qué turno "
+                            + "y qué día), de mayor a menor. Agrupado por despachador da los incidentes que registró cada "
+                            + "uno. Los incidentes registrados antes de que existiera la guardia del despachador figuran "
+                            + "como \"Sin guardia registrada\". Se puede desglosar por prioridad, estado o mes y filtrar "
+                            + "por prioridad o estado. Para saber quién estuvo de guardia y en qué horario, usar las "
+                            + "métricas de guardias por persona filtradas por el rol Despacho.",
+                    List.of("guardia_despacho", "despachador"), List.of("prioridad", "estado", "mes"),
+                    filtros("prioridad", ETIQUETA_PRIORIDAD, "estado", ETIQUETA_ESTADO_INCIDENTE),
+                    true, CatalogoMetricasIa::hechosIncidentes).enRanking(),
             new DefinicionMetrica("consumo_por_insumo", "Consumo por insumo",
                     "Ranking de insumos según las unidades consumidas en los móviles durante el período, de mayor a "
                             + "menor: los " + FILAS_RANKING + " primeros y el resto sumado en \"Otros\". Sirve para saber cuál "
@@ -959,6 +971,8 @@ public class CatalogoMetricasIa {
                         valores.put("movil", valorLibre(i.movil(), null));
                         valores.put("base", valorLibre(i.base(), "Sin base asignada"));
                     }
+                    valores.put("guardia_despacho", valorLibre(i.guardiaDespacho(), "Sin guardia registrada"));
+                    valores.put("despachador", valorLibre(i.despachador(), "Sin guardia registrada"));
                     return new Hecho(valores, 1);
                 })
                 .toList();
