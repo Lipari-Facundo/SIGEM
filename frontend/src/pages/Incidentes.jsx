@@ -289,7 +289,7 @@ export default function Incidentes() {
         pacienteNombre: formEdicion.pacienteNombre.trim(),
         pacienteDni: formEdicion.pacienteDni.trim(),
       });
-      mostrarMsg(`Incidente #${incidenteEditar.id} actualizado.`);
+      mostrarMsg(`Incidente #${numeroDe(incidenteEditar)} actualizado.`);
       setIncidenteEditar(null);
       await cargarDatos();
     } catch (e) {
@@ -476,7 +476,7 @@ export default function Incidentes() {
                   {pendientesReasignacion.map(incidente => (
                     <div key={incidente.id} style={S.urgentItem}>
                       <div>
-                        <strong>Incidente #{incidente.id}: {incidente.motivo}</strong>
+                        <strong>Incidente #{numeroDe(incidente)}: {incidente.motivo}</strong>
                         <div>{incidente.ubicacion}</div>
                         <div><b>{incidente.tipoUltimaDevolucion === 'FIN_DE_TURNO' ? 'Devuelto por fin de turno:' : 'Motivo del rechazo:'}</b> {incidente.motivoUltimoRechazo || 'No informado'}</div>
                       </div>
@@ -568,7 +568,7 @@ export default function Incidentes() {
                         const pc  = PRIORIDAD_COLORS[inc.prioridad] || {};
                         return (
                           <tr key={inc.id}>
-                            <td style={S.td}>{inc.id}</td>
+                            <td style={S.td}>{numeroDe(inc)}</td>
                             <td style={S.td}>{inc.ubicacion || '-'}</td>
                             <td style={S.td}>{inc.motivo    || '-'}</td>
                             <td style={S.td}>{inc.pacienteNombre || '-'}</td>
@@ -601,7 +601,7 @@ export default function Incidentes() {
       </main>
       {incidenteRechazo && (
         <Modal open sinMarco onClose={() => setIncidenteRechazo(null)} panelStyle={S.modal} etiqueta="Rechazar incidente">
-            <h2 style={S.modalTitle}>Rechazar incidente #{incidenteRechazo.id}</h2>
+            <h2 style={S.modalTitle}>Rechazar incidente #{numeroDe(incidenteRechazo)}</h2>
             <p style={S.modalText}>El motivo es obligatorio y será enviado al despachador.</p>
             <textarea
               autoFocus
@@ -621,7 +621,7 @@ export default function Incidentes() {
 
       {incidenteReasignar && (
         <Modal open sinMarco onClose={() => setIncidenteReasignar(null)} panelStyle={S.modal} etiqueta="Reasignar incidente">
-            <h2 style={S.modalTitle}>Reasignar incidente #{incidenteReasignar.id}</h2>
+            <h2 style={S.modalTitle}>Reasignar incidente #{numeroDe(incidenteReasignar)}</h2>
             <p style={S.modalText}>Seleccioná la guardia activa que continuará la atención.</p>
             <select style={S.input} value={guardiaReasignacion} onChange={e => setGuardiaReasignacion(e.target.value)}>
               <option value="">Seleccioná una guardia activa</option>
@@ -642,7 +642,7 @@ export default function Incidentes() {
 
       {incidenteEditar && (
         <Modal open sinMarco onClose={() => setIncidenteEditar(null)} panelStyle={{ ...S.modal, width: 'min(40rem, 100%)' }} etiquetadoPor="titulo-editar-incidente">
-            <h2 id="titulo-editar-incidente" style={S.modalTitle}>Editar incidente #{incidenteEditar.id}</h2>
+            <h2 id="titulo-editar-incidente" style={S.modalTitle}>Editar incidente #{numeroDe(incidenteEditar)}</h2>
             <p style={S.modalText}>La asignación no cambia: para asignarlo a otro móvil usá "Reasignar".</p>
             <div style={S.grid2}>
               <Field label="Prioridad *" error={erroresEdicion.prioridad}>
@@ -689,7 +689,7 @@ export default function Incidentes() {
 
       {incidenteCancelar && (
         <Modal open sinMarco onClose={() => setIncidenteCancelar(null)} panelStyle={S.modal} etiqueta="Cancelar incidente">
-            <h2 style={S.modalTitle}>Cancelar incidente #{incidenteCancelar.id}</h2>
+            <h2 style={S.modalTitle}>Cancelar incidente #{numeroDe(incidenteCancelar)}</h2>
             <p style={S.modalText}>El motivo de cancelación es obligatorio y será informado al enfermero asignado.</p>
             <textarea
               autoFocus
@@ -734,7 +734,7 @@ function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading
             </span>
           )}
         </div>
-        <span style={SC.idTag}>#{inc.id}</span>
+        <span style={SC.idTag}>#{numeroDe(inc)}</span>
       </div>
 
       {/* Datos del incidente */}
@@ -808,6 +808,9 @@ function DataRow({ icon, label, value }) {
 }
 
 // ─── Sub-componente: tabla de seguimiento (DES) ───────────────────────────────
+
+/** Número de incidente que ven todos los roles (el mismo de las notificaciones); el id interno solo si falta. */
+const numeroDe = (inc) => inc?.numeroIncidente ?? inc?.id;
 
 const FILTROS_VACIOS = { estado: '', prioridad: '', asignado: '', movil: '' };
 const ESTADOS_ACTIVOS = ['PENDIENTE', 'PENDIENTE_REASIGNACION', 'EN_PROCESO'];
@@ -905,7 +908,7 @@ function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar, bloqu
                 key={inc.id}
                 className={inc.estado === 'CANCELADO' ? 'bg-red-50' : 'bg-white hover:bg-gray-50'}
               >
-                <td className="text-center align-middle px-4 py-3" style={S.td}>{inc.id}</td>
+                <td className="text-center align-middle px-4 py-3" style={S.td}>{numeroDe(inc)}</td>
                 <td className="text-left align-middle px-4 py-3" style={S.td}>{inc.ubicacion || '-'}</td>
                 <td className="text-left align-middle px-4 py-3" style={S.td}>{inc.motivo    || '-'}</td>
                 <td className="text-center align-middle px-4 py-3" style={S.td}>

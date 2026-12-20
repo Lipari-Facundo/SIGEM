@@ -260,7 +260,7 @@ export default function MetricasUGL({ desde = '', hasta = '', filtros }) {
                       const ec = ESTADO_COLORS[inc.estado] || {};
                       return (
                         <tr key={inc.id}>
-                          <td style={{ ...S.td, color: 'var(--color-primary)', fontWeight: 700 }}>{inc.id}</td>
+                          <td style={{ ...S.td, color: 'var(--color-primary)', fontWeight: 700 }}>{inc.numeroIncidente ?? inc.id}</td>
                           <td style={S.td}>{inc.titulo || 'Sin título'}</td>
                           <td style={S.td}>{inc.ubicacion || '—'}</td>
                           <td style={S.td}>
