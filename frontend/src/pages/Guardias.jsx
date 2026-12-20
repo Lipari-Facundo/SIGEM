@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { desfasajeMinutos, formatearFechaHora, formatearHora, parseFechaServidor } from '../utils/fechas';
 import useConfirm from '../hooks/useConfirm';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
+import useEnVivo from '../hooks/useEnVivo';
 
 const estadoLabel = { ACTIVA: 'Activa', FINALIZADA: 'Finalizada' };
 const DESFASAJE_MAXIMO_MIN = 5;
@@ -68,6 +69,8 @@ export default function Guardias() {
       setError('No se pudieron cargar los datos. Volvé a intentarlo.');
     }
   }, [esCoordinador]);
+  // Tiempo real: recarga cuando otro rol cambia estos datos, sin refrescar la página.
+  useEnVivo(['guardias', 'incidentes', 'moviles'], () => { cargarDatos(); });
 
   useEffect(() => { cargarDatos(); }, [cargarDatos]);
 

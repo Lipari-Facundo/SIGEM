@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import TiempoReal from './components/TiempoReal';
 import PrivateRoute from './components/PrivateRoute';
 import Login      from './pages/Login';
 import RestablecerPassword from './pages/RestablecerPassword';
@@ -26,6 +27,7 @@ import { ConfirmProvider } from './components/ui/ConfirmDialog';
 export default function App() {
   return (
     <AuthProvider>
+      <TiempoReal />
       <BrowserRouter>
         <ControlMovilEstadoProvider>
           <ConfirmProvider>

@@ -12,6 +12,7 @@ import { fechaServidor } from '../utils/fechas';
 import Modal from '../components/ui/Modal';
 import { reglas } from '../utils/validaciones';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
+import useEnVivo from '../hooks/useEnVivo';
 
 const CATEGORIAS = [
   { key: 'MEDICACION', label: 'Medicación', icon: '💊' },
@@ -173,8 +174,8 @@ export default function InventarioMovil() {
     }
   };
 
-  const cargarHistorial = async () => {
-    setLoadingHistorial(true);
+  const cargarHistorial = async ({ silencioso } = {}) => {
+    if (!silencioso) setLoadingHistorial(true);
     try {
       const response = await inventarioService.miHistorial();
       setHistorial(response.data);
@@ -186,8 +187,8 @@ export default function InventarioMovil() {
     }
   };
 
-  const cargarSolicitudes = async () => {
-    setLoadingSolicitudes(true);
+  const cargarSolicitudes = async ({ silencioso } = {}) => {
+    if (!silencioso) setLoadingSolicitudes(true);
     try {
       const response = await inventarioService.misSolicitudes();
       setSolicitudes(response.data);
@@ -197,6 +198,8 @@ export default function InventarioMovil() {
       setLoadingSolicitudes(false);
     }
   };
+  // Tiempo real: recarga cuando otro rol cambia estos datos, sin refrescar la página.
+  useEnVivo(['inventario', 'incidentes', 'controles', 'guardias', 'equipos-medicos', 'equipos'], () => { cargarInventario(); cargarHistorial({ silencioso: true }); cargarSolicitudes({ silencioso: true }); });
 
   const abrirModal = async () => {
     if (!puedeRealizarOperacion) return;

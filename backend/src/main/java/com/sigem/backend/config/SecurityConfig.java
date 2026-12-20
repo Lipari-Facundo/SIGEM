@@ -22,6 +22,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
@@ -53,7 +54,11 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .authorizeHttpRequests(auth -> auth
+                // Cierre de una respuesta asíncrona (canal SSE): el pedido ya se autorizó al entrar.
+                .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                 .requestMatchers("/api/auth/cambiar-password").authenticated()
+                // Canal de tiempo real: cualquier sesión válida, cada una con su propia conexión.
+                .requestMatchers(HttpMethod.GET, "/api/eventos").authenticated()
                 .requestMatchers("/api/auth/**").permitAll()
 
                 // ── Usuarios ──────────────────────────────────────────────

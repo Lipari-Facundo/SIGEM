@@ -10,6 +10,7 @@ import Modal from '../components/ui/Modal';
 import { etiquetaEstado } from '../utils/estados';
 import Button from '../components/ui/Button';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
+import useEnVivo from '../hooks/useEnVivo';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -136,6 +137,8 @@ export default function Incidentes() {
       mostrarError('No se pudieron cargar los incidentes.');
     }
   };
+  // Tiempo real: recarga cuando otro rol cambia estos datos, sin refrescar la página.
+  useEnVivo(['incidentes', 'guardias', 'moviles'], () => { cargarDatos(); });
 
   const mostrarMsg   = (t) => { setMsg(t);   setTimeout(() => setMsg(''),   3500); };
   const mostrarError = (t) => { setError(t); setTimeout(() => setError(''), 4500); };

@@ -12,6 +12,7 @@ import useConfirm from '../hooks/useConfirm';
 import { etiquetaEstado } from '../utils/estados';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 import Button from '../components/ui/Button';
+import useEnVivo from '../hooks/useEnVivo';
 
 const TABS = [
   { id: 'inventario', label: 'Inventario' },
@@ -145,6 +146,8 @@ export default function EquiposMedicos() {
       && (!filtros.estado || estadoUnificado(item) === filtros.estado)));
     setTodosEquipos(comoLista(allResponse.data).filter((item) => SUPPORTED_EQUIPMENT_TYPES.has(item.tipo)));
   }, [filtros]);
+  // Tiempo real: recarga cuando otro rol cambia estos datos, sin refrescar la página.
+  useEnVivo(['equipos-medicos', 'equipos', 'moviles'], () => { loadInventory(); });
 
   const loadSecondary = useCallback(async () => {
     const [historyResponse, operatingResponse] = await Promise.all([

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { notificacionService } from '../services/api';
+import { EVENTO_TIEMPO_REAL } from '../services/tiempoReal';
 
 export default function useNotificaciones() {
   const { user } = useAuth();
@@ -39,13 +40,23 @@ export default function useNotificaciones() {
     };
 
     cargar();
+    // Las notificaciones nacen de acciones de otros roles: cualquier cambio avisado por el canal de
+    // tiempo real las vuelve a pedir al momento. El intervalo queda de respaldo si el canal se corta.
+    let temporizador = null;
+    const alEvento = () => {
+      clearTimeout(temporizador);
+      temporizador = setTimeout(cargar, 300);
+    };
+    window.addEventListener(EVENTO_TIEMPO_REAL, alEvento);
     const intervalo = setInterval(() => {
       if (document.visibilityState === 'visible') cargar();
-    }, 15000);
+    }, 60000);
 
     return () => {
       activo = false;
       clearInterval(intervalo);
+      clearTimeout(temporizador);
+      window.removeEventListener(EVENTO_TIEMPO_REAL, alEvento);
     };
   }, [user]);
 

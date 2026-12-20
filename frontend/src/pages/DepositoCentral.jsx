@@ -12,6 +12,7 @@ import { fechaServidor } from '../utils/fechas';
 import Modal from '../components/ui/Modal';
 import { reglas } from '../utils/validaciones';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
+import useEnVivo from '../hooks/useEnVivo';
 
 const CATEGORIAS_DEPOSITO = {
   MEDICACION: { label: 'Medicación', icon: '💊' },
@@ -80,8 +81,8 @@ export default function DepositoCentral() {
     cargarDatos();
   }, []);
 
-  const cargarDatos = async () => {
-    setLoading(true);
+  const cargarDatos = async ({ silencioso } = {}) => {
+    if (!silencioso) setLoading(true);
     try {
       const [stockResponse, archivadosResponse, movimientosResponse] = await Promise.all([
         depositoCentralService.stock(true),
@@ -98,6 +99,8 @@ export default function DepositoCentral() {
       setLoading(false);
     }
   };
+  // Tiempo real: recarga cuando otro rol cambia estos datos, sin refrescar la página.
+  useEnVivo(['deposito-central', 'inventario', 'insumos'], () => { cargarDatos({ silencioso: true }); });
 
   const agregarInsumo = async () => {
     if (!formData.nombre.trim()) {
