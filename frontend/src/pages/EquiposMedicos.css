@@ -316,8 +316,8 @@
   .medical-header-actions .medical-button { flex: 1; padding-inline: 8px; }
   .medical-tabs { gap: 15px; }
   .medical-tabs button { font-size: 0.78rem; }
-  .medical-filters,
   .medical-form-grid { grid-template-columns: 1fr; }
+  .medical-filters > label { flex-basis: 100%; }
   .medical-span-two,
   .medical-form-note { grid-column: auto; }
   .medical-table { min-width: 890px; }
