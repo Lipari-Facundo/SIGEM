@@ -630,6 +630,11 @@ export default function InventarioMovil() {
                           })}
                         </select>
                       </label>
+                      <button type="button" style={{ ...S.clearButton, minHeight: 44 }}
+                        onClick={() => { setSearchTerm(''); setSelectedCategory(''); }}
+                        disabled={!searchTerm && !selectedCategory}>
+                        Limpiar filtros
+                      </button>
                     </div>
                     {grupos.length === 0 ? (
                       <EmptyState icon="🔎" title="No se encontraron insumos" description="Probá con otro nombre o cambiá la categoría seleccionada." />
@@ -707,13 +712,18 @@ export default function InventarioMovil() {
                           onChange={event => setIncidenteFiltroHistorial(event.target.value)}
                           placeholder="Buscar número" />
                       </label>
+                      <button type="button" style={S.clearButton}
+                        onClick={() => { setFechaFiltroHistorial(''); setIncidenteFiltroHistorial(''); }}
+                        disabled={!fechaFiltroHistorial && !incidenteFiltroHistorial}>
+                        Limpiar filtros
+                      </button>
                     </div>
                     {lotesFiltrados.length === 0
                   ? <EmptyState icon="🧾" title={historial.length ? 'Sin resultados' : 'Sin registros de uso'}
-                    description={historial.length ? 'No hay registros que coincidan con los filtros.' : 'Todavía no hay consumos registrados para este móvil.'} />
+                    description={historial.length ? 'No hay registros que coincidan con los filtros.' : 'Todavía no registraste consumos de insumos.'} />
                       : <div style={S.tableWrap}>
                         <table className="inventario-data-table tabla-apilable" style={S.dataTable}>
-                          <thead><tr><th>Fecha</th><th>Atención asociada</th><th>Enfermero</th><th>Acción</th></tr></thead>
+                          <thead><tr><th>Fecha</th><th>Atención asociada</th><th>Móvil</th><th>Acción</th></tr></thead>
                           <tbody>{lotesFiltrados.map(lote => {
                             const registro = lote.registros[0];
                             return (
@@ -722,7 +732,7 @@ export default function InventarioMovil() {
                                 <td>{registro.numeroIncidente
                                   ? `Incidente N.º ${registro.numeroIncidente}${registro.incidenteUbicacion ? ` · ${registro.incidenteUbicacion}` : ''}`
                                   : 'Sin atención asociada'}</td>
-                                <td>{registro.enfermeroNombre}</td>
+                                <td>{registro.movilNumeroInterno}</td>
                                 <td><button type="button" style={S.detailButton}
                                   onClick={() => setUsoDetalle(lote)}>Ver detalle</button></td>
                               </tr>
@@ -755,6 +765,11 @@ export default function InventarioMovil() {
                           <option value="CANCELADA">Cancelada</option>
                         </select>
                       </label>
+                      <button type="button" style={S.clearButton}
+                        onClick={() => { setFechaFiltroSolicitud(''); setEstadoFiltroSolicitud(''); }}
+                        disabled={!fechaFiltroSolicitud && !estadoFiltroSolicitud}>
+                        Limpiar filtros
+                      </button>
                     </div>
                     {solicitudesFiltradas.length === 0
                   ? <EmptyState icon="📋" title={solicitudes.length ? 'Sin resultados' : 'Sin solicitudes'}
@@ -1243,6 +1258,7 @@ const S = {
   filterInput: { minHeight: '2.35rem', boxSizing: 'border-box', padding: '0.4rem 0.6rem', border: '1px solid var(--color-border-strong)', borderRadius: 'var(--radius-sm)', color: 'var(--color-text-primary)', background: 'var(--color-surface)', font: 'inherit' },
   tableWrap: { width: '100%', overflowX: 'auto', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' },
   dataTable: { width: '100%', borderCollapse: 'collapse', fontSize: 'var(--font-size-sm)' },
+  clearButton: { minHeight: '2.35rem', padding: '0.4rem 0.85rem', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)', color: 'var(--color-primary-strong)', background: 'var(--color-surface)', font: 'inherit', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' },
   detailButton: { padding: '0.38rem 0.65rem', border: '1px solid var(--color-primary)', borderRadius: 'var(--radius-sm)', color: 'var(--color-primary-strong)', background: 'var(--color-surface)', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' },
   detailModal: { width: 'min(100%, 54rem)', maxHeight: '88vh', overflowY: 'auto', padding: 'var(--spacing-5)', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', boxShadow: 'var(--shadow-lg)' },
   detailGrid: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 'var(--spacing-3)', margin: '0 0 var(--spacing-4)' },
