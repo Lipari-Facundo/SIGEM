@@ -29,7 +29,7 @@ public class GuardiaController {
     }
 
     @GetMapping("/mias")
-    @PreAuthorize("hasAnyRole('ENF', 'JEF')")
+    @PreAuthorize("hasAnyRole('ENF', 'JEF', 'DES')")
     public ResponseEntity<List<Guardia>> misGuardias(@AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.ok(guardiaService.listarDeUsuario(usuario));
     }
@@ -43,20 +43,20 @@ public class GuardiaController {
 
     // Catálogo de turnos con disponibilidad según la hora del servidor (validación de reloj)
     @GetMapping("/turnos")
-    @PreAuthorize("hasAnyRole('ENF', 'JEF')")
+    @PreAuthorize("hasAnyRole('ENF', 'JEF', 'DES')")
     public ResponseEntity<Map<String, Object>> turnos() {
         return ResponseEntity.ok(guardiaService.turnosDisponibles());
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ENF', 'JEF')")
+    @PreAuthorize("hasAnyRole('ENF', 'JEF', 'DES')")
     public ResponseEntity<Guardia> iniciarGuardia(@AuthenticationPrincipal Usuario usuario,
                                                   @Valid @RequestBody GuardiaDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(guardiaService.iniciarGuardia(usuario, dto));
     }
 
     @PutMapping("/{id}/finalizar")
-    @PreAuthorize("hasAnyRole('ENF', 'JEF')")
+    @PreAuthorize("hasAnyRole('ENF', 'JEF', 'DES')")
     public ResponseEntity<Guardia> finalizarGuardia(@PathVariable Long id,
                                                     @AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.ok(guardiaService.finalizarGuardia(id, usuario));

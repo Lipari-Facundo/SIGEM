@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useControlMovilEstado } from '../context/ControlMovilEstadoContext';
 import Sidebar from '../components/Sidebar';
-import { incidenteService, inventarioService } from '../services/api';
+import { guardiaService, incidenteService, inventarioService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { fechaServidor } from '../utils/fechas';
 import { reglas, validar, hayErrores, MENSAJE_REVISAR } from '../utils/validaciones';
@@ -101,6 +101,10 @@ export default function Incidentes() {
   const [incidenteEditar, setIncidenteEditar] = useState(null);
   const [formEdicion, setFormEdicion] = useState({});
   const [erroresEdicion, setErroresEdicion] = useState({});
+  // Despachador: sin guardia de despacho iniciada no puede registrar ni gestionar incidentes.
+  // null = todavía no se sabe (no se bloquea la pantalla mientras carga).
+  const [guardiaDespacho, setGuardiaDespacho] = useState(null);
+  const sinGuardiaDespacho = user?.rol === 'DES' && guardiaDespacho === false;
 
   useEffect(() => { cargarDatos(); }, [user]);
 
@@ -109,12 +113,17 @@ export default function Incidentes() {
   const cargarDatos = async () => {
     if (user?.rol === 'DES') {
       // Cada bloque se carga por separado: si uno falla, el resto de la pantalla sigue funcionando.
-      const [gRes, sRes, pRes] = await Promise.allSettled([
+      const [gRes, sRes, pRes, mRes] = await Promise.allSettled([
         incidenteService.listarGuardias(),
         incidenteService.listarSeguimiento(),
         incidenteService.pendientesReasignacion(),
+        guardiaService.listar(),
       ]);
       const fallas = [];
+      if (mRes.status === 'fulfilled') {
+        const mias = Array.isArray(mRes.value.data) ? mRes.value.data : [];
+        setGuardiaDespacho(mias.some(g => g.estado === 'ACTIVA' && g.tipoGuardia === 'DESPACHO'));
+      }
       if (gRes.status === 'fulfilled') setGuardias(Array.isArray(gRes.value.data) ? gRes.value.data : []);
       else fallas.push('las guardias disponibles');
       if (sRes.status === 'fulfilled') setIncidentes(Array.isArray(sRes.value.data) ? sRes.value.data : []);
@@ -341,8 +350,16 @@ export default function Incidentes() {
         ══════════════════════════════════════════════════════ */}
         {user?.rol === 'DES' && (
           <>
+            {sinGuardiaDespacho && (
+              <div style={S.warnBar} role="alert">
+                <strong>Iniciá tu guardia de despacho para registrar o gestionar incidentes.</strong>{' '}
+                Mientras no la inicies podés ver el seguimiento, pero no crear, editar, reasignar ni cancelar.{' '}
+                <Link to="/guardias" style={S.warnLink}>Ir a Guardia</Link>
+              </div>
+            )}
             {/* ── Formulario nuevo incidente ── */}
             <section style={S.card}>
+              <fieldset disabled={sinGuardiaDespacho} style={S.fieldsetLimpio}>
               <h2 style={S.sectionTitle}>Nuevo incidente</h2>
 
               <div style={S.grid2}>
@@ -443,10 +460,11 @@ export default function Incidentes() {
               </Field>
 
               <div style={{ marginTop: '20px' }}>
-                <button style={S.btnPrimary} onClick={crearIncidente} disabled={loading}>
+                <button style={S.btnPrimary} onClick={crearIncidente} disabled={loading || sinGuardiaDespacho}>
                   {loading ? 'Guardando...' : 'Crear incidente'}
                 </button>
               </div>
+              </fieldset>
             </section>
 
             {/* ── Tabla de seguimiento ── */}
@@ -462,7 +480,7 @@ export default function Incidentes() {
                         <div>{incidente.ubicacion}</div>
                         <div><b>{incidente.tipoUltimaDevolucion === 'FIN_DE_TURNO' ? 'Devuelto por fin de turno:' : 'Motivo del rechazo:'}</b> {incidente.motivoUltimoRechazo || 'No informado'}</div>
                       </div>
-                      <button style={S.btnUrgent} onClick={() => abrirReasignacion(incidente)}>
+                      <button style={S.btnUrgent} disabled={sinGuardiaDespacho} onClick={() => abrirReasignacion(incidente)}>
                         Reasignar ahora
                       </button>
                     </div>
@@ -470,7 +488,7 @@ export default function Incidentes() {
                 </section>
               )}
               <FiltrosSeguimiento incidentes={incidentes} filtros={filtros} onChange={setFiltros} />
-              <TableSeguimiento incidentes={filtrarSeguimiento(incidentes, filtros)} onEditar={abrirEdicion} onReasignar={abrirReasignacion} onCancelar={abrirCancelacion} />
+              <TableSeguimiento incidentes={filtrarSeguimiento(incidentes, filtros)} onEditar={abrirEdicion} onReasignar={abrirReasignacion} onCancelar={abrirCancelacion} bloqueado={sinGuardiaDespacho} />
             </section>
           </>
         )}
@@ -858,7 +876,7 @@ function FiltrosSeguimiento({ incidentes, filtros, onChange }) {
   );
 }
 
-function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar }) {
+function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar, bloqueado = false }) {
   if (incidentes.length === 0) {
     return <p style={S.emptyText}>No hay incidentes que coincidan con los filtros.</p>;
   }
@@ -926,7 +944,7 @@ function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar }) {
                 <td className="text-center align-middle px-4 py-3" style={{ ...S.td, textAlign: 'center' }}>
                   <div style={S.accionesFila}>
                   {!esCerrado(inc) && (
-                    <Button size="sm" variant="secondary" title="Editar los datos del incidente" onClick={() => onEditar(inc)}>
+                    <Button size="sm" variant="secondary" disabled={bloqueado} title="Editar los datos del incidente" onClick={() => onEditar(inc)}>
                       Editar
                     </Button>
                   )}
@@ -936,7 +954,7 @@ function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar }) {
                     <Button
                       size="sm"
                       variant="secondary"
-                      disabled={inc.estado === 'EN_PROCESO' && Boolean(inc.fechaLlegadaLugar)}
+                      disabled={bloqueado || (inc.estado === 'EN_PROCESO' && Boolean(inc.fechaLlegadaLugar))}
                       title={inc.estado === 'EN_PROCESO' && inc.fechaLlegadaLugar
                         ? 'El enfermero ya llegó al lugar' : 'Reasignar incidente'}
                       onClick={() => onReasignar(inc)}
@@ -947,7 +965,7 @@ function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar }) {
                   {(inc.estado === 'PENDIENTE'
                     || inc.estado === 'PENDIENTE_REASIGNACION'
                     || inc.estado === 'EN_PROCESO') && (
-                    <Button size="sm" variant="danger-ghost" onClick={() => onCancelar(inc)}>
+                    <Button size="sm" variant="danger-ghost" disabled={bloqueado} onClick={() => onCancelar(inc)}>
                       Cancelar
                     </Button>
                   )}
@@ -1000,6 +1018,9 @@ const S = {
   badge:      { display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 'var(--radius-pill)', fontSize: 'var(--font-size-xs)', fontWeight: 700, whiteSpace: 'nowrap', lineHeight: 1.3 },
   emptyText:  { color: 'var(--color-text-muted)', fontSize: '14px', textAlign: 'center', padding: '24px 0' },
   msgBar:     { background: 'var(--color-success-soft)', border: '1px solid var(--color-success-soft)', color: 'var(--color-success-strong)', borderRadius: '12px', padding: '11px 14px', marginBottom: '14px' },
+  warnBar:    { background: 'var(--color-warning-soft)', border: '1px solid var(--color-warning)', color: 'var(--color-warning-strong)', borderRadius: '12px', padding: '11px 14px', marginBottom: '14px' },
+  warnLink:   { color: 'inherit', fontWeight: 700, textDecoration: 'underline' },
+  fieldsetLimpio: { border: 0, margin: 0, padding: 0, minWidth: 0 },
   errorBar:   { background: 'var(--color-danger-soft)', border: '1px solid var(--color-danger-soft)', color: 'var(--color-danger-strong)', borderRadius: '12px', padding: '11px 14px', marginBottom: '14px' },
   cardGrid:   { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', gap: '16px' },
   urgentSection: { background: 'var(--color-danger-soft)', border: '2px solid var(--color-danger)', borderRadius: '12px', padding: '14px', marginBottom: '18px' },

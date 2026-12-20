@@ -38,7 +38,7 @@ export default function App() {
           <Route path="/dashboard"  element={<PrivateRoute roles={['ADM', 'ENF', 'JEF', 'DES', 'DIR']}><Dashboard /></PrivateRoute>} />
           <Route path="/usuarios"   element={<PrivateRoute roles={['ADM']}><Usuarios /></PrivateRoute>} />
           <Route path="/moviles"    element={<PrivateRoute roles={['ADM']}><Moviles /></PrivateRoute>} />
-          <Route path="/guardias"   element={<PrivateRoute roles={['ENF', 'JEF']}><Guardias /></PrivateRoute>} />
+          <Route path="/guardias"   element={<PrivateRoute roles={['ENF', 'JEF', 'DES']}><Guardias /></PrivateRoute>} />
           <Route path="/panel-enfermeros" element={<PrivateRoute roles={['JEF']}><PanelEnfermeros /></PrivateRoute>} />
           <Route path="/inventario" element={<PrivateRoute roles={['ENF']}><InventarioMovil /></PrivateRoute>} />
           <Route path="/control-movil" element={<PrivateRoute roles={['ENF']}><ControlMovil /></PrivateRoute>} />

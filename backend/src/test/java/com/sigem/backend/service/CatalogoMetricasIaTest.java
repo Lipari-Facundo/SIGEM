@@ -87,7 +87,7 @@ class CatalogoMetricasIaTest {
 
     @Test
     void elCatalogoTieneMetricasConNombreYDescripcionEnEspanol() {
-        assertTrue(catalogo.metricas().size() >= 8 && catalogo.metricas().size() <= 30);
+        assertTrue(catalogo.metricas().size() >= 8 && catalogo.metricas().size() <= 32);
         catalogo.metricas().forEach(m -> {
             assertTrue(m.nombre() != null && !m.nombre().isBlank(), m.id());
             assertTrue(m.descripcion() != null && !m.descripcion().isBlank(), m.id());
@@ -1044,5 +1044,40 @@ class CatalogoMetricasIaTest {
         assertEquals("El período puede abarcar hasta 366 días",
                 error(consulta("incidentes_por_periodo", null, null, LocalDate.of(2025, 1, 1), LocalDate.of(2026, 12, 1))));
         verifyNoInteractions(incidenteService);
+    }
+
+    // ─── Guardia del Despachador ───
+
+    private static IncidenteService.IncidenteParaMetricas conDespacho(String despachador, String guardia) {
+        return new IncidenteService.IncidenteParaMetricas(LocalDateTime.parse("2026-12-10T15:00"),
+                PrioridadIncidente.ALTA, EstadoIncidente.FINALIZADO, "M-01", "Base Central", despachador, guardia);
+    }
+
+    @Test
+    void incidentesPorGuardiaDeDespachoCuentaLosRegistradosEnCadaGuardiaYLosAnterioresAparte() {
+        List<IncidenteService.IncidenteParaMetricas> incidentes = new ArrayList<>();
+        incidentes.addAll(repetir(3, conDespacho("Paula Domínguez", "Paula Domínguez · turno 7-19 del 10/12/2026")));
+        incidentes.addAll(repetir(2, conDespacho("Carlos Vega", "Carlos Vega · turno 19-7 del 10/12/2026")));
+        incidentes.add(conDespacho(null, null));
+        when(incidenteService.listarParaMetricas(any(), any())).thenReturn(incidentes);
+
+        SeccionInformeDTO porGuardia = tabla(consulta("incidentes_por_guardia_despacho", null, null,
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
+        SeccionInformeDTO porDespachador = tabla(consulta("incidentes_por_guardia_despacho", List.of("despachador"), null,
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
+
+        assertEquals(List.of("Guardia de despacho", "Cantidad"), porGuardia.getColumnas());
+        assertEquals(List.of("Paula Domínguez · turno 7-19 del 10/12/2026", 3L), porGuardia.getFilas().get(0));
+        assertEquals(List.of("Carlos Vega · turno 19-7 del 10/12/2026", 2L), porGuardia.getFilas().get(1));
+        assertEquals(List.of("Sin guardia registrada", 1L), porGuardia.getFilas().get(2));
+        assertEquals(List.of("Total", 6L), porGuardia.getTotales());
+        assertTrue(porDespachador.getFilas().contains(List.of("Paula Domínguez", 3L)));
+        assertTrue(porDespachador.getFilas().contains(List.of("Carlos Vega", 2L)));
+        assertEquals(List.of("Total", 6L), porDespachador.getTotales());
+    }
+
+    @Test
+    void lasGuardiasDeDespachoTienenSuPropioTipoDeGuardia() {
+        assertEquals("Guardia de despacho", CatalogoMetricasIa.ETIQUETA_TIPO_GUARDIA.get("DESPACHO"));
     }
 }

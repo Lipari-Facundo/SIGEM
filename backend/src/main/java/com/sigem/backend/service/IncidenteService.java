@@ -65,6 +65,11 @@ public class IncidenteService {
 
     @Transactional
     public Incidente crearIncidente(IncidenteCreateDTO dto, Usuario creador) {
+        // Sin guardia de despacho iniciada no se registran incidentes (también lo frena el controlador).
+        Guardia guardiaDespacho = guardiaRepository.findByEnfermeroUsernameAndEstadoAndTipoGuardia(
+                        creador.getUsername(), GuardiaEstado.ACTIVA, TipoGuardia.DESPACHO)
+                .orElseThrow(() -> new ResourceConflictException(
+                        "Iniciá tu guardia de despacho para registrar o gestionar incidentes"));
         validarCreacion(dto);
 
         Guardia guardia = guardiaRepository
@@ -91,6 +96,7 @@ public class IncidenteService {
 
         incidente.setAsignadoA(guardia.getEnfermero());
         incidente.setCreadoPor(creador);
+        incidente.setGuardiaDespacho(guardiaDespacho);
         incidente.setMovil(guardia.getMovil());
         incidente.setFechaAsignacion(LocalDateTime.now());
         incidente.setEstado(EstadoIncidente.PENDIENTE);
@@ -377,7 +383,7 @@ public class IncidenteService {
         validarTransicion(incidente.getEstado(), nuevoEstado);
 
         Guardia guardia = guardiaRepository.findByEnfermeroUsernameAndEstado(usuario.getUsername(), GuardiaEstado.ACTIVA)
-                .filter(g -> g.getTipoGuardia() != TipoGuardia.CENTRAL)
+                .filter(g -> g.getTipoGuardia() == TipoGuardia.MOVIL)
                 .orElse(null);
         if (nuevoEstado == EstadoIncidente.EN_PROCESO) {
             exigirControlOExcepcion(guardia, usuario, incidente);
@@ -465,9 +471,14 @@ public class IncidenteService {
      * métricas del Asistente IA. {@code movil} es null si el incidente no tiene móvil.
      */
     public record IncidenteParaMetricas(LocalDateTime fecha, PrioridadIncidente prioridad, EstadoIncidente estado,
-                                        String movil, String base) {
+                                        String movil, String base, String despachador, String guardiaDespacho) {
         public IncidenteParaMetricas(LocalDateTime fecha, PrioridadIncidente prioridad, EstadoIncidente estado) {
             this(fecha, prioridad, estado, null, null);
+        }
+
+        public IncidenteParaMetricas(LocalDateTime fecha, PrioridadIncidente prioridad, EstadoIncidente estado,
+                                     String movil, String base) {
+            this(fecha, prioridad, estado, movil, base, null, null);
         }
 
         public IncidenteParaMetricas(LocalDateTime fecha, PrioridadIncidente prioridad, EstadoIncidente estado, String movil) {
@@ -479,9 +490,22 @@ public class IncidenteService {
     @Transactional(readOnly = true)
     public List<IncidenteParaMetricas> listarParaMetricas(LocalDateTime desde, LocalDateTime hasta) {
         return incidenteRepository.listarParaMetricas(desde, hasta).stream()
-                .map(fila -> new IncidenteParaMetricas((LocalDateTime) fila[0], (PrioridadIncidente) fila[1],
-                        (EstadoIncidente) fila[2], (String) fila[3], fila.length > 4 ? (String) fila[4] : null))
+                .map(fila -> {
+                    String despachador = fila.length > 6 ? nombreCompleto((String) fila[5], (String) fila[6]) : null;
+                    String guardia = despachador == null ? null : despachador + " · turno " + fila[7]
+                            + " del " + ((LocalDateTime) fila[8]).atOffset(java.time.ZoneOffset.UTC)
+                                    .atZoneSameInstant(com.sigem.backend.config.RelojConfig.ZONA_NEGOCIO)
+                                    .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+                    return new IncidenteParaMetricas((LocalDateTime) fila[0], (PrioridadIncidente) fila[1],
+                            (EstadoIncidente) fila[2], (String) fila[3], fila.length > 4 ? (String) fila[4] : null,
+                            despachador, guardia);
+                })
                 .toList();
+    }
+
+    private static String nombreCompleto(String nombre, String apellido) {
+        String completo = ((nombre == null ? "" : nombre) + " " + (apellido == null ? "" : apellido)).trim();
+        return completo.isEmpty() ? null : completo;
     }
 
     public Map<String, Object> getDashboardData(java.time.LocalDateTime start, java.time.LocalDateTime end) {

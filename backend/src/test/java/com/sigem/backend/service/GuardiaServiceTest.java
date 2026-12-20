@@ -301,4 +301,52 @@ class GuardiaServiceTest {
 
         assertEquals(GuardiaEstado.FINALIZADA, service.finalizarGuardia(50L, enfermero).getEstado());
     }
+
+    // ─── Guardia del Despachador (mismo criterio que la central de la Coordinación) ───
+
+    private Usuario despachador() {
+        Usuario des = new Usuario();
+        des.setId(21L);
+        des.setUsername("des1");
+        des.setRol(Rol.DES);
+        return des;
+    }
+
+    @Test
+    void elDespachadorIniciaUnaGuardiaDeDespachoSinMovil() {
+        GuardiaDTO dto = new GuardiaDTO();
+        dto.setTurno("7-19");
+
+        Guardia guardia = service.iniciarGuardia(despachador(), dto);
+
+        assertEquals(TipoGuardia.DESPACHO, guardia.getTipoGuardia());
+        assertEquals(null, guardia.getMovil());
+        assertEquals(GuardiaEstado.ACTIVA, guardia.getEstado());
+        assertEquals("7-19", guardia.getTurno());
+    }
+
+    @Test
+    void laGuardiaDelDespachadorNoSeIniciaEnUnMovil() {
+        assertThrows(IllegalArgumentException.class, () -> service.iniciarGuardia(despachador(), pedido("7-19")));
+    }
+
+    @Test
+    void sinGuardiaDeDespachoActivaElDespachadorNoPuedeOperar() {
+        Usuario des = despachador();
+        when(guardiaRepository.findByEnfermeroUsernameAndEstadoAndTipoGuardia("des1", GuardiaEstado.ACTIVA, TipoGuardia.DESPACHO))
+                .thenReturn(Optional.empty());
+
+        assertThrows(ResourceConflictException.class, () -> service.exigirGuardiaDespachoActiva(des));
+    }
+
+    @Test
+    void conGuardiaDeDespachoActivaElDespachadorPuedeOperar() {
+        Usuario des = despachador();
+        Guardia guardia = new Guardia();
+        guardia.setTipoGuardia(TipoGuardia.DESPACHO);
+        when(guardiaRepository.findByEnfermeroUsernameAndEstadoAndTipoGuardia("des1", GuardiaEstado.ACTIVA, TipoGuardia.DESPACHO))
+                .thenReturn(Optional.of(guardia));
+
+        assertEquals(guardia, service.exigirGuardiaDespachoActiva(des));
+    }
 }

@@ -46,6 +46,12 @@ public class Incidente {
     @JoinColumn(name = "creado_por_id")
     private Usuario creadoPor;
 
+    /** Guardia de despacho activa de quien registró el incidente (null en los anteriores a esa guardia). */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "guardia_despacho_id")
+    private Guardia guardiaDespacho;
+
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "movil_id")
     private Movil movil;
@@ -122,6 +128,13 @@ public class Incidente {
 
     public Usuario getCreadoPor() { return creadoPor; }
     public void setCreadoPor(Usuario creadoPor) { this.creadoPor = creadoPor; }
+
+    public Guardia getGuardiaDespacho() { return guardiaDespacho; }
+    public void setGuardiaDespacho(Guardia guardiaDespacho) { this.guardiaDespacho = guardiaDespacho; }
+
+    /** Solo el id en el JSON: la guardia completa no hace falta y evita cargar la relación. */
+    @com.fasterxml.jackson.annotation.JsonProperty("guardiaDespachoId")
+    public Long getGuardiaDespachoId() { return guardiaDespacho == null ? null : guardiaDespacho.getId(); }
 
     public Movil getMovil() { return movil; }
     public void setMovil(Movil movil) { this.movil = movil; }

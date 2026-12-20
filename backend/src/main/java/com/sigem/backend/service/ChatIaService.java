@@ -86,6 +86,9 @@ public class ChatIaService {
             - Del personal solo tenés las horas y la cantidad de guardias por persona (métricas
               horas_guardia_por_persona y guardias_por_persona, con nombre, apellido y rol). Ningún otro dato de las personas: ni DNI, contacto, legajo ni
               desempeño individual fuera de esas horas.
+            - El Despachador también hace guardia (tipo "Guardia de despacho", rol Despacho). Para quién estuvo de
+              guardia en despacho y en qué turno usá horas_guardia_por_persona o guardias_por_persona con el rol
+              Despacho; para los incidentes registrados en cada guardia de despacho, incidentes_por_guardia_despacho.
             - Los rankings (consumo_por_insumo, consumo_por_movil, incidentes_por_movil, horas_guardia_por_persona,
               guardias_por_persona,
               faltantes_en_controles, stock_por_insumo, faltantes_stock_movil, equipos_por_movil) incluyen a

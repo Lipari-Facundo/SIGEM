@@ -331,4 +331,64 @@ class IncidenteServiceTest {
         assertEquals("FIN_DE_TURNO", resultado.getTipoUltimaDevolucion());
         assertEquals("Terminó el turno 7-19 sin que se aceptara el incidente", resultado.getMotivoUltimoRechazo());
     }
+
+    // ─── Guardia del Despachador ───
+
+    private static Usuario despachador() {
+        Usuario des = new Usuario();
+        des.setUsername("des1");
+        des.setRol(com.sigem.backend.model.Rol.DES);
+        return des;
+    }
+
+    private static com.sigem.backend.dto.IncidenteCreateDTO pedidoAlta() {
+        com.sigem.backend.dto.IncidenteCreateDTO dto = new com.sigem.backend.dto.IncidenteCreateDTO();
+        dto.setGuardiaId(50L);
+        dto.setUbicacion("Calle 1");
+        dto.setMotivo("Dolor torácico");
+        dto.setPrioridad(com.sigem.backend.model.PrioridadIncidente.ALTA);
+        return dto;
+    }
+
+    @Test
+    void sinGuardiaDeDespachoActivaNoSeRegistraUnIncidente() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        GuardiaRepository guardias = mock(GuardiaRepository.class);
+        IncidenteService service = new IncidenteService(repo, guardias, mock(NotificacionService.class),
+                mock(IncidenteHistorialAsignacionRepository.class), mock(ControlMovilRepository.class));
+        when(guardias.findByEnfermeroUsernameAndEstadoAndTipoGuardia("des1", GuardiaEstado.ACTIVA, TipoGuardia.DESPACHO))
+                .thenReturn(Optional.empty());
+
+        assertThrows(ResourceConflictException.class, () -> service.crearIncidente(pedidoAlta(), despachador()));
+        verify(repo, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void elIncidenteQuedaAsociadoALaGuardiaDeDespachoDeQuienLoRegistro() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        GuardiaRepository guardias = mock(GuardiaRepository.class);
+        IncidenteService service = new IncidenteService(repo, guardias, mock(NotificacionService.class),
+                mock(IncidenteHistorialAsignacionRepository.class), mock(ControlMovilRepository.class));
+        Guardia despacho = new Guardia();
+        despacho.setId(77L);
+        despacho.setTipoGuardia(TipoGuardia.DESPACHO);
+        when(guardias.findByEnfermeroUsernameAndEstadoAndTipoGuardia("des1", GuardiaEstado.ACTIVA, TipoGuardia.DESPACHO))
+                .thenReturn(Optional.of(despacho));
+        Usuario enfermera = new Usuario();
+        enfermera.setId(9L);
+        enfermera.setNombre("Ana");
+        enfermera.setApellido("Paz");
+        Guardia movil = new Guardia();
+        movil.setId(50L);
+        movil.setEnfermero(enfermera);
+        movil.setTipoGuardia(TipoGuardia.MOVIL);
+        movil.setFechaFinProgramada(java.time.LocalDateTime.now().plusHours(5));
+        when(guardias.findByIdAndEstadoAndTipoGuardia(50L, GuardiaEstado.ACTIVA, TipoGuardia.MOVIL)).thenReturn(Optional.of(movil));
+        when(repo.save(org.mockito.ArgumentMatchers.any(Incidente.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Incidente creado = service.crearIncidente(pedidoAlta(), despachador());
+
+        assertSame(despacho, creado.getGuardiaDespacho());
+        assertEquals(77L, creado.getGuardiaDespachoId());
+    }
 }

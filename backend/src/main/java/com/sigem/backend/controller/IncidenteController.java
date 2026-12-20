@@ -10,6 +10,7 @@ import com.sigem.backend.dto.IncidenteCancelacionDTO;
 import com.sigem.backend.model.Guardia;
 import com.sigem.backend.model.Incidente;
 import com.sigem.backend.model.Usuario;
+import com.sigem.backend.service.GuardiaService;
 import com.sigem.backend.service.IncidenteService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,9 +28,11 @@ import java.util.Map;
 public class IncidenteController {
 
     private final IncidenteService incidenteService;
+    private final GuardiaService guardiaService;
 
-    public IncidenteController(IncidenteService incidenteService) {
+    public IncidenteController(IncidenteService incidenteService, GuardiaService guardiaService) {
         this.incidenteService = incidenteService;
+        this.guardiaService = guardiaService;
     }
 
     // Incidentes asignados al enfermero logueado
@@ -62,7 +65,9 @@ public class IncidenteController {
     // Editar datos de un incidente abierto (DES)
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('DES')")
-    public ResponseEntity<Incidente> editar(@PathVariable Long id, @Valid @RequestBody IncidenteEdicionDTO dto) {
+    public ResponseEntity<Incidente> editar(@PathVariable Long id, @Valid @RequestBody IncidenteEdicionDTO dto,
+                                            @AuthenticationPrincipal Usuario usuario) {
+        guardiaService.exigirGuardiaDespachoActiva(usuario);
         return ResponseEntity.ok(incidenteService.editar(id, dto));
     }
 
@@ -72,6 +77,7 @@ public class IncidenteController {
     public ResponseEntity<Incidente> crear(
             @Valid @RequestBody IncidenteCreateDTO dto,
             @AuthenticationPrincipal Usuario usuario) {
+        guardiaService.exigirGuardiaDespachoActiva(usuario);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(incidenteService.crearIncidente(dto, usuario));
     }
@@ -123,6 +129,7 @@ public class IncidenteController {
             @PathVariable Long id,
             @AuthenticationPrincipal Usuario usuario,
             @Valid @RequestBody IncidenteReasignarDTO dto) {
+        guardiaService.exigirGuardiaDespachoActiva(usuario);
         return ResponseEntity.ok(incidenteService.reasignarIncidente(id, dto.getGuardiaId(), usuario));
     }
 
@@ -130,7 +137,9 @@ public class IncidenteController {
     @PreAuthorize("hasRole('DES')")
     public ResponseEntity<Incidente> cancelar(
             @PathVariable Long id,
+            @AuthenticationPrincipal Usuario usuario,
             @Valid @RequestBody IncidenteCancelacionDTO dto) {
+        guardiaService.exigirGuardiaDespachoActiva(usuario);
         return ResponseEntity.ok(incidenteService.cancelarIncidente(id, dto.getMotivo()));
     }
 

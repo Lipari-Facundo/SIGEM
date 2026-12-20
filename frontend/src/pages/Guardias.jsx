@@ -35,6 +35,9 @@ export default function Guardias() {
   const [error, setError]       = useState('');
 
   const esCoordinador = user?.rol === 'JEF';
+  const esDespachador = user?.rol === 'DES';
+  // Coordinación y Despacho hacen guardia en la central, sin móvil
+  const enCentral = esCoordinador || esDespachador;
   const guardiaActiva = guardias.find(g => g.estado === 'ACTIVA') || null;
   const ultimaCerradaSola = !guardiaActiva && guardias.find(g =>
     g.estado === 'FINALIZADA' && g.cierreAutomatico
@@ -55,7 +58,7 @@ export default function Guardias() {
       const [guardiasRes, turnosRes, movilesRes] = await Promise.all([
         guardiaService.listar(),
         guardiaService.turnos(),
-        esCoordinador ? Promise.resolve({ data: [] }) : movilService.listarOperativos(),
+        enCentral ? Promise.resolve({ data: [] }) : movilService.listarOperativos(),
       ]);
       setGuardias(Array.isArray(guardiasRes.data) ? guardiasRes.data : []);
       setMoviles(Array.isArray(movilesRes.data) ? movilesRes.data : []);
@@ -68,7 +71,7 @@ export default function Guardias() {
     } catch {
       setError('No se pudieron cargar los datos. Volvé a intentarlo.');
     }
-  }, [esCoordinador]);
+  }, [enCentral]);
   // Tiempo real: recarga cuando otro rol cambia estos datos, sin refrescar la página.
   useEnVivo(['guardias', 'incidentes', 'moviles'], () => { cargarDatos(); });
 
@@ -86,11 +89,11 @@ export default function Guardias() {
 
   const iniciarGuardia = async () => {
     if (guardiaActiva) { mostrarError('Ya tenés una guardia activa. Finalizala antes de iniciar otra.'); return; }
-    if (!esCoordinador && !movilId) { mostrarError('Seleccioná una base operativa para iniciar la guardia.'); return; }
+    if (!enCentral && !movilId) { mostrarError('Seleccioná una base operativa para iniciar la guardia.'); return; }
     if (!turno) { mostrarError('No hay ningún turno disponible para iniciar en este horario.'); return; }
     setLoading(true);
     try {
-      await guardiaService.iniciar(esCoordinador ? { turno } : { movilId: Number(movilId), turno });
+      await guardiaService.iniciar(enCentral ? { turno } : { movilId: Number(movilId), turno });
       mostrarMsg('Guardia iniciada correctamente');
       window.dispatchEvent(new Event('sigem:guardia-actualizada'));
       setMovilId('');
@@ -116,7 +119,7 @@ export default function Guardias() {
 
   const sinTurnosDisponibles = turnos.length > 0 && !turnos.some(t => t.disponible);
   const iniciarDeshabilitado = loading || !!guardiaActiva || !turno
-    || (!esCoordinador && moviles.length === 0);
+    || (!enCentral && moviles.length === 0);
 
   return (
     <div style={S.page}>
@@ -126,7 +129,9 @@ export default function Guardias() {
         <EncabezadoSeccion
           antetitulo="Turnos"
           titulo="Guardia"
-          descripcion={esCoordinador ? 'Registrá tu turno de coordinación desde la central de operaciones.' : 'Iniciá y finalizá tu turno desde aquí.'}
+          descripcion={esCoordinador ? 'Registrá tu turno de coordinación desde la central de operaciones.'
+            : esDespachador ? 'Iniciá tu guardia de despacho para registrar y gestionar incidentes.'
+            : 'Iniciá y finalizá tu turno desde aquí.'}
         />
 
         {msg   && <div style={S.msgBar}>{msg}</div>}
@@ -163,9 +168,9 @@ export default function Guardias() {
               Finalizala para poder iniciar otra.
             </p>
           ) : (
-          <div style={esCoordinador ? S.gridCentral : S.grid2}>
+          <div style={enCentral ? S.gridCentral : S.grid2}>
 
-            {!esCoordinador && <div style={S.field}>
+            {!enCentral && <div style={S.field}>
               <label style={S.label} htmlFor="guardia-movil">Base operativa</label>
               <select
                 id="guardia-movil"
@@ -185,12 +190,14 @@ export default function Guardias() {
               )}
             </div>}
 
-            {esCoordinador && (
+            {enCentral && (
               <div style={S.centralLocation}>
                 <span style={S.centralIcon} aria-hidden="true">🏢</span>
                 <span style={S.centralTexto}>
-                  <strong>Central de operaciones</strong>
-                  <small style={S.centralDetalle}>Guardia administrativa, sin móvil asignado</small>
+                  <strong>{esDespachador ? 'Central de despacho' : 'Central de operaciones'}</strong>
+                  <small style={S.centralDetalle}>
+                    {esDespachador ? 'Guardia de despacho, sin móvil asignado' : 'Guardia administrativa, sin móvil asignado'}
+                  </small>
                 </span>
               </div>
             )}
@@ -252,10 +259,10 @@ export default function Guardias() {
                     <tr key={g.id}>
                       <td style={S.td}>{g.id}</td>
                       <td style={{ ...S.td, fontWeight: '600' }}>
-                        {g.tipoGuardia === 'CENTRAL' ? 'Central de operaciones' : g.movil?.baseOperativa || '—'}
+                        {g.tipoGuardia === 'CENTRAL' ? 'Central de operaciones' : g.tipoGuardia === 'DESPACHO' ? 'Central de despacho' : g.movil?.baseOperativa || '—'}
                       </td>
                       <td style={S.td}>
-                        {g.movil ? `${g.movil.patente} / ${g.movil.marca} ${g.movil.modelo}` : g.tipoGuardia === 'CENTRAL' ? 'Sin móvil' : '—'}
+                        {g.movil ? `${g.movil.patente} / ${g.movil.marca} ${g.movil.modelo}` : g.tipoGuardia === 'CENTRAL' || g.tipoGuardia === 'DESPACHO' ? 'Sin móvil' : '—'}
                       </td>
                       <td style={S.td}>{g.turno}</td>
                       <td style={S.td}>
