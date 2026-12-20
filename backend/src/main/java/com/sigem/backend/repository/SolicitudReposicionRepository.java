@@ -43,4 +43,10 @@ public interface SolicitudReposicionRepository extends JpaRepository<SolicitudRe
     @Query("select solicitud from SolicitudReposicion solicitud where solicitud.id = :id")
     Optional<SolicitudReposicion> findByIdForUpdate(@Param("id") Long id);
 
+
+    /** Pedido, última gestión, estado, tipo, móvil y prioridad de las solicitudes del rango, para el Asistente IA. */
+    @Query("SELECT s.fecha, s.fechaUltimaGestion, s.estado, s.esInterna, mv.numeroInterno, s.prioridad " +
+           "FROM SolicitudReposicion s LEFT JOIN s.movil mv WHERE s.fecha >= :desdeIa AND s.fecha < :hastaIa")
+    List<Object[]> listarGestionParaMetricas(@Param("desdeIa") java.time.LocalDateTime desde,
+                                             @Param("hastaIa") java.time.LocalDateTime hasta);
 }

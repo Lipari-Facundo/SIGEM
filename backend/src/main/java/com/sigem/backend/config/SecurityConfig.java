@@ -184,6 +184,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/incidentes/metricas-ugl")
                     .hasAnyRole("DIR", "ADM")
                 // ── Tablero gerencial (solo lectura) ──
+                // Asistente IA: solo DIR. Va antes de las reglas generales de /api/tablero (DIR y ADM).
+                .requestMatchers(HttpMethod.POST, "/api/tablero/ia/chat")
+                    .hasRole("DIR")
                 .requestMatchers(HttpMethod.GET, "/api/tablero/**")
                     .hasAnyRole("DIR", "ADM")
                 .requestMatchers(HttpMethod.POST, "/api/tablero/ia/resumen")

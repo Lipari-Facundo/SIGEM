@@ -98,4 +98,15 @@ public interface IncidenteRepository extends JpaRepository<Incidente, Long> {
 
     @Query(value = "SELECT COUNT(*) FROM moviles WHERE estado_movil = 'OPERATIVO'", nativeQuery = true)
     Long countActiveVehicles();
+
+    /** Fecha, prioridad, estado y número interno del móvil (sin texto libre ni personas), para el Asistente IA. */
+    @Query("SELECT i.fechaAsignacion, i.prioridad, i.estado, m.numeroInterno, m.baseOperativa FROM Incidente i LEFT JOIN i.movil m " +
+           "WHERE i.fechaAsignacion >= :desde AND i.fechaAsignacion < :hasta")
+    List<Object[]> listarParaMetricas(@Param("desde") LocalDateTime desde, @Param("hasta") LocalDateTime hasta);
+
+    /** Asignación, llegada y cierre (para los tiempos), prioridad, estado, móvil y base, para el Asistente IA. */
+    @Query("SELECT i.fechaAsignacion, i.fechaLlegadaLugar, i.fechaCierre, i.prioridad, i.estado, m.numeroInterno, " +
+           "m.baseOperativa FROM Incidente i LEFT JOIN i.movil m " +
+           "WHERE i.fechaAsignacion >= :desde AND i.fechaAsignacion < :hasta")
+    List<Object[]> listarTiemposParaMetricas(@Param("desde") LocalDateTime desde, @Param("hasta") LocalDateTime hasta);
 }

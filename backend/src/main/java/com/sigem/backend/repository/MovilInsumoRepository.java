@@ -27,4 +27,8 @@ public interface MovilInsumoRepository extends JpaRepository<MovilInsumo, Long> 
             @Param("insumoId") Long insumoId);
 
     boolean existsByMovilIdAndInsumoId(Long movilId, Long insumoId);
+
+    /** Cantidad actual de cada insumo en cada móvil, para el Asistente IA. */
+    @Query("SELECT mi.movil.id, mi.insumo.id, mi.cantidadActual FROM MovilInsumo mi")
+    List<Object[]> listarParaMetricas();
 }

@@ -33,17 +33,22 @@ export function franjaColores(doc, y, alto = 1.6) {
 // Logo de SIGEM (public/favicon.png, el mismo de la pestaña) como dataURL para jsPDF.
 // Se precarga al importar el módulo; si todavía no cargó o falla, el encabezado sale sin logo.
 let logoPng = null;
+const LADO_LOGO = 160;
 function precargarLogo() {
   if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
   fetch('/favicon.png')
     .then((respuesta) => (respuesta.ok ? respuesta.blob() : Promise.reject(new Error('sin logo'))))
-    .then((blob) => new Promise((resolver, rechazar) => {
-      const lector = new FileReader();
-      lector.onload = () => resolver(lector.result);
-      lector.onerror = rechazar;
-      lector.readAsDataURL(blob);
-    }))
-    .then((dataUrl) => { logoPng = dataUrl; })
+    .then((blob) => createImageBitmap(blob))
+    .then((imagen) => {
+      // El favicon es de 1254 px: incrustado tal cual, cada PDF pesaba ~6 MB. En el encabezado
+      // ocupa 14 mm, así que con LADO_LOGO px alcanza para que se vea nítido al imprimir.
+      const lienzo = document.createElement('canvas');
+      lienzo.width = LADO_LOGO;
+      lienzo.height = LADO_LOGO;
+      lienzo.getContext('2d').drawImage(imagen, 0, 0, LADO_LOGO, LADO_LOGO);
+      imagen.close?.();
+      logoPng = lienzo.toDataURL('image/png');
+    })
     .catch(() => { logoPng = null; });
 }
 precargarLogo();
@@ -122,11 +127,11 @@ export function pieInforme(doc, usuario) {
   }
 }
 
-/** Nombre de archivo con fecha local: SIGEM_<base>_AAAA-MM-DD.pdf */
-export function nombreArchivo(base) {
+/** Nombre de archivo con fecha local: SIGEM_<base>_AAAA-MM-DD.pdf (o la extensión indicada). */
+export function nombreArchivo(base, extension = 'pdf') {
   // Sin tildes (Enfermería → Enfermeria) antes de reemplazar lo que no sea ASCII
   const limpio = String(base).normalize('NFD').replace(/\p{M}/gu, '').replace(/[^A-Za-z0-9_-]+/g, '_');
-  return `SIGEM_${limpio}_${isoLocal(new Date())}.pdf`;
+  return `SIGEM_${limpio}_${isoLocal(new Date())}.${extension}`;
 }
 
 /** Agrega página si el bloque de `alto` mm no entra; devuelve la Y donde dibujar. */

@@ -7,7 +7,13 @@ import com.sigem.backend.model.EstadoEquipoMedico;
 import com.sigem.backend.model.EstadoReposicion;
 import com.sigem.backend.model.SolicitudReposicion;
 import com.sigem.backend.model.StockDepositoCentral;
+import com.sigem.backend.model.CategoriaInsumo;
 import com.sigem.backend.repository.AsignacionEquipoRepository;
+import com.sigem.backend.repository.ConsumoInsumoRepository;
+import com.sigem.backend.repository.GuardiaRepository;
+import com.sigem.backend.repository.UsuarioRepository;
+import com.sigem.backend.model.Rol;
+import com.sigem.backend.model.TipoGuardia;
 import com.sigem.backend.repository.EquipoMedicoRepository;
 import com.sigem.backend.repository.SolicitudReposicionRepository;
 import com.sigem.backend.repository.StockDepositoCentralRepository;
@@ -38,15 +44,24 @@ public class TableroService {
     private final SolicitudReposicionRepository solicitudRepository;
     private final EquipoMedicoRepository equipoRepository;
     private final AsignacionEquipoRepository asignacionRepository;
+    private final ConsumoInsumoRepository consumoRepository;
+    private final GuardiaRepository guardiaRepository;
+    private final UsuarioRepository usuarioRepository;
 
     public TableroService(StockDepositoCentralRepository stockRepository,
                           SolicitudReposicionRepository solicitudRepository,
                           EquipoMedicoRepository equipoRepository,
-                          AsignacionEquipoRepository asignacionRepository) {
+                          AsignacionEquipoRepository asignacionRepository,
+                          ConsumoInsumoRepository consumoRepository,
+                          GuardiaRepository guardiaRepository,
+                          UsuarioRepository usuarioRepository) {
         this.stockRepository = stockRepository;
         this.solicitudRepository = solicitudRepository;
         this.equipoRepository = equipoRepository;
         this.asignacionRepository = asignacionRepository;
+        this.consumoRepository = consumoRepository;
+        this.guardiaRepository = guardiaRepository;
+        this.usuarioRepository = usuarioRepository;
     }
 
     /** {@code desde}/{@code hasta} son días en hora de Argentina; null = sin límite. */
@@ -65,7 +80,7 @@ public class TableroService {
     // ─── Insumos del depósito central (estado actual) ────────────────────
 
     private Map<String, Object> resumenInsumos() {
-        List<StockDepositoCentral> stock = stockRepository.findByActivoTrueAndInsumoActivoTrueOrderByInsumoCategoriaAscInsumoNombreAsc();
+        List<StockDepositoCentral> stock = stockActivo();
         List<StockDepositoCentral> bajos = stock.stream()
                 .filter(s -> valor(s.getCantidadActual()) <= valor(s.getCantidadMinima()))
                 .sorted(Comparator.comparingInt((StockDepositoCentral s) -> valor(s.getCantidadActual()) - valor(s.getCantidadMinima()))
@@ -93,11 +108,7 @@ public class TableroService {
     // ─── Pedidos de reposición (en el rango) ──────────────────────────────
 
     private Map<String, Object> resumenReposiciones(LocalDateTime desde, LocalDateTime hasta) {
-        List<SolicitudReposicion> enRango = solicitudRepository.findAll().stream()
-                .filter(s -> s.getFecha() != null)
-                .filter(s -> desde == null || !s.getFecha().isBefore(desde))
-                .filter(s -> hasta == null || s.getFecha().isBefore(hasta))
-                .toList();
+        List<SolicitudReposicion> enRango = solicitudesEnRango(desde, hasta);
         List<SolicitudReposicion> moviles = enRango.stream().filter(s -> !s.isEsInterna()).toList();
         List<SolicitudReposicion> internas = enRango.stream().filter(SolicitudReposicion::isEsInterna).toList();
 
@@ -128,22 +139,170 @@ public class TableroService {
         return conteo;
     }
 
+    private List<StockDepositoCentral> stockActivo() {
+        return stockRepository.findByActivoTrueAndInsumoActivoTrueOrderByInsumoCategoriaAscInsumoNombreAsc();
+    }
+
+    private List<SolicitudReposicion> solicitudesEnRango(LocalDateTime desde, LocalDateTime hasta) {
+        return solicitudRepository.findAll().stream()
+                .filter(s -> s.getFecha() != null)
+                .filter(s -> desde == null || !s.getFecha().isBefore(desde))
+                .filter(s -> hasta == null || s.getFecha().isBefore(hasta))
+                .toList();
+    }
+
+    // ─── Fuentes de las métricas del Asistente IA (solo agregables, sin nombres) ─
+
+    /** Situación de stock de un insumo del depósito: SIN_STOCK, BAJO_MINIMO o SUFICIENTE. */
+    public record StockParaMetricas(String categoria, String situacion) {}
+
+    public record ConsumoParaMetricas(LocalDateTime fecha, String categoria, String insumo, long unidades, String movil) {
+        public ConsumoParaMetricas(LocalDateTime fecha, String categoria, long unidades) {
+            this(fecha, categoria, null, unidades, null);
+        }
+
+        public ConsumoParaMetricas(LocalDateTime fecha, String categoria, String insumo, long unidades) {
+            this(fecha, categoria, insumo, unidades, null);
+        }
+    }
+
+    public record ReposicionParaMetricas(LocalDateTime fecha, String estado, boolean interna, String movil, String prioridad) {
+        public ReposicionParaMetricas(LocalDateTime fecha, String estado, boolean interna) {
+            this(fecha, estado, interna, null, null);
+        }
+    }
+
+    /** Un insumo activo del depósito: para que los rankings muestren también los que no tuvieron consumo. */
+    public record InsumoParaMetricas(String insumo, String categoria) {}
+
+    /** Una persona activa que hace guardias (ENF o JEF): para mostrar también a quien no tuvo guardias. */
+    public record PersonaParaMetricas(String usuario, String persona, String rol) {}
+
+    @Transactional(readOnly = true)
+    public List<InsumoParaMetricas> listarInsumosParaMetricas() {
+        return stockActivo().stream()
+                .filter(s -> s.getInsumo() != null)
+                .map(s -> new InsumoParaMetricas(s.getInsumo().getNombre(),
+                        s.getInsumo().getCategoria() == null ? null : s.getInsumo().getCategoria().name()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<PersonaParaMetricas> listarPersonalParaMetricas() {
+        return java.util.stream.Stream.of(Rol.ENF, Rol.JEF)
+                .flatMap(rol -> usuarioRepository.findByRolOrderByApellidoAscNombreAsc(rol).stream())
+                .filter(u -> u.isActivo())
+                .map(u -> {
+                    String persona = (Objects.toString(u.getNombre(), "") + " " + Objects.toString(u.getApellido(), "")).trim();
+                    return new PersonaParaMetricas(u.getUsername(), persona.isEmpty() ? u.getUsername() : persona, u.getRol().name());
+                })
+                .toList();
+    }
+
+    /** Una guardia finalizada: {@code usuario} sirve solo para agrupar y no se le envía a la IA. */
+    public record GuardiaParaMetricas(LocalDateTime inicio, String usuario, String persona, String rol, String tipo, long horas,
+                                      String turno, String movil) {
+        public GuardiaParaMetricas(LocalDateTime inicio, String usuario, String persona, String rol, String tipo, long horas) {
+            this(inicio, usuario, persona, rol, tipo, horas, null, null);
+        }
+
+        public GuardiaParaMetricas(LocalDateTime inicio, String usuario, String persona, String rol, String tipo, long horas,
+                                   String turno) {
+            this(inicio, usuario, persona, rol, tipo, horas, turno, null);
+        }
+    }
+
+    /**
+     * Guardias finalizadas que empezaron en [desde, hasta) (UTC), con sus horas redondeadas. Las activas no
+     * cuentan todavía: sus horas se suman cuando terminan.
+     */
+    @Transactional(readOnly = true)
+    public List<GuardiaParaMetricas> listarGuardiasParaMetricas(LocalDateTime desde, LocalDateTime hasta) {
+        return guardiaRepository.listarParaMetricas(desde, hasta).stream()
+                .filter(fila -> fila[0] != null && fila[1] != null && ((LocalDateTime) fila[1]).isAfter((LocalDateTime) fila[0]))
+                .map(fila -> {
+                    LocalDateTime inicio = (LocalDateTime) fila[0];
+                    long minutos = Duration.between(inicio, (LocalDateTime) fila[1]).toMinutes();
+                    String persona = (Objects.toString(fila[4], "") + " " + Objects.toString(fila[5], "")).trim();
+                    return new GuardiaParaMetricas(inicio, (String) fila[3], persona.isEmpty() ? (String) fila[3] : persona,
+                            fila[6] == null ? null : ((com.sigem.backend.model.Rol) fila[6]).name(),
+                            fila[2] == null ? null : ((TipoGuardia) fila[2]).name(), Math.round(minutos / 60.0),
+                            fila.length > 7 ? (String) fila[7] : null, fila.length > 8 ? (String) fila[8] : null);
+                })
+                .toList();
+    }
+
+    /** Mismo criterio que el Tablero: bajo mínimo incluye lo que está justo en el mínimo. */
+    @Transactional(readOnly = true)
+    public List<StockParaMetricas> listarStockParaMetricas() {
+        return stockActivo().stream().map(s -> {
+            int actual = valor(s.getCantidadActual());
+            String situacion = actual <= 0 ? "SIN_STOCK"
+                    : actual <= valor(s.getCantidadMinima()) ? "BAJO_MINIMO" : "SUFICIENTE";
+            CategoriaInsumo categoria = s.getInsumo() == null ? null : s.getInsumo().getCategoria();
+            return new StockParaMetricas(categoria == null ? null : categoria.name(), situacion);
+        }).toList();
+    }
+
+    /** {@code desde}/{@code hasta} en UTC, hasta exclusivo. */
+    @Transactional(readOnly = true)
+    public List<ConsumoParaMetricas> listarConsumosParaMetricas(LocalDateTime desde, LocalDateTime hasta) {
+        return consumoRepository.listarParaMetricas(desde, hasta).stream()
+                .map(fila -> new ConsumoParaMetricas((LocalDateTime) fila[0],
+                        fila[1] == null ? null : ((CategoriaInsumo) fila[1]).name(),
+                        (String) fila[2],
+                        fila[3] == null ? 0 : ((Number) fila[3]).longValue(),
+                        fila.length > 4 ? (String) fila[4] : null))
+                .toList();
+    }
+
+    /** {@code desde}/{@code hasta} en UTC, hasta exclusivo. */
+    @Transactional(readOnly = true)
+    public List<ReposicionParaMetricas> listarReposicionesParaMetricas(LocalDateTime desde, LocalDateTime hasta) {
+        return solicitudesEnRango(desde, hasta).stream()
+                .map(s -> new ReposicionParaMetricas(s.getFecha(), s.getEstado() == null ? null : s.getEstado().name(), s.isEsInterna(),
+                        s.getMovil() == null ? null : s.getMovil().getNumeroInterno(),
+                        s.getPrioridad() == null ? null : s.getPrioridad().name()))
+                .toList();
+    }
+
     // ─── Equipos médicos (estado actual) ─────────────────────────────────
 
     /** Tipos que maneja el módulo de Equipos médicos: los demás registros son anteriores y no se muestran. */
-    private static final Set<String> TIPOS_EQUIPO = Set.of("ELECTROCARDIOGRAFO", "CARDIODESFIBRILADOR", "RESPIRADOR");
+    public static final Set<String> TIPOS_EQUIPO = Set.of("ELECTROCARDIOGRAFO", "CARDIODESFIBRILADOR", "RESPIRADOR");
     /** Los mismos 5 estados (y en el mismo orden) que el filtro de la pantalla de Equipos médicos. */
-    private static final List<String> ESTADOS_EQUIPO = List.of("OPERATIVO", "DISPONIBLE", "MANTENIMIENTO", "AVERIADO", "BAJA");
+    public static final List<String> ESTADOS_EQUIPO = List.of("OPERATIVO", "DISPONIBLE", "MANTENIMIENTO", "AVERIADO", "BAJA");
 
-    private Map<String, Object> resumenEquipos() {
-        List<EquipoMedico> equipos = equipoRepository.findAll().stream()
+    /** Tipo y estado unificado de un equipo médico, sin nombre ni número de serie (para el Asistente IA). */
+    public record EquipoParaMetricas(String tipo, String estado) {}
+
+    /** Un registro por equipo del módulo, con el mismo estado unificado que muestra el Tablero. */
+    @Transactional(readOnly = true)
+    public List<EquipoParaMetricas> listarEquiposParaMetricas() {
+        List<EquipoMedico> equipos = equiposDelModulo();
+        Set<Long> asignadosAMovil = idsAsignadosAMovil();
+        return equipos.stream()
+                .map(e -> new EquipoParaMetricas(e.getTipoEquipo().getCodigo(), estadoUnificado(e, asignadosAMovil)))
+                .toList();
+    }
+
+    private List<EquipoMedico> equiposDelModulo() {
+        return equipoRepository.findAll().stream()
                 .filter(e -> e.getTipoEquipo() != null && TIPOS_EQUIPO.contains(e.getTipoEquipo().getCodigo()))
                 .toList();
-        Set<Long> asignadosAMovil = asignacionRepository.findByActivoTrueOrderByFechaAsignacionDesc().stream()
+    }
+
+    private Set<Long> idsAsignadosAMovil() {
+        return asignacionRepository.findByActivoTrueOrderByFechaAsignacionDesc().stream()
                 .map(AsignacionEquipo::getEquipo)
                 .filter(Objects::nonNull)
                 .map(EquipoMedico::getId)
                 .collect(Collectors.toSet());
+    }
+
+    private Map<String, Object> resumenEquipos() {
+        List<EquipoMedico> equipos = equiposDelModulo();
+        Set<Long> asignadosAMovil = idsAsignadosAMovil();
 
         Map<String, Long> porEstado = new LinkedHashMap<>();
         ESTADOS_EQUIPO.forEach(estado -> porEstado.put(estado, 0L));
