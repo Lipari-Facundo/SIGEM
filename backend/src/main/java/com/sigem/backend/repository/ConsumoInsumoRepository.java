@@ -12,6 +12,9 @@ public interface ConsumoInsumoRepository extends JpaRepository<ConsumoInsumo, Lo
 
     List<ConsumoInsumo> findByMovilIdOrderByFechaDesc(Long movilId);
 
+    /** Consumos que registró un enfermero, en cualquier móvil (su historial de uso). */
+    List<ConsumoInsumo> findByEnfermeroIdOrderByFechaDesc(Long enfermeroId);
+
     List<ConsumoInsumo> findByMovilIdAndFechaBetweenOrderByFechaDesc(
             Long movilId, LocalDateTime desde, LocalDateTime hasta);
 

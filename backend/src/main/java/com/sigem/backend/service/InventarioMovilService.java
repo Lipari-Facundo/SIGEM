@@ -658,9 +658,12 @@ public class InventarioMovilService {
     }
 
     @Transactional(readOnly = true)
+    /** Historial de uso del enfermero: solo los consumos que registró él, en cualquier móvil. */
     public List<ConsumoInsumoDTO> obtenerHistorialDeMiMovil(Usuario enfermero) {
-        Guardia guardia = buscarGuardiaActiva(enfermero);
-        return obtenerHistorialDeMovil(guardia.getMovil().getId());
+        return consumoInsumoRepository.findByEnfermeroIdOrderByFechaDesc(enfermero.getId())
+                .stream()
+                .map(this::mapearConsumo)
+                .toList();
     }
 
     @Transactional(readOnly = true)
