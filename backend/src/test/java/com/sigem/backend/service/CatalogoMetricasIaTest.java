@@ -115,7 +115,7 @@ class CatalogoMetricasIaTest {
     // ─── incidentes_por_periodo ──────────────────────────────────────────
 
     @Test
-    void incidentesPorPeriodoCuentaPorDiaEnHoraArgentinaYOcultaLosGruposChicos() {
+    void incidentesPorPeriodoCuentaPorDiaEnHoraArgentinaConCifrasExactas() {
         List<IncidenteService.IncidenteParaMetricas> lista = new ArrayList<>();
         // 02/12 01:00 UTC es todavía 01/12 en Argentina.
         lista.addAll(repetir(3, incidente("2026-12-02T01:00:00", PrioridadIncidente.ALTA, EstadoIncidente.FINALIZADO)));
@@ -130,7 +130,7 @@ class CatalogoMetricasIaTest {
         assertEquals(List.of(
                 List.of("01/12/2026", 3L),
                 List.of("02/12/2026", 4L),
-                List.of("03/12/2026", CatalogoMetricasIa.MENOS_DE_3)), tabla.getFilas());
+                List.of("03/12/2026", 1L)), tabla.getFilas());
         assertEquals(List.of("Total", 8L), tabla.getTotales());
         verify(incidenteService).listarParaMetricas(
                 LocalDateTime.of(2026, 12, 1, 3, 0), LocalDateTime.of(2026, 12, 4, 3, 0));
@@ -305,13 +305,20 @@ class CatalogoMetricasIaTest {
         assertEquals(List.of("Total", 3L), internas.getTotales());
     }
 
-    // ─── Bug 2026-12-19: "menos de 3" solo donde hay personas ───────────
+    // ─── Bug 2026-12-20: ninguna métrica oculta grupos chicos ───────────
 
     @Test
-    void soloLasMetricasDeIncidentesOcultanLosGruposChicos() {
-        catalogo.metricas().forEach(m -> assertEquals(m.id().startsWith("incidentes_") || m.id().startsWith("asignaciones_"),
-                m.protegeGruposChicos(), m.id()));
-        assertTrue(catalogo.metricas().size() <= 30);
+    void unPeriodoConDosIncidentesMuestraLasCifrasYElTotalExactos() {
+        when(incidenteService.listarParaMetricas(any(), any())).thenReturn(List.of(
+                incidente("2026-12-02T15:00:00", PrioridadIncidente.ALTA, EstadoIncidente.FINALIZADO),
+                incidente("2026-12-02T16:00:00", PrioridadIncidente.BAJA, EstadoIncidente.FINALIZADO)));
+
+        SeccionInformeDTO tabla = tabla(consulta("incidentes_por_prioridad", null, null,
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 3)));
+
+        assertTrue(tabla.getFilas().contains(List.of("Alta", 1L)));
+        assertTrue(tabla.getFilas().contains(List.of("Baja", 1L)));
+        assertEquals(List.of("Total", 2L), tabla.getTotales());
     }
 
     // ─── incidentes_por_movil ────────────────────────────────────────────
@@ -352,7 +359,7 @@ class CatalogoMetricasIaTest {
     }
 
     @Test
-    void incidentesPorMovilSigueOcultandoLosGruposChicos() {
+    void incidentesPorMovilMuestraLosGruposChicosConSuCifraExacta() {
         List<IncidenteService.IncidenteParaMetricas> incidentes = new ArrayList<>(repetir(5, enMovil("M-101")));
         incidentes.add(enMovil("M-102"));
         when(incidenteService.listarParaMetricas(any(), any())).thenReturn(incidentes);
@@ -360,7 +367,7 @@ class CatalogoMetricasIaTest {
         SeccionInformeDTO tabla = tabla(consulta("incidentes_por_movil", null, null,
                 LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 17)));
 
-        assertEquals(List.of(List.of("M-101", 5L), List.of("M-102", CatalogoMetricasIa.MENOS_DE_3)), tabla.getFilas());
+        assertEquals(List.of(List.of("M-101", 5L), List.of("M-102", 1L)), tabla.getFilas());
         assertEquals(List.of("Total", 6L), tabla.getTotales());
     }
 
@@ -679,7 +686,7 @@ class CatalogoMetricasIaTest {
     }
 
     @Test
-    void asignacionesPorTipoOcultaLosGruposChicos() {
+    void asignacionesPorTipoMuestraLosGruposChicosExactos() {
         LocalDateTime fecha = LocalDateTime.parse("2026-12-10T15:00");
         List<DatosMetricasIaService.AsignacionParaMetricas> eventos = new ArrayList<>();
         for (int i = 0; i < 5; i++) eventos.add(new DatosMetricasIaService.AsignacionParaMetricas(fecha, "ASIGNACION_INICIAL", "M-01"));
@@ -688,7 +695,7 @@ class CatalogoMetricasIaTest {
 
         SeccionInformeDTO tabla = tablaDiciembre("asignaciones_por_tipo", null, null);
 
-        assertEquals(List.of(List.of("Asignación inicial", 5L), List.of("Rechazo", CatalogoMetricasIa.MENOS_DE_3)), tabla.getFilas());
+        assertEquals(List.of(List.of("Asignación inicial", 5L), List.of("Rechazo", 1L)), tabla.getFilas());
     }
 
     @Test
@@ -731,7 +738,7 @@ class CatalogoMetricasIaTest {
     }
 
     @Test
-    void tiempoDeRespuestaDaPromedioMedianaYCasosYOcultaLosGruposChicos() {
+    void tiempoDeRespuestaDaPromedioMedianaYCasosAunqueElGrupoSeaChico() {
         when(datos.listarTiemposIncidentes(any(), any())).thenReturn(List.of(
                 incidente("ALTA", "FINALIZADO", 10, 60),
                 incidente("ALTA", "FINALIZADO", 12, 70),
@@ -743,9 +750,9 @@ class CatalogoMetricasIaTest {
         SeccionInformeDTO tabla = tablaDiciembre("incidentes_tiempo_respuesta", List.of("prioridad"), null);
 
         assertEquals(List.of("Prioridad", "Promedio (minutos)", "Mediana (minutos)", "Casos"), tabla.getColumnas());
-        // Alta: 3 casos, promedio 14, mediana 12. Baja: 2 casos, no se muestra.
+        // Alta: 3 casos, promedio 14, mediana 12. Baja: 2 casos, promedio y mediana 35.
         assertEquals(List.of(List.of("Alta", 14.0, 12.0, 3L),
-                List.of("Baja", CatalogoMetricasIa.MENOS_DE_3, CatalogoMetricasIa.MENOS_DE_3, CatalogoMetricasIa.MENOS_DE_3)),
+                List.of("Baja", 35.0, 35.0, 2L)),
                 tabla.getFilas());
         assertEquals(List.of("General", 22.4, 20.0, 5L), tabla.getTotales());
     }
