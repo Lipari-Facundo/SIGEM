@@ -48,6 +48,16 @@ public class NotificacionService {
     }
 
     @Transactional
+    public NotificacionDTO crearNotificacionRechazoReposicion(SolicitudReposicion solicitud, String motivo) {
+        Notificacion notificacion = new Notificacion();
+        notificacion.setUsuario(solicitud.getEnfermero());
+        notificacion.setSolicitud(solicitud);
+        notificacion.setTipo(TipoNotificacion.REPOSICION_RECHAZADA);
+        notificacion.setMensaje("Tu solicitud de reposición #" + solicitud.getId() + " fue rechazada. Motivo: " + motivo);
+        return convertir(notificacionRepository.saveAndFlush(notificacion));
+    }
+
+    @Transactional
     public NotificacionDTO crearNotificacionReposicion(SolicitudReposicion solicitud, boolean parcial) {
         Notificacion notificacion = new Notificacion();
         notificacion.setUsuario(solicitud.getEnfermero());

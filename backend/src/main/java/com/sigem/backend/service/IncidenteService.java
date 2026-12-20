@@ -121,6 +121,7 @@ public class IncidenteService {
         if (incidente.getEstado() == EstadoIncidente.FINALIZADO || incidente.getEstado() == EstadoIncidente.CANCELADO) {
             throw new ResourceConflictException("Un incidente finalizado o cancelado no se puede editar");
         }
+        List<String> cambios = cambiosDeEdicion(incidente, dto);
         if (dto.getTitulo() != null && !dto.getTitulo().isBlank()) {
             incidente.setTitulo(dto.getTitulo().trim());
         }
@@ -130,7 +131,55 @@ public class IncidenteService {
         incidente.setPacienteNombre(dto.getPacienteNombre() != null ? dto.getPacienteNombre().trim() : "");
         incidente.setPacienteDni(dto.getPacienteDni() != null ? dto.getPacienteDni().trim() : "");
         incidente.setPrioridad(dto.getPrioridad());
-        return incidenteRepository.save(incidente);
+        Incidente guardado = incidenteRepository.save(incidente);
+        // El enfermero asignado tiene que enterarse: puede estar yendo a la ubicación anterior
+        if (!cambios.isEmpty() && guardado.getAsignadoA() != null
+                && (guardado.getEstado() == EstadoIncidente.PENDIENTE || guardado.getEstado() == EstadoIncidente.EN_PROCESO)) {
+            notificacionService.crearNotificacion(guardado.getAsignadoA(), guardado, TipoNotificacion.INCIDENTE_MODIFICADO,
+                    "El despachador modificó el incidente " + numero(guardado) + ": cambió " + String.join(", ", cambios)
+                            + ". Revisá los datos actualizados.");
+        }
+        return guardado;
+    }
+
+    /** Qué datos cambian con la edición, en palabras para el aviso al enfermero. */
+    private static List<String> cambiosDeEdicion(Incidente actual, IncidenteEdicionDTO dto) {
+        List<String> cambios = new ArrayList<>();
+        if (dto.getPrioridad() != null && dto.getPrioridad() != actual.getPrioridad()) cambios.add("la prioridad");
+        if (distinto(actual.getUbicacion(), dto.getUbicacion())) cambios.add("la ubicación");
+        if (distinto(actual.getMotivo(), dto.getMotivo())) cambios.add("el motivo");
+        if (distinto(actual.getDescripcion(), dto.getDescripcion())) cambios.add("la descripción");
+        if (distinto(actual.getPacienteNombre(), dto.getPacienteNombre()) || distinto(actual.getPacienteDni(), dto.getPacienteDni())) {
+            cambios.add("los datos del paciente");
+        }
+        if (dto.getTitulo() != null && !dto.getTitulo().isBlank() && distinto(actual.getTitulo(), dto.getTitulo())) {
+            cambios.add("el título");
+        }
+        return cambios;
+    }
+
+    private static boolean distinto(String actual, String nuevo) {
+        String a = actual == null ? "" : actual.trim();
+        String b = nuevo == null ? "" : nuevo.trim();
+        return !a.equals(b);
+    }
+
+    private static String numero(Incidente incidente) {
+        return "#" + (incidente.getNumeroIncidente() != null ? incidente.getNumeroIncidente() : incidente.getId());
+    }
+
+    private static String nombreDe(Usuario usuario) {
+        if (usuario == null) return "El enfermero";
+        String nombre = ((usuario.getNombre() == null ? "" : usuario.getNombre()) + " "
+                + (usuario.getApellido() == null ? "" : usuario.getApellido())).trim();
+        return nombre.isEmpty() ? usuario.getUsername() : nombre;
+    }
+
+    /** Aviso al despachador que registró el incidente cuando el enfermero avanza con la atención. */
+    private void avisarAlDespachador(Incidente incidente, TipoNotificacion tipo, String mensaje) {
+        if (incidente.getCreadoPor() != null) {
+            notificacionService.crearNotificacion(incidente.getCreadoPor(), incidente, tipo, mensaje);
+        }
     }
 
     public List<Incidente> listarPorUsuarioRelacionado(Long userId) {
@@ -196,7 +245,10 @@ public class IncidenteService {
         }
 
         incidente.setFechaLlegadaLugar(LocalDateTime.now());
-        return incidenteRepository.save(incidente);
+        Incidente guardado = incidenteRepository.save(incidente);
+        avisarAlDespachador(guardado, TipoNotificacion.INCIDENTE_LLEGADA,
+                nombreDe(enfermero) + " llegó al lugar del incidente " + numero(guardado) + ".");
+        return guardado;
         }
 
         @Transactional
@@ -401,7 +453,15 @@ public class IncidenteService {
             incidente.setFechaCierre(LocalDateTime.now());
         }
 
-        return incidenteRepository.save(incidente);
+        Incidente guardado = incidenteRepository.save(incidente);
+        if (nuevoEstado == EstadoIncidente.EN_PROCESO) {
+            avisarAlDespachador(guardado, TipoNotificacion.INCIDENTE_ACEPTADO,
+                    nombreDe(usuario) + " aceptó el incidente " + numero(guardado) + " y va en camino.");
+        } else if (nuevoEstado == EstadoIncidente.FINALIZADO) {
+            avisarAlDespachador(guardado, TipoNotificacion.INCIDENTE_FINALIZADO,
+                    nombreDe(usuario) + " finalizó el incidente " + numero(guardado) + ".");
+        }
+        return guardado;
     }
 
     /**

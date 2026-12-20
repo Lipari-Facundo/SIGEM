@@ -128,4 +128,23 @@ class NotificacionServiceTest {
         guardia.setTipoGuardia(TipoGuardia.CENTRAL);
         return guardia;
     }
+
+    @Test
+    void rechazarUnPedidoDeReposicionAvisaAlEnfermeroConElMotivo() {
+        Usuario enfermero = usuario(9L, "enf1");
+        SolicitudReposicion solicitud = new SolicitudReposicion();
+        solicitud.setId(82L);
+        solicitud.setEnfermero(enfermero);
+        when(notificacionRepository.saveAndFlush(any(Notificacion.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.crearNotificacionRechazoReposicion(solicitud, "Sin stock en el depósito");
+
+        ArgumentCaptor<Notificacion> captor = ArgumentCaptor.forClass(Notificacion.class);
+        verify(notificacionRepository).saveAndFlush(captor.capture());
+        assertEquals(enfermero, captor.getValue().getUsuario());
+        assertEquals(TipoNotificacion.REPOSICION_RECHAZADA, captor.getValue().getTipo());
+        assertTrue(captor.getValue().getMensaje().contains("#82"));
+        assertTrue(captor.getValue().getMensaje().contains("Sin stock en el depósito"));
+    }
 }
