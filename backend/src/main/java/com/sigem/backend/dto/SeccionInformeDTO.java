@@ -3,7 +3,7 @@ package com.sigem.backend.dto;
 import java.util.List;
 
 /**
- * Una tabla del informe. Las celdas son números, o el texto "menos de 3" en los grupos chicos.
+ * Una tabla del informe. Las celdas son números exactos, o un texto como "sin casos".
  * {@code totales} es la fila de totales (null si no corresponde).
  */
 public class SeccionInformeDTO {

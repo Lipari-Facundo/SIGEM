@@ -7,7 +7,7 @@ import TextoIa from './TextoIa';
 
 const formatoNumero = new Intl.NumberFormat('es-AR');
 
-/** Las cifras llegan como números; los grupos chicos, como el texto "menos de 3". */
+/** Las cifras llegan como números exactos; "sin casos" llega como texto. */
 const celda = (valor) => (typeof valor === 'number' ? formatoNumero.format(valor) : String(valor ?? ''));
 
 /** Informe del Asistente IA: título, período, tablas armadas por el backend y análisis. Sin gráficos. */

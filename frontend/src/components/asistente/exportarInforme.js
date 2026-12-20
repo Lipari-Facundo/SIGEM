@@ -1,7 +1,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { ESTILOS_TABLA, bloqueTextoIa, encabezadoInforme, nombreArchivo, pieInforme, tituloSeccion } from '../../utils/pdf';
-import { AVISO_INFORME, describirMetricas, textoCalculadoEn } from './metricasUsadas';
+import { AVISO_INFORME, textoCalculadoEn } from './metricasUsadas';
 
 const formatoNumero = new Intl.NumberFormat('es-AR');
 const celdaPdf = (valor) => (typeof valor === 'number' ? formatoNumero.format(valor) : String(valor ?? ''));
@@ -37,18 +37,6 @@ export function exportarPdf(respuesta, emitidoPor) {
 
   if (respuesta.analisis) {
     y = bloqueTextoIa(doc, y, 'Análisis (generado con IA)', respuesta.analisis, AVISO_INFORME);
-  }
-
-  const metricas = describirMetricas(respuesta.metricasUsadas);
-  if (metricas.length) {
-    y = tituloSeccion(doc, 'De dónde salen los datos', y);
-    autoTable(doc, {
-      ...ESTILOS_TABLA,
-      startY: y,
-      head: [['Métrica', 'Agrupado por', 'Filtros', 'Período']],
-      body: metricas.map((m) => [m.nombre, m.agrupado, m.filtros, m.periodo]),
-      margin: { left: 14, right: 14, bottom: 20 },
-    });
   }
 
   pieInforme(doc, emitidoPor);
@@ -91,11 +79,6 @@ export async function exportarExcel(respuesta, emitidoPor) {
   fila('Emitido por', emitidoPor);
   fila('Análisis (generado con IA)', respuesta.analisis);
   fila('Aviso', AVISO_INFORME);
-  resumen.addRow([]);
-  resumen.addRow(['Métricas usadas']).font = { bold: true };
-  describirMetricas(respuesta.metricasUsadas).forEach((m) => {
-    fila(m.nombre, `Agrupado por: ${m.agrupado} · Filtros: ${m.filtros} · Período: ${m.periodo}`);
-  });
 
   (respuesta.secciones || []).forEach((seccion) => {
     const hoja = libro.addWorksheet(nombreHoja(seccion.titulo, usados));
