@@ -551,7 +551,7 @@ public class EquiposMedicosService {
     public List<EquipoOperativoMovilDTO> listarOperativosPorMovil(Usuario actor) {
         validarAcceso(actor);
         return movilRepository.findByEstadoMovil(EstadoMovil.OPERATIVO).stream()
-                .sorted(Comparator.comparing(Movil::getNumeroInterno))
+                .sorted(Comparator.comparing(Movil::etiqueta))
                 .map(equiposOperativosMovilService::obtenerParaMovil)
                 .toList();
     }
