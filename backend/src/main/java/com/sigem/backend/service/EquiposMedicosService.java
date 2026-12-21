@@ -155,9 +155,8 @@ public class EquiposMedicosService {
     public List<EquipoMovilOpcionDTO> listarMoviles(Usuario actor) {
         validarAcceso(actor);
         return movilRepository.findByEstadoMovil(EstadoMovil.OPERATIVO).stream()
-                .sorted(Comparator.comparing(Movil::getNumeroInterno))
-                .map(movil -> new EquipoMovilOpcionDTO(movil.getId(),
-                        movil.getNumeroInterno() + " · " + movil.getPatente()))
+                .sorted(Comparator.comparing(Movil::etiqueta))
+                .map(movil -> new EquipoMovilOpcionDTO(movil.getId(), movil.etiqueta()))
                 .toList();
     }
 
@@ -552,7 +551,7 @@ public class EquiposMedicosService {
     public List<EquipoOperativoMovilDTO> listarOperativosPorMovil(Usuario actor) {
         validarAcceso(actor);
         return movilRepository.findByEstadoMovil(EstadoMovil.OPERATIVO).stream()
-                .sorted(Comparator.comparing(Movil::getNumeroInterno))
+                .sorted(Comparator.comparing(Movil::etiqueta))
                 .map(equiposOperativosMovilService::obtenerParaMovil)
                 .toList();
     }
@@ -576,7 +575,7 @@ public class EquiposMedicosService {
                 equipo.getNumeroSerie(), equipo.getMarca(), equipo.getModelo(),
                 equipo.getEstado().name(), ubicacionDesdeEstado(equipo.getEstado(), asignacion).name(),
                 asignacion == null ? null : asignacion.getMovil().getId(),
-                asignacion == null ? null : asignacion.getMovil().getNumeroInterno(),
+                asignacion == null ? null : asignacion.getMovil().etiqueta(),
                 estadoMantenimiento, vencimiento);
     }
 
@@ -596,11 +595,9 @@ public class EquiposMedicosService {
                 detalle.getMarcaSnapshot() == null ? detalle.getEquipo().getMarca() : detalle.getMarcaSnapshot(),
                 detalle.getModeloSnapshot() == null ? detalle.getEquipo().getModelo() : detalle.getModeloSnapshot(),
                 detalle.getMovilAnterior() == null ? null : detalle.getMovilAnterior().getId(),
-                detalle.getMovilAnteriorNombreSnapshot() == null
-                        ? nombreMovil(detalle.getMovilAnterior()) : detalle.getMovilAnteriorNombreSnapshot(),
+                nombreMovilHistorial(detalle.getMovilAnterior(), detalle.getMovilAnteriorNombreSnapshot()),
                 detalle.getMovilNuevo() == null ? null : detalle.getMovilNuevo().getId(),
-                detalle.getMovilNuevoNombreSnapshot() == null
-                        ? nombreMovil(detalle.getMovilNuevo()) : detalle.getMovilNuevoNombreSnapshot(),
+                nombreMovilHistorial(detalle.getMovilNuevo(), detalle.getMovilNuevoNombreSnapshot()),
                 movimiento.getActorNombreSnapshot() == null
                         ? nombreUsuario(movimiento.getActor()) : movimiento.getActorNombreSnapshot(),
                 movimiento.getResponsableNombreSnapshot() == null
@@ -641,7 +638,7 @@ public class EquiposMedicosService {
                 item.getNumeroSerieSnapshot() == null ? equipo.getNumeroSerie() : item.getNumeroSerieSnapshot(),
                 item.getMarcaSnapshot() == null ? equipo.getMarca() : item.getMarcaSnapshot(),
                 item.getModeloSnapshot() == null ? equipo.getModelo() : item.getModeloSnapshot(),
-                null, null, item.getMovilIdSnapshot(), item.getMovilNombreSnapshot(),
+                null, null, item.getMovilIdSnapshot(), nombreMovilHistorial(item.getMovilIdSnapshot(), item.getMovilNombreSnapshot()),
                 item.getActorNombreSnapshot() == null ? nombreUsuario(item.getActor()) : item.getActorNombreSnapshot(),
                 item.getResponsableNombreSnapshot() == null
                         ? nombreUsuario(item.getResponsable()) : item.getResponsableNombreSnapshot(),
@@ -781,8 +778,15 @@ public class EquiposMedicosService {
         return equipo.getTipoEquipo() == null ? null : equipo.getTipoEquipo().getCodigo();
     }
 
-    private String nombreMovil(Movil movil) {
-        return movil == null ? null : movil.getNumeroInterno() + " · " + movil.getPatente();
+    // Historial: se muestra el móvil con el formato actual ("Base Central - M-01"). El nombre guardado
+    // en el momento (snapshot, inmutable) solo se usa si el móvil ya no existe.
+    private String nombreMovilHistorial(Movil movil, String snapshot) {
+        return movil != null ? movil.etiqueta() : snapshot;
+    }
+
+    private String nombreMovilHistorial(Long movilId, String snapshot) {
+        if (movilId == null) return snapshot;
+        return movilRepository.findById(movilId).map(Movil::etiqueta).orElse(snapshot);
     }
 
     private String nombreUsuario(Usuario usuario) {

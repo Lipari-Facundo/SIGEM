@@ -158,7 +158,7 @@ public class MovilService {
 
     private void validarNoDadoDeBaja(Movil m) {
         if (m.isDadoDeBaja()) {
-            throw new ResourceConflictException("El móvil " + m.getNumeroInterno() + " está dado de baja");
+            throw new ResourceConflictException("El móvil " + m.etiqueta() + " está dado de baja");
         }
     }
 

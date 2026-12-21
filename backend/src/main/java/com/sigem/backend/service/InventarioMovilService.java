@@ -1216,6 +1216,7 @@ public class InventarioMovilService {
                 .ifPresent(guardia -> {
                     dto.setGuardiaActiva(true);
                     dto.setMovilNumeroInterno(guardia.getMovil().getNumeroInterno());
+                    dto.setMovilEtiqueta(guardia.getMovil().etiqueta());
                     dto.setControlCompletado(controlMovilRepository.existsByGuardia_IdAndEnfermero_Id(
                             guardia.getId(), enfermero.getId()));
                     boolean excepcion = guardia.getMotivoExcepcionControl() != null
@@ -1359,6 +1360,7 @@ public class InventarioMovilService {
         dto.setId(solicitud.getId());
         dto.setMovilNumeroInterno(solicitud.getMovil() == null
                 ? null : solicitud.getMovil().getNumeroInterno());
+        dto.setMovilEtiqueta(Movil.etiquetaDe(solicitud.getMovil()));
         if (solicitud.getGuardia() != null) {
             dto.setGuardiaId(solicitud.getGuardia().getId());
             dto.setGuardiaTurno(solicitud.getGuardia().getTurno());
@@ -1558,6 +1560,7 @@ public class InventarioMovilService {
         dto.setFecha(consumo.getFecha());
         dto.setObservaciones(consumo.getObservaciones());
         dto.setMovilNumeroInterno(consumo.getMovil().getNumeroInterno());
+        dto.setMovilEtiqueta(consumo.getMovil().etiqueta());
         if (consumo.getIncidente() != null) {
             dto.setNumeroIncidente(consumo.getIncidente().getNumeroIncidente());
         }

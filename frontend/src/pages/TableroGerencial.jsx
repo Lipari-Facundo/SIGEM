@@ -13,7 +13,7 @@ import { hoyIso } from '../utils/validaciones';
 import Icono from '../components/ui/Icono';
 import { bloquesDeTexto } from '../utils/textoIa';
 import { ESTILOS_TABLA, bloqueTextoIa, encabezadoInforme, graficoBarras, graficoColumnas, nombreArchivo, pieInforme, tituloSeccion } from '../utils/pdf';
-import { FILTROS_VACIOS, describirFiltros, filtrarIncidentes, hayFiltrosActivos, serieDesdeIncidentes } from '../utils/tableroFiltros';
+import { FILTROS_VACIOS, describirFiltros, etiquetaMovil, filtrarIncidentes, hayFiltrosActivos, serieDesdeIncidentes } from '../utils/tableroFiltros';
 import { etiquetaEstado } from '../utils/estados';
 import './TableroGerencial.css';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
@@ -160,7 +160,7 @@ export default function TableroGerencial() {
   const limpiarFiltrosPestana = () => setFiltros((prev) => ({ ...prev, [pestana]: FILTROS_VACIOS[pestana] }));
 
   const unicos = (lista) => [...new Set(lista.filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'es'));
-  const opcionesMovil = useMemo(() => unicos(incidentesEnRango.map((inc) => inc.movil?.numeroInterno)), [incidentesEnRango]);
+  const opcionesMovil = useMemo(() => unicos(incidentesEnRango.map((inc) => etiquetaMovil(inc))), [incidentesEnRango]);
   const opcionesEstadoIncidente = useMemo(() => unicos(incidentesEnRango.map((inc) => inc.estado)), [incidentesEnRango]);
 
   const serieVista = useMemo(() => {

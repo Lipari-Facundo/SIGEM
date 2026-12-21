@@ -455,7 +455,7 @@ export default function SolicitudesReposicion() {
                       {solicitudesFiltradas.map(solicitud => (
                         <tr key={solicitud.id}>
                           <td>{formatearFecha(solicitud.fecha)}</td>
-                          <td>{solicitud.movilNumeroInterno || '—'}</td>
+                          <td>{solicitud.movilEtiqueta || solicitud.movilNumeroInterno || '—'}</td>
                           <td>{solicitud.enfermeroNombre || '—'}</td>
                           <td>{solicitud.coordinadoresPrepararon?.length
                             ? solicitud.coordinadoresPrepararon.join(', ') : '—'}</td>
@@ -527,7 +527,7 @@ export default function SolicitudesReposicion() {
                       {archivadas.map(solicitud => (
                         <tr key={solicitud.id}>
                           <td>{formatearFecha(solicitud.fecha)}</td>
-                          <td>{solicitud.movilNumeroInterno || '—'}</td>
+                          <td>{solicitud.movilEtiqueta || solicitud.movilNumeroInterno || '—'}</td>
                           <td>{solicitud.enfermeroNombre || '—'}</td>
                           <td><span className={`reposiciones-status status-${solicitud.estado?.toLowerCase()}`}>
                             {ESTADOS[solicitud.estado] || solicitud.estado}
@@ -577,7 +577,7 @@ export default function SolicitudesReposicion() {
                   <div>
                     <p className="reposiciones-overline">Gestión de solicitud</p>
                     <h1 id="reposiciones-detail-title">Solicitud #{solicitudSeleccionada.id}</h1>
-                    <p>Móvil {solicitudSeleccionada.movilNumeroInterno || '—'} · {solicitudSeleccionada.enfermeroNombre || 'Enfermero no identificado'}</p>
+                    <p>Móvil {solicitudSeleccionada.movilEtiqueta || solicitudSeleccionada.movilNumeroInterno || '—'} · {solicitudSeleccionada.enfermeroNombre || 'Enfermero no identificado'}</p>
                   </div>
                   <span className={`reposiciones-status status-${solicitudSeleccionada.estado?.toLowerCase()}`}>
                     {ESTADOS[solicitudSeleccionada.estado] || solicitudSeleccionada.estado}
@@ -589,7 +589,7 @@ export default function SolicitudesReposicion() {
 
               <section className="reposiciones-section reposiciones-request-summary">
                 <dl className="reposiciones-data-grid">
-                  <div><dt>Móvil solicitante</dt><dd>{solicitudSeleccionada.movilNumeroInterno || '—'}</dd></div>
+                  <div><dt>Móvil solicitante</dt><dd>{solicitudSeleccionada.movilEtiqueta || solicitudSeleccionada.movilNumeroInterno || '—'}</dd></div>
                   <div><dt>Enfermero solicitante</dt><dd>{solicitudSeleccionada.enfermeroNombre || '—'}</dd></div>
                   <div><dt>Fecha y hora</dt><dd>{formatearFecha(solicitudSeleccionada.fecha)}</dd></div>
                   <div><dt>Guardia</dt><dd>{solicitudSeleccionada.guardiaTurno

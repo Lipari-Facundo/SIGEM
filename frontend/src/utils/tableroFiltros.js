@@ -1,3 +1,8 @@
+import { etiquetaBaseMovil } from './moviles';
+
+// Clave del móvil en filtros y gráficos: "Base Central - M-01" (null si el incidente no tiene móvil).
+export const etiquetaMovil = (inc) => (inc?.movil ? etiquetaBaseMovil(inc.movil) : null);
+
 import { diaLocalServidor, enRangoDias } from './fechas';
 
 /**
@@ -23,7 +28,7 @@ export function filtrarIncidentes(incidentes, { desde = '', hasta = '', priorida
     if (!enRangoDias(diaLocalServidor(inc.fechaAsignacion), desde, hasta)) return false;
     if (prioridad && inc.prioridad !== prioridad) return false;
     if (estado && inc.estado !== estado) return false;
-    if (movil && inc.movil?.numeroInterno !== movil) return false;
+    if (movil && etiquetaMovil(inc) !== movil) return false;
     if (!consulta) return true;
     return [inc.titulo, inc.motivo, inc.ubicacion, inc.pacienteNombre, nombrePersona(inc.asignadoA), nombrePersona(inc.creadoPor)]
       .some((campo) => String(campo || '').toLowerCase().includes(consulta));
@@ -65,10 +70,10 @@ export function serieDesdeIncidentes(incidentes, { desde = '', hasta = '' } = {}
   return {
     overTime,
     motives,
-    vehicles: topConteos(incidentes, (inc) => inc.movil?.numeroInterno),
+    vehicles: topConteos(incidentes, (inc) => etiquetaMovil(inc)),
     totalIncidents: incidentes.length,
     activeVehicles: base.activeVehicles,
-    vehiclesWithIncidents: new Set(incidentes.map((inc) => inc.movil?.numeroInterno).filter(Boolean)).size,
+    vehiclesWithIncidents: new Set(incidentes.map((inc) => etiquetaMovil(inc)).filter(Boolean)).size,
     mostFrequentMotive: motives[0]?.name || 'N/A',
     peakIncidentDay: pico || 'N/A',
     averageIncidentsPerDay: totalDias ? Math.round((incidentes.length / totalDias) * 100) / 100 : 0,

@@ -131,8 +131,7 @@ public class MantenimientoEquipo {
         this.ubicacionNuevaSnapshot = ubicacionNueva;
         if (asignacion != null && asignacion.getMovil() != null) {
             this.movilIdSnapshot = asignacion.getMovil().getId();
-            this.movilNombreSnapshot = asignacion.getMovil().getNumeroInterno()
-                    + " · " + asignacion.getMovil().getPatente();
+            this.movilNombreSnapshot = asignacion.getMovil().etiqueta();
         }
         this.actorNombreSnapshot = nombreUsuario(actor);
         this.responsableNombreSnapshot = nombreUsuario(responsable);

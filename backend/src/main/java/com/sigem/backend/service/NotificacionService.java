@@ -104,7 +104,7 @@ public class NotificacionService {
         notificacion.setCompartida(true);
         notificacion.setTipo(TipoNotificacion.SOLICITUD_REPOSICION_NUEVA);
         notificacion.setMensaje("Nueva solicitud de reposición #" + solicitud.getId()
-                + " para el móvil " + solicitud.getMovil().getNumeroInterno() + ".");
+                + " para el móvil " + solicitud.getMovil().etiqueta() + ".");
         notificacionRepository.saveAndFlush(notificacion);
     }
 

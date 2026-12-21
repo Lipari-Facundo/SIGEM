@@ -52,7 +52,7 @@ export default function InformesControl() {
       if (!mapa.has(control.movilId)) {
         mapa.set(control.movilId, {
           id: control.movilId,
-          label: `${control.movilNumeroInterno} / ${control.movilPatente}`,
+          label: control.movilEtiqueta || control.movilNumeroInterno,
         });
       }
     });
@@ -81,7 +81,7 @@ export default function InformesControl() {
 
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const inicioTabla = encabezadoInforme(doc, 'Informe de Control de Móvil', [
-      ['Móvil', `${detalle.movilNumeroInterno || '—'}${detalle.movilPatente ? ` (${detalle.movilPatente})` : ''}`],
+      ['Móvil', detalle.movilEtiqueta || detalle.movilNumeroInterno || '—'],
       ['Fecha del control', formatearFechaHora(detalle.fecha)],
       ['Enfermero', detalle.enfermeroNombre || '—'],
       ['Resultado', detalle.resultado || '—'],
@@ -215,12 +215,12 @@ export default function InformesControl() {
                     style={S.row}
                     tabIndex={0}
                     role="button"
-                    aria-label={`Ver control del ${fechaServidor(control.fecha).toLocaleDateString('es-AR')} para el móvil ${control.movilNumeroInterno}`}
+                    aria-label={`Ver control del ${fechaServidor(control.fecha).toLocaleDateString('es-AR')} para el móvil ${control.movilEtiqueta || control.movilNumeroInterno}`}
                     onClick={() => abrirDetalle(control.id)}
                     onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); abrirDetalle(control.id); } }}
                   >
                     <td style={S.td}>{fechaServidor(control.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</td>
-                    <td style={S.td}>{control.movilNumeroInterno} / {control.movilPatente}</td>
+                    <td style={S.td}>{control.movilEtiqueta || control.movilNumeroInterno}</td>
                     <td style={S.td}>{control.enfermeroNombre}</td>
                     <td style={S.td}>
                       <span style={{ ...S.badge, ...(control.resultado === 'CONFORME' ? S.badgeOk : S.badgeWarn) }}>{etiquetaEstado(control.resultado)}</span>
@@ -240,7 +240,7 @@ export default function InformesControl() {
               <div style={S.modalHeader}>
                 <div>
                   <div style={S.overline}>Detalle del control</div>
-                  <h3 style={S.h3}>{detalle.movilNumeroInterno} / {detalle.movilPatente}</h3>
+                  <h3 style={S.h3}>{detalle.movilEtiqueta || detalle.movilNumeroInterno}</h3>
                 </div>
                 <button style={S.closeBtn} onClick={() => setDetalle(null)}>×</button>
               </div>

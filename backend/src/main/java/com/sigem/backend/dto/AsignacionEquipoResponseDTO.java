@@ -10,6 +10,8 @@ public class AsignacionEquipoResponseDTO {
     private String equipoNumeroSerie;
     private Long movilId;
     private String movilNumeroInterno;
+    /** Móvil como se muestra en pantalla: "Base Central - M-01". */
+    private String movilEtiqueta;
     private EstadoEquipoMedico estadoEquipo;
     private LocalDateTime fechaAsignacion;
     private Long coordinadorId;
@@ -35,4 +37,7 @@ public class AsignacionEquipoResponseDTO {
     public void setCoordinadorId(Long coordinadorId) { this.coordinadorId = coordinadorId; }
     public String getCoordinadorUsername() { return coordinadorUsername; }
     public void setCoordinadorUsername(String coordinadorUsername) { this.coordinadorUsername = coordinadorUsername; }
+
+    public String getMovilEtiqueta() { return movilEtiqueta; }
+    public void setMovilEtiqueta(String movilEtiqueta) { this.movilEtiqueta = movilEtiqueta; }
 }

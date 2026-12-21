@@ -124,6 +124,24 @@ public class Movil {
     public String getBaseOperativa() { return baseOperativa; }
     public void setBaseOperativa(String baseOperativa) { this.baseOperativa = baseOperativa; }
 
+    /**
+     * Cómo se muestra el móvil en toda la app: "Base Central - M-01".
+     * Si falta la base o el número interno, usa el dato que haya. No es un getter: no se serializa.
+     */
+    public String etiqueta() {
+        String base = baseOperativa == null ? "" : baseOperativa.trim();
+        String interno = numeroInterno == null ? "" : numeroInterno.trim();
+        if (!base.isEmpty() && !interno.isEmpty()) return base + " - " + interno;
+        if (!interno.isEmpty()) return interno;
+        if (!base.isEmpty()) return base;
+        return patente != null && !patente.isBlank() ? patente : "Móvil #" + id;
+    }
+
+    /** Igual que {@link #etiqueta()} pero admite un móvil nulo. */
+    public static String etiquetaDe(Movil movil) {
+        return movil == null ? null : movil.etiqueta();
+    }
+
     public Integer getKilometraje() { return kilometraje; }
     public void setKilometraje(Integer kilometraje) { this.kilometraje = kilometraje; }
 

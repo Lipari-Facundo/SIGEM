@@ -303,7 +303,7 @@ public class IncidenteService {
                 TipoDesasignacion.REASIGNACION_DESPACHADOR, null);
             String mensaje = estadoAnterior == EstadoIncidente.EN_PROCESO
                 ? "Se te reasignó un incidente que tenías en camino. El servicio fue derivado a otro móvil."
-                : "Tu incidente fue reasignado a otro móvil: " + nuevaGuardia.getMovil().getPatente();
+                : "Tu incidente fue reasignado a otro móvil: " + nuevaGuardia.getMovil().etiqueta();
             notificacionService.crearNotificacion(
                 enfermeroAnterior, incidente, TipoNotificacion.INCIDENTE_REASIGNADO, mensaje);
         }

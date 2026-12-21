@@ -13,6 +13,7 @@ import { diaLocalServidor, enRangoDias, fechaServidor } from '../utils/fechas';
 import Modal from '../components/ui/Modal';
 import useConfirm from '../hooks/useConfirm';
 import { etiquetaEstado } from '../utils/estados';
+import { etiquetaBaseMovil } from '../utils/moviles';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 import useEnVivo from '../hooks/useEnVivo';
 
@@ -84,8 +85,8 @@ export default function ControlMovil() {
   // "Mis controles": filtros por período, móvil y resultado, sobre la lista ya cargada.
   const movilesMis = useMemo(() => [...new Map(misControles
     .filter((c) => c.movilNumeroInterno)
-    .map((c) => [c.movilNumeroInterno, `${c.movilNumeroInterno}${c.movilPatente ? ` · ${c.movilPatente}` : ''}`])).entries()]
-    .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true })), [misControles]);
+    .map((c) => [c.movilNumeroInterno, c.movilEtiqueta || c.movilNumeroInterno])).entries()]
+    .sort(([, a], [, b]) => a.localeCompare(b, 'es', { numeric: true })), [misControles]);
   const misControlesFiltrados = useMemo(() => misControles.filter((c) =>
     enRangoDias(diaLocalServidor(c.fecha), filtrosMis.desde, filtrosMis.hasta)
     && (!filtrosMis.movil || c.movilNumeroInterno === filtrosMis.movil)
@@ -885,7 +886,7 @@ export default function ControlMovil() {
         >
             <div className="control-assignment">
               {guardiaActual?.movil && (
-                <span><strong>Móvil</strong> {guardiaActual.movil.numeroInterno || guardiaActual.movil.patente}</span>
+                <span><strong>Móvil</strong> {etiquetaBaseMovil(guardiaActual.movil)}</span>
               )}
               {user && <span><strong>Responsable</strong> {user.nombre} {user.apellido}</span>}
               {guardiaActual?.fechaInicio && (
@@ -1067,7 +1068,7 @@ export default function ControlMovil() {
                         <div style={S.controlHeader}>
                           <div>
                             <strong>{fechaServidor(control.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</strong>
-                            <div style={S.meta}>Móvil {control.movilNumeroInterno} · {control.movilPatente}</div>
+                            <div style={S.meta}>Móvil {control.movilEtiqueta || control.movilNumeroInterno}</div>
                           </div>
                           <span style={resultBadge(control.resultado)}>{etiquetaEstado(control.resultado)}</span>
                         </div>
@@ -1093,7 +1094,7 @@ export default function ControlMovil() {
                   <p className="controlHistoryEyebrow">Constancia histórica · Solo lectura</p>
                   <h2 id="control-history-title">INFORME DE CONTROL</h2>
                   <div className="controlHistoryIdentity">
-                    <strong>Móvil {detalleSeleccionado.movilNumeroInterno}</strong>
+                    <strong>Móvil {detalleSeleccionado.movilEtiqueta || detalleSeleccionado.movilNumeroInterno}</strong>
                     <span>Dominio {detalleSeleccionado.movilPatente}</span>
                   </div>
                 </div>

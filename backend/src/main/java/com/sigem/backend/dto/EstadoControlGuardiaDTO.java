@@ -4,6 +4,8 @@ public class EstadoControlGuardiaDTO {
     private boolean guardiaActiva;
     private boolean controlCompletado;
     private String movilNumeroInterno;
+    /** Móvil como se muestra en pantalla: "Base Central - M-01". */
+    private String movilEtiqueta;
     /** Excepción guardada en la guardia: permite aceptar un incidente sin el control. */
     private boolean excepcionActiva;
     private String motivoExcepcion;
@@ -27,4 +29,7 @@ public class EstadoControlGuardiaDTO {
     public void setMovilNumeroInterno(String movilNumeroInterno) {
         this.movilNumeroInterno = movilNumeroInterno;
     }
+
+    public String getMovilEtiqueta() { return movilEtiqueta; }
+    public void setMovilEtiqueta(String movilEtiqueta) { this.movilEtiqueta = movilEtiqueta; }
 }

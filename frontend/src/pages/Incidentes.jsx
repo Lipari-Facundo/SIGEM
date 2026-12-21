@@ -11,6 +11,7 @@ import { etiquetaEstado } from '../utils/estados';
 import Button from '../components/ui/Button';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 import useEnVivo from '../hooks/useEnVivo';
+import { etiquetaBaseMovil } from '../utils/moviles';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -376,7 +377,7 @@ export default function Incidentes() {
                     <option value="">Seleccioná una base operativa</option>
                     {guardias.map(g => (
                       <option key={g.id} value={g.id}>
-                        {g.movil?.baseOperativa} — {g.enfermero?.nombre} {g.enfermero?.apellido}
+                        {etiquetaBaseMovil(g.movil)} — {g.enfermero?.nombre} {g.enfermero?.apellido}
                       </option>
                     ))}
                   </select>
@@ -627,7 +628,7 @@ export default function Incidentes() {
               <option value="">Seleccioná una guardia activa</option>
               {guardias.map(guardia => (
                 <option key={guardia.id} value={guardia.id}>
-                  {guardia.movil?.baseOperativa} - {guardia.enfermero?.nombre} {guardia.enfermero?.apellido}
+                  {etiquetaBaseMovil(guardia.movil)} — {guardia.enfermero?.nombre} {guardia.enfermero?.apellido}
                 </option>
               ))}
             </select>
@@ -743,9 +744,7 @@ function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading
         <DataRow icon="🔖" label="Motivo"     value={inc.motivo         || '—'} />
         <DataRow icon="👤" label="Paciente"   value={inc.pacienteNombre || '—'} />
         <DataRow icon="🚑" label="Móvil"
-          value={inc.movil
-            ? `${inc.movil.patente} (${inc.movil.numeroInterno})`
-            : '—'} />
+          value={inc.movil ? etiquetaBaseMovil(inc.movil) : '—'} />
         {inc.descripcion && (
           <DataRow icon="📝" label="Detalles" value={inc.descripcion} />
         )}
@@ -839,7 +838,7 @@ function FiltrosSeguimiento({ incidentes, filtros, onChange }) {
     value: String(inc.asignadoA.id), label: `${inc.asignadoA.nombre} ${inc.asignadoA.apellido}`,
   });
   const moviles = opcionesUnicas(incidentes, inc => inc.movil && {
-    value: String(inc.movil.id), label: `${inc.movil.patente} (${inc.movil.numeroInterno})`,
+    value: String(inc.movil.id), label: etiquetaBaseMovil(inc.movil),
   });
   const activos = Object.values(filtros).some(Boolean);
   const cambiar = (campo) => (e) => onChange({ ...filtros, [campo]: e.target.value });
@@ -917,9 +916,7 @@ function TableSeguimiento({ incidentes, onEditar, onReasignar, onCancelar, bloqu
                     : '-'}
                 </td>
                 <td className="text-center align-middle px-4 py-3" style={S.td}>
-                  {inc.movil
-                    ? `${inc.movil.patente} (${inc.movil.numeroInterno})`
-                    : '-'}
+                  {inc.movil ? etiquetaBaseMovil(inc.movil) : '-'}
                 </td>
                 <td style={S.td}>
                   <span style={{ ...S.badge, ...pc }}>{etiquetaEstado(inc.prioridad)}</span>

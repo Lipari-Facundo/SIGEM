@@ -9,6 +9,8 @@ import java.util.List;
 public class SolicitudReposicionDTO {
     private Long id;
     private String movilNumeroInterno;
+    /** Móvil como se muestra en pantalla: "Base Central - M-01". */
+    private String movilEtiqueta;
     private Long guardiaId;
     private String guardiaTurno;
     private LocalDateTime guardiaFechaInicio;
@@ -99,4 +101,7 @@ public class SolicitudReposicionDTO {
     }
     public List<ItemReposicionDTO> getItems() { return items; }
     public void setItems(List<ItemReposicionDTO> items) { this.items = items; }
+
+    public String getMovilEtiqueta() { return movilEtiqueta; }
+    public void setMovilEtiqueta(String movilEtiqueta) { this.movilEtiqueta = movilEtiqueta; }
 }

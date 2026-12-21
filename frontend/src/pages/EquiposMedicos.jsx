@@ -553,7 +553,7 @@ export default function EquiposMedicos() {
               return (
                 <article className={`medical-mobile-card ${expandido ? 'is-open' : ''}`} key={movil.movilId}>
                   <header className="medical-mobile-card__header">
-                    <h2>{String(movil.movil || '').replace(' · ', ' - ')}</h2>
+                    <h2>{movil.movil || '—'}</h2>
                     <button type="button" className="medical-action" aria-expanded={expandido} aria-controls={idDetalle}
                       onClick={() => alternarMovil(movil.movilId)}>
                       {expandido ? 'Ocultar detalle' : 'Ver detalle'} <span aria-hidden="true">{expandido ? '▲' : '▼'}</span>

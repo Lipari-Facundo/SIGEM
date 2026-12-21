@@ -10,6 +10,8 @@ public class ControlMovilResumenDTO {
     private LocalDateTime fecha;
     private Long movilId;
     private String movilNumeroInterno;
+    /** Móvil como se muestra en pantalla: "Base Central - M-01". */
+    private String movilEtiqueta;
     private String movilPatente;
     private String enfermeroNombre;
     private ResultadoControl resultado;
@@ -96,4 +98,7 @@ public class ControlMovilResumenDTO {
     public void setTotalDiscrepanciasSistema(Integer totalDiscrepanciasSistema) {
         this.totalDiscrepanciasSistema = totalDiscrepanciasSistema;
     }
+
+    public String getMovilEtiqueta() { return movilEtiqueta; }
+    public void setMovilEtiqueta(String movilEtiqueta) { this.movilEtiqueta = movilEtiqueta; }
 }

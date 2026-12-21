@@ -71,6 +71,7 @@ public class AsignacionEquipoService {
         response.setEquipoNumeroSerie(equipo.getNumeroSerie());
         response.setMovilId(movil.getId());
         response.setMovilNumeroInterno(movil.getNumeroInterno());
+        response.setMovilEtiqueta(movil.etiqueta());
         response.setEstadoEquipo(equipo.getEstado());
         response.setFechaAsignacion(asignacion.getFechaAsignacion());
         response.setCoordinadorId(asignacion.getCoordinador().getId());
@@ -116,6 +117,7 @@ public class AsignacionEquipoService {
         response.setEquipoNumeroSerie(equipo.getNumeroSerie());
         response.setMovilId(movil.getId());
         response.setMovilNumeroInterno(movil.getNumeroInterno());
+        response.setMovilEtiqueta(movil.etiqueta());
         response.setEstadoEquipo(equipo.getEstado());
         response.setFechaAsignacion(ahora);
         response.setCoordinadorId(coordinador.getId());
