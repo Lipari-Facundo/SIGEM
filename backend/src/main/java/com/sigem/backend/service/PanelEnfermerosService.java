@@ -72,17 +72,6 @@ public class PanelEnfermerosService {
     }
 
     private static String etiquetaMovil(Movil movil) {
-        if (movil == null) return null;
-        String interno = movil.getNumeroInterno();
-        String patente = movil.getPatente();
-        String base = movil.getBaseOperativa();
-        // Mismo formato que Guardias e Incidentes: "Base Central - M-01".
-        if (base != null && !base.isBlank() && interno != null && !interno.isBlank()) {
-            return base.trim() + " - " + interno.trim();
-        }
-        if (interno != null && !interno.isBlank()) {
-            return "Móvil " + interno + (patente != null && !patente.isBlank() ? " · " + patente : "");
-        }
-        return patente != null ? patente : "Móvil #" + movil.getId();
+        return Movil.etiquetaDe(movil);
     }
 }

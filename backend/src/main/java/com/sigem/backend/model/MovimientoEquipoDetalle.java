@@ -161,6 +161,6 @@ public class MovimientoEquipoDetalle {
     }
 
     private static String nombreMovil(Movil movil) {
-        return movil == null ? null : movil.getNumeroInterno() + " · " + movil.getPatente();
+        return Movil.etiquetaDe(movil);
     }
 }

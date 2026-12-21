@@ -345,6 +345,7 @@ public class ControlMovilService {
         detalle.setFecha(controlGuardado.getFecha());
         detalle.setMovilId(movil.getId());
         detalle.setMovilNumeroInterno(movil.getNumeroInterno());
+        detalle.setMovilEtiqueta(movil.etiqueta());
         detalle.setMovilPatente(movil.getPatente());
         detalle.setEnfermeroNombre(enfermero.getNombre() + " " + enfermero.getApellido());
         detalle.setResultado(controlGuardado.getResultado());
@@ -519,6 +520,7 @@ public class ControlMovilService {
         dto.setFecha(control.getFecha());
         dto.setMovilId(control.getMovil().getId());
         dto.setMovilNumeroInterno(control.getMovil().getNumeroInterno());
+        dto.setMovilEtiqueta(control.getMovil().etiqueta());
         dto.setMovilPatente(control.getMovil().getPatente());
         dto.setEnfermeroNombre(control.getEnfermero().getNombre() + " " + control.getEnfermero().getApellido());
         dto.setResultado(control.getResultado());
@@ -534,6 +536,7 @@ public class ControlMovilService {
         dto.setFecha(control.getFecha());
         dto.setMovilId(control.getMovil().getId());
         dto.setMovilNumeroInterno(control.getMovil().getNumeroInterno());
+        dto.setMovilEtiqueta(control.getMovil().etiqueta());
         dto.setMovilPatente(control.getMovil().getPatente());
         dto.setEnfermeroNombre(control.getEnfermero().getNombre() + " " + control.getEnfermero().getApellido());
         dto.setResultado(control.getResultado());

@@ -42,7 +42,7 @@ public class EquiposOperativosMovilService {
         if (asignacionesActivas.stream().anyMatch(asignacion ->
                 asignacion.getTipoEquipo() == null && codigoTipo(asignacion.getEquipo()) == null)) {
             throw new ResourceConflictException(
-                    "El móvil " + movil.getNumeroInterno()
+                    "El móvil " + movil.etiqueta()
                             + " tiene una asignación activa sin tipo; requiere clasificación verificada");
         }
 
@@ -54,7 +54,7 @@ public class EquiposOperativosMovilService {
                     List<AsignacionEquipo> asignaciones = porTipo.getOrDefault(tipo.getCodigo(), List.of());
                     if (asignaciones.size() > 1) {
                         throw new ResourceConflictException(
-                                "El móvil " + movil.getNumeroInterno()
+                                "El móvil " + movil.etiqueta()
                                         + " tiene varias asignaciones activas de tipo " + tipo.getCodigo());
                     }
                     AsignacionEquipo asignacion = asignaciones.isEmpty() ? null : asignaciones.get(0);
@@ -72,7 +72,7 @@ public class EquiposOperativosMovilService {
                 .toList();
 
         return new EquipoOperativoMovilDTO(movil.getId(),
-                movil.getNumeroInterno() + " · " + movil.getPatente(), equipos);
+                movil.etiqueta(), equipos);
     }
 
     private String codigoTipo(EquipoMedico equipo) {

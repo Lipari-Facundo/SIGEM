@@ -735,7 +735,7 @@ export default function InventarioMovil() {
                                 <td>{registro.numeroIncidente
                                   ? `Incidente N.º ${registro.numeroIncidente}${registro.incidenteUbicacion ? ` · ${registro.incidenteUbicacion}` : ''}`
                                   : 'Sin atención asociada'}</td>
-                                <td>{registro.movilNumeroInterno}</td>
+                                <td>{registro.movilEtiqueta || registro.movilNumeroInterno}</td>
                                 <td><button type="button" style={S.detailButton}
                                   onClick={() => setUsoDetalle(lote)}>Ver detalle</button></td>
                               </tr>
@@ -1073,7 +1073,7 @@ export default function InventarioMovil() {
                     <DetailField label="Atención / incidente" value={primero.numeroIncidente
                       ? `N.º ${primero.numeroIncidente}${primero.incidenteUbicacion ? ` · ${primero.incidenteUbicacion}` : ''}`
                       : 'Sin atención asociada'} />
-                    <DetailField label="Móvil" value={primero.movilNumeroInterno || '—'} />
+                    <DetailField label="Móvil" value={primero.movilEtiqueta || primero.movilNumeroInterno || '—'} />
                     <DetailField label="Enfermero" value={primero.enfermeroNombre || '—'} />
                   </dl>
                   <CompactTable headers={['Insumo', 'Cantidad']} rows={usoDetalle.registros.map(item => [
@@ -1101,7 +1101,7 @@ export default function InventarioMovil() {
             </header>
             <dl className="inventario-detail-grid" style={S.detailGrid}>
               <DetailField label="Fecha y hora" value={formatearFecha(solicitudDetalle.fecha)} />
-              <DetailField label="Móvil" value={solicitudDetalle.movilNumeroInterno || '—'} />
+              <DetailField label="Móvil" value={solicitudDetalle.movilEtiqueta || solicitudDetalle.movilNumeroInterno || '—'} />
               <DetailField label="Enfermero" value={solicitudDetalle.enfermeroNombre || '—'} />
               <DetailField label="Estado" value={etiquetaEstado(solicitudDetalle.estado)} />
             </dl>

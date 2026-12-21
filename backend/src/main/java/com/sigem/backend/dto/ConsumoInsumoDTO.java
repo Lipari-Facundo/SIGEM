@@ -15,6 +15,8 @@ public class ConsumoInsumoDTO {
     private Long numeroIncidente;
     private String incidenteUbicacion;
     private String movilNumeroInterno;
+    /** Móvil como se muestra en pantalla: "Base Central - M-01". */
+    private String movilEtiqueta;
     private String loteId;
     private LocalDateTime fecha;
     private String motivoExcepcionControl;
@@ -74,4 +76,7 @@ public class ConsumoInsumoDTO {
 
     public String getObservaciones() { return observaciones; }
     public void setObservaciones(String observaciones) { this.observaciones = observaciones; }
+
+    public String getMovilEtiqueta() { return movilEtiqueta; }
+    public void setMovilEtiqueta(String movilEtiqueta) { this.movilEtiqueta = movilEtiqueta; }
 }

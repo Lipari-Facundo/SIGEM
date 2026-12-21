@@ -6,6 +6,7 @@ import { guardiaService, incidenteService, inventarioService, movilService, usua
 import Sidebar from '../components/Sidebar';
 import Icono from '../components/ui/Icono';
 import { comoLista } from '../utils/listas';
+import { etiquetaBaseMovil } from '../utils/moviles';
 import { ROL_LABELS, seccionesVisibles } from '../utils/navegacion';
 import './Dashboard.css';
 
@@ -34,7 +35,7 @@ const INDICADORES = {
       cargar: () => guardiaService.listar().then(({ data }) => {
         const g = guardiaActiva(data);
         return g
-          ? { valor: g.movil?.numeroInterno || 'Activa', detalle: `Turno ${g.turno || ''}`.trim(), tono: 'success', activa: true }
+          ? { valor: g.movil ? etiquetaBaseMovil(g.movil) : 'Activa', detalle: `Turno ${g.turno || ''}`.trim(), tono: 'success', activa: true }
           : { valor: 'Sin guardia', detalle: 'Iniciala para operar el móvil', tono: 'warning' };
       }),
     },
