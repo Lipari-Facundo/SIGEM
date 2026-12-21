@@ -75,6 +75,11 @@ public class PanelEnfermerosService {
         if (movil == null) return null;
         String interno = movil.getNumeroInterno();
         String patente = movil.getPatente();
+        String base = movil.getBaseOperativa();
+        // Mismo formato que Guardias e Incidentes: "Base Central - M-01".
+        if (base != null && !base.isBlank() && interno != null && !interno.isBlank()) {
+            return base.trim() + " - " + interno.trim();
+        }
         if (interno != null && !interno.isBlank()) {
             return "Móvil " + interno + (patente != null && !patente.isBlank() ? " · " + patente : "");
         }

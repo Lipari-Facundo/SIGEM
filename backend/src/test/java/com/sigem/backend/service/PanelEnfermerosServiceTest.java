@@ -59,8 +59,9 @@ class PanelEnfermerosServiceTest {
         Usuario deGuardia = enfermero(2, "Beto");
         Movil movil = new Movil();
         movil.setId(5L);
-        movil.setNumeroInterno("12");
+        movil.setNumeroInterno("M-01");
         movil.setPatente("AB123CD");
+        movil.setBaseOperativa("Base Central");
         Guardia guardia = new Guardia();
         guardia.setId(30L);
         guardia.setEnfermero(deGuardia);
@@ -83,7 +84,7 @@ class PanelEnfermerosServiceTest {
         assertEquals(2, panel.size());
         PanelEnfermeroDTO primero = panel.get(0);
         assertEquals("Beto Test", primero.nombre());
-        assertEquals("Móvil 12 · AB123CD", primero.guardia().movil());
+        assertEquals("Base Central - M-01", primero.guardia().movil());
         assertEquals("ALTA", primero.incidentesActivos().get(0).prioridad());
         assertNull(panel.get(1).guardia());
         assertTrue(panel.get(1).incidentesActivos().isEmpty());
