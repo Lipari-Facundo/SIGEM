@@ -11,6 +11,7 @@ import { etiquetaEstado } from '../utils/estados';
 import Button from '../components/ui/Button';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 import useEnVivo from '../hooks/useEnVivo';
+import { etiquetaBaseMovil } from '../utils/moviles';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -376,7 +377,7 @@ export default function Incidentes() {
                     <option value="">Seleccioná una base operativa</option>
                     {guardias.map(g => (
                       <option key={g.id} value={g.id}>
-                        {g.movil?.baseOperativa} — {g.enfermero?.nombre} {g.enfermero?.apellido}
+                        {etiquetaBaseMovil(g.movil)} — {g.enfermero?.nombre} {g.enfermero?.apellido}
                       </option>
                     ))}
                   </select>
@@ -627,7 +628,7 @@ export default function Incidentes() {
               <option value="">Seleccioná una guardia activa</option>
               {guardias.map(guardia => (
                 <option key={guardia.id} value={guardia.id}>
-                  {guardia.movil?.baseOperativa} - {guardia.enfermero?.nombre} {guardia.enfermero?.apellido}
+                  {etiquetaBaseMovil(guardia.movil)} — {guardia.enfermero?.nombre} {guardia.enfermero?.apellido}
                 </option>
               ))}
             </select>

@@ -6,6 +6,7 @@ import { desfasajeMinutos, formatearFechaHora, formatearHora, parseFechaServidor
 import useConfirm from '../hooks/useConfirm';
 import EncabezadoSeccion from '../components/ui/EncabezadoSeccion';
 import useEnVivo from '../hooks/useEnVivo';
+import { compararPorBaseMovil, etiquetaBaseMovil } from '../utils/moviles';
 
 const estadoLabel = { ACTIVA: 'Activa', FINALIZADA: 'Finalizada' };
 const DESFASAJE_MAXIMO_MIN = 5;
@@ -61,7 +62,7 @@ export default function Guardias() {
         enCentral ? Promise.resolve({ data: [] }) : movilService.listarOperativos(),
       ]);
       setGuardias(Array.isArray(guardiasRes.data) ? guardiasRes.data : []);
-      setMoviles(Array.isArray(movilesRes.data) ? movilesRes.data : []);
+      setMoviles(Array.isArray(movilesRes.data) ? [...movilesRes.data].sort(compararPorBaseMovil) : []);
       const lista = Array.isArray(turnosRes.data?.turnos) ? turnosRes.data.turnos : [];
       setTurnos(lista);
       setDesfasaje(desfasajeMinutos(turnosRes.data?.ahora));
@@ -181,7 +182,7 @@ export default function Guardias() {
                 <option value="">Seleccioná una base operativa</option>
                 {moviles.map(m => (
                   <option key={m.id} value={m.id}>
-                    {m.baseOperativa} — {m.marca} {m.modelo}
+                    {etiquetaBaseMovil(m)}
                   </option>
                 ))}
               </select>
@@ -259,7 +260,7 @@ export default function Guardias() {
                     <tr key={g.id}>
                       <td style={S.td}>{g.id}</td>
                       <td style={{ ...S.td, fontWeight: '600' }}>
-                        {g.tipoGuardia === 'CENTRAL' ? 'Central de operaciones' : g.tipoGuardia === 'DESPACHO' ? 'Central de despacho' : g.movil?.baseOperativa || '—'}
+                        {g.tipoGuardia === 'CENTRAL' ? 'Central de operaciones' : g.tipoGuardia === 'DESPACHO' ? 'Central de despacho' : etiquetaBaseMovil(g.movil)}
                       </td>
                       <td style={S.td}>
                         {g.movil ? `${g.movil.patente} / ${g.movil.marca} ${g.movil.modelo}` : g.tipoGuardia === 'CENTRAL' || g.tipoGuardia === 'DESPACHO' ? 'Sin móvil' : '—'}
