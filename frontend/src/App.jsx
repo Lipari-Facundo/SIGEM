@@ -21,6 +21,7 @@ import EquiposMedicos from './pages/EquiposMedicos';
 import RegistrarReposicionEnfermeria from './pages/RegistrarReposicionEnfermeria';
 import ExistenciasMovil from './pages/ExistenciasMovil';
 import { ControlMovilEstadoProvider } from './context/ControlMovilEstadoContext';
+import { GuardiaCentralProvider } from './context/GuardiaCentralContext';
 import CambiarPassword from './pages/CambiarPassword';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
 
@@ -30,6 +31,7 @@ export default function App() {
       <TiempoReal />
       <BrowserRouter>
         <ControlMovilEstadoProvider>
+          <GuardiaCentralProvider>
           <ConfirmProvider>
           <Routes>
           <Route path="/login"      element={<Login />} />
@@ -58,6 +60,7 @@ export default function App() {
           <Route path="*"           element={<Navigate to="/login" replace />} />
           </Routes>
           </ConfirmProvider>
+          </GuardiaCentralProvider>
         </ControlMovilEstadoProvider>
       </BrowserRouter>
     </AuthProvider>
