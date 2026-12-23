@@ -2,10 +2,10 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTema } from '../context/TemaContext';
 import NotificationBell from './NotificationBell';
-import { guardiaService } from '../services/api';
 import { useEffect, useState } from 'react';
 import './Sidebar.css';
 import { useControlMovilEstado } from '../context/ControlMovilEstadoContext';
+import { useGuardiaCentral } from '../context/GuardiaCentralContext';
 import Icono from './ui/Icono';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { ROL_LABELS, seccionesVisibles } from '../utils/navegacion';
@@ -17,29 +17,7 @@ export default function Sidebar() {
   const { tema, alternarTema } = useTema();
   const textoTema = tema === 'oscuro' ? 'Usar modo claro' : 'Usar modo oscuro';
   const { controlPendiente } = useControlMovilEstado();
-  const [guardiaCentralActiva, setGuardiaCentralActiva] = useState(false);
-
-  useEffect(() => {
-    if (user?.rol !== 'JEF') {
-      setGuardiaCentralActiva(false);
-      return;
-    }
-    let vigente = true;
-    const actualizarGuardiaCentral = () => {
-      guardiaService.listar().then(response => {
-        const centralActiva = (response.data || []).some(
-          guardia => guardia.estado === 'ACTIVA' && guardia.tipoGuardia === 'CENTRAL'
-        );
-        if (vigente) setGuardiaCentralActiva(centralActiva);
-      }).catch(() => { if (vigente) setGuardiaCentralActiva(false); });
-    };
-    actualizarGuardiaCentral();
-    window.addEventListener('sigem:guardia-actualizada', actualizarGuardiaCentral);
-    return () => {
-      vigente = false;
-      window.removeEventListener('sigem:guardia-actualizada', actualizarGuardiaCentral);
-    };
-  }, [user?.rol]);
+  const { guardiaCentral } = useGuardiaCentral();
 
   const [isOpen, setIsOpen] = useState(false);
 
@@ -64,7 +42,7 @@ export default function Sidebar() {
 
   const esMovil = useMediaQuery('(max-width: 900px)');
   const campana = <NotificationBell controlPendiente={controlPendiente} />;
-  const itemsVisibles = seccionesVisibles(user?.rol, guardiaCentralActiva);
+  const itemsVisibles = seccionesVisibles(user?.rol, guardiaCentral);
   const estaActivo = (path) => location.pathname === path
     || (path === '/solicitudes-reposicion' && location.pathname.startsWith(`${path}/`));
 
@@ -133,7 +111,7 @@ export default function Sidebar() {
               </button>
             );
           })}
-          {user?.rol === 'JEF' && !guardiaCentralActiva && (
+          {user?.rol === 'JEF' && guardiaCentral === false && (
             <p className="sigem-sidebar__aviso">
               <Icono nombre="info" tamano={16} />
               Iniciá tu guardia central para habilitar informes, depósito y reposiciones.

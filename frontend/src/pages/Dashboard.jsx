@@ -7,6 +7,7 @@ import Sidebar from '../components/Sidebar';
 import Icono from '../components/ui/Icono';
 import { comoLista } from '../utils/listas';
 import { etiquetaBaseMovil } from '../utils/moviles';
+import { useGuardiaCentral } from '../context/GuardiaCentralContext';
 import { ROL_LABELS, seccionesVisibles } from '../utils/navegacion';
 import './Dashboard.css';
 
@@ -136,33 +137,30 @@ export default function Dashboard() {
   const { controlPendiente } = useControlMovilEstado();
   const indicadores = INDICADORES[user?.rol] || [];
   const [estados, setEstados] = useState({});
-  const [guardiaCentral, setGuardiaCentral] = useState(false);
+  const { guardiaCentral } = useGuardiaCentral();
 
-  useEffect(() => {
+  const cargarIndicadores = (lista) => {
     let vigente = true;
     const guardar = (id, resultado) => { if (vigente) setEstados((prev) => ({ ...prev, [id]: resultado })); };
-    const cargar = (indicador) => indicador.cargar()
+    lista.forEach((indicador) => indicador.cargar()
       .then((resultado) => guardar(indicador.id, resultado))
-      .catch(() => guardar(indicador.id, { valor: '—', detalle: 'No disponible' }));
-
-    indicadores.filter((i) => i.cargar && !i.requiereCentral).forEach(cargar);
-    if (user?.rol === 'JEF') {
-      // Lo de gestión central solo responde con la guardia central activa
-      guardiaService.listar()
-        .then(({ data }) => Boolean(guardiaActiva(data, 'CENTRAL')))
-        .catch(() => false)
-        .then((activa) => {
-          if (!vigente) return;
-          setGuardiaCentral(activa);
-          indicadores.filter((i) => i.requiereCentral).forEach((indicador) => (activa
-            ? cargar(indicador)
-            : guardar(indicador.id, { valor: '—', detalle: 'Requiere guardia central activa', tono: 'neutral' })));
-        });
-    }
+      .catch(() => guardar(indicador.id, { valor: '—', detalle: 'No disponible' })));
     return () => { vigente = false; };
-    // Los indicadores dependen solo del rol
+  };
+
+  // Los indicadores dependen solo del rol
+  useEffect(() => cargarIndicadores(indicadores.filter((i) => i.cargar && !i.requiereCentral)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.rol]);
+    [user?.rol]);
+
+  // Lo de gestión central solo responde con la guardia central activa
+  useEffect(() => (guardiaCentral ? cargarIndicadores(indicadores.filter((i) => i.requiereCentral)) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [user?.rol, guardiaCentral]);
+
+  const estadoDe = (indicador) => (indicador.requiereCentral && guardiaCentral === false
+    ? { valor: '—', detalle: 'Requiere guardia central activa', tono: 'neutral' }
+    : estados[indicador.id]);
 
   // El control solo tiene sentido con guardia activa: sin ella no se muestra "Al día"
   const guardiaEnf = estados.guardia;
@@ -195,7 +193,7 @@ export default function Dashboard() {
               <Indicador
                 key={indicador.id}
                 {...indicador}
-                estado={indicador.delContexto ? estadoControl : estados[indicador.id]}
+                estado={indicador.delContexto ? estadoControl : estadoDe(indicador)}
               />
             ))}
           </section>
@@ -214,7 +212,7 @@ export default function Dashboard() {
               </Link>
             ))}
           </div>
-          {user?.rol === 'JEF' && !guardiaCentral && (
+          {user?.rol === 'JEF' && guardiaCentral === false && (
             <p className="inicio-nota">
               <Icono nombre="info" tamano={16} />
               Informes, reposiciones, solicitud interna y depósito aparecen al iniciar tu guardia central.
