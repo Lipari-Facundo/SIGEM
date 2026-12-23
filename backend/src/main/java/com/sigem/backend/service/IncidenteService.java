@@ -450,6 +450,9 @@ public class IncidenteService {
                     "El rechazo debe realizarse desde el endpoint de rechazo con un motivo obligatorio");
         }
         validarTransicion(incidente.getEstado(), nuevoEstado);
+        if (nuevoEstado == EstadoIncidente.FINALIZADO && incidente.getFechaLlegadaLugar() == null) {
+            throw new ResourceConflictException("Marcá la llegada al lugar antes de finalizar el incidente");
+        }
 
         Guardia guardia = guardiaRepository.findByEnfermeroUsernameAndEstado(usuario.getUsername(), GuardiaEstado.ACTIVA)
                 .filter(g -> g.getTipoGuardia() == TipoGuardia.MOVIL)
@@ -515,7 +518,7 @@ public class IncidenteService {
 
     /**
      * Transiciones que el enfermero puede hacer con /estado:
-     * PENDIENTE → EN_PROCESO (aceptar) y EN_PROCESO → FINALIZADO.
+     * PENDIENTE → EN_PROCESO (aceptar) y EN_PROCESO → FINALIZADO (solo con la llegada al lugar registrada).
      * Rechazar, reasignar y cancelar tienen sus propios endpoints.
      */
     static void validarTransicion(EstadoIncidente actual, EstadoIncidente nuevo) {

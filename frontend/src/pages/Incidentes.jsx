@@ -321,10 +321,10 @@ export default function Incidentes() {
 
   // ─── Helpers para la tabla ENF ───────────────────────────────
 
-  // Dado el estado actual del incidente, qué acciones puede hacer el enfermero
-  const accionesDisponibles = (estado) => {
-    if (estado === 'PENDIENTE')  return ['EN_PROCESO', 'RECHAZAR'];
-    if (estado === 'EN_PROCESO') return ['FINALIZADO'];
+  // Dado el incidente, qué acciones puede hacer el enfermero (para finalizar, primero tiene que marcar la llegada)
+  const accionesDisponibles = (inc) => {
+    if (inc.estado === 'PENDIENTE')  return ['EN_PROCESO', 'RECHAZAR'];
+    if (inc.estado === 'EN_PROCESO') return inc.fechaLlegadaLugar ? ['FINALIZADO'] : ['LLEGADA'];
     return [];
   };
 
@@ -532,7 +532,7 @@ export default function Incidentes() {
                       <IncidenteCard
                         key={inc.id}
                         inc={inc}
-                        acciones={accionesDisponibles(inc.estado)}
+                        acciones={accionesDisponibles(inc)}
                         onAccion={cambiarEstado}
                         onLlegada={marcarLlegada}
                         onRechazar={abrirRechazo}
@@ -753,7 +753,7 @@ function IncidenteCard({ inc, acciones, onAccion, onLlegada, onRechazar, loading
       {/* Acciones */}
       {acciones.length > 0 && (
         <div style={SC.cardActions}>
-          {inc.estado === 'EN_PROCESO' && !inc.fechaLlegadaLugar && (
+          {acciones.includes('LLEGADA') && (
             <button
               style={{ ...SC.btn, background: 'var(--color-info-soft)', color: 'var(--color-info)' }}
               disabled={loading}
