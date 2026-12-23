@@ -97,6 +97,7 @@ class IncidenteServiceTest {
         assertEquals("Salida urgente sin tiempo para el control", incidente.getMotivoExcepcionControl());
 
         when(guardias.findByIncidenteExcepcionId(40L)).thenReturn(Optional.of(guardia));
+        incidente.setFechaLlegadaLugar(java.time.LocalDateTime.now());
         service.actualizarEstado(40L, enfermero(), "FINALIZADO");
         assertEquals(EstadoIncidente.FINALIZADO, incidente.getEstado());
         assertNull(guardia.getMotivoExcepcionControl());
@@ -196,9 +197,24 @@ class IncidenteServiceTest {
     }
 
     @Test
-    void finalizarDesdeEnProcesoRegistraLaFechaDeCierre() {
+    void noSePuedeFinalizarUnIncidenteSinMarcarLaLlegadaAlLugar() {
         IncidenteRepository repo = mock(IncidenteRepository.class);
         Incidente incidente = incidenteEn(EstadoIncidente.EN_PROCESO, repo);
+
+        var error = assertThrows(com.sigem.backend.exception.ResourceConflictException.class,
+                () -> serviceCon(repo).actualizarEstado(40L, enfermero(), "FINALIZADO"));
+
+        assertEquals("Marcá la llegada al lugar antes de finalizar el incidente", error.getMessage());
+        assertEquals(EstadoIncidente.EN_PROCESO, incidente.getEstado());
+        assertNull(incidente.getFechaCierre());
+        verify(repo, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void finalizarDespuesDeLaLlegadaRegistraLaFechaDeCierre() {
+        IncidenteRepository repo = mock(IncidenteRepository.class);
+        Incidente incidente = incidenteEn(EstadoIncidente.EN_PROCESO, repo);
+        incidente.setFechaLlegadaLugar(java.time.LocalDateTime.now());
         when(repo.save(incidente)).thenReturn(incidente);
 
         serviceCon(repo).actualizarEstado(40L, enfermero(), "FINALIZADO");
@@ -472,6 +488,7 @@ class IncidenteServiceTest {
         when(repo.save(incidente)).thenReturn(incidente);
 
         service.actualizarEstado(40L, incidente.getAsignadoA(), "EN_PROCESO");
+        incidente.setFechaLlegadaLugar(java.time.LocalDateTime.now());
         service.actualizarEstado(40L, incidente.getAsignadoA(), "FINALIZADO");
 
         verify(notificaciones).crearNotificacionReemplazando(org.mockito.ArgumentMatchers.eq(incidente.getCreadoPor()),
